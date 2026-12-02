@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; media-src 'self' mediastream: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>NEON KOTOBA 3D — 立体ことば空間・最短入力</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="kotoba_engine.js" defer></script>
+  <script src="space3d.js" defer></script>
+  <script src="face_tracker.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main class="viewport">
+  <!-- 上部ガラスHUD：モード切替＋発話出力帯 -->
+  <header class="hud-top">
+    <div class="top-row">
+      <div class="brand">
+        <span class="badge">NEON KOTOBA 3D</span>
+        <span id="buffer-pill" class="buffer-pill hidden"></span>
+      </div>
+      <div class="mode-strip" role="group" aria-label="操作方法">
+        <button id="mode-flick" type="button" class="pill active" aria-pressed="true">タップ＋1フリック</button>
+        <button id="mode-sweep" type="button" class="pill" aria-pressed="false">1筆3Dレーザー</button>
+        <button id="mode-gaze-demo" type="button" class="pill" aria-pressed="false">3D顔デモ（X/Y/Z）</button>
+        <button id="mode-face-cam" type="button" class="pill" aria-pressed="false">3D顔カメラ（X/Y/Z）</button>
+      </div>
+    </div>
+
+    <section id="output-bar" class="output-bar" aria-live="assertive">
+      <div class="output-main">
+        <p id="spoken-text" class="spoken-text">3Dリングの行を2回押すと、奥から手前へことばが飛び出します</p>
+        <span id="speed-badge" class="speed-badge">試してみて：「めがね」＝ ま→か（3手）／「あたまがいたい」＝ いたい→あたま（2手）</span>
+      </div>
+      <div class="out-actions">
+        <button id="btn-undo" type="button" class="btn ghost hidden">ちがう</button>
+        <button id="btn-replay" type="button" class="btn ghost" disabled>もういちど</button>
+        <button id="btn-big" type="button" class="btn accent" disabled>大きく見せる</button>
+      </div>
+    </section>
+
+    <section id="face-hud" class="face-hud hidden" aria-label="3D顔カメラ状態">
+      <div class="cam-box">
+        <video id="cam-video" class="cam-mini" playsinline muted autoplay></video>
+        <canvas id="cam-overlay" class="cam-overlay" width="128" height="80" aria-hidden="true"></canvas>
+      </div>
+      <div class="face-meta">
+        <span id="face-status">3D顔ロック待機中… 正面を見て「中心リセット」</span>
+        <div class="gauge-wrap">
+          <span>長まばたき確定</span>
+          <div class="gauge"><i id="blink-fill"></i></div>
+          <span id="xyz-readout" class="xyz-readout">Z: 1.00×</span>
+        </div>
+      </div>
+      <div class="out-actions">
+        <button id="btn-face-lock" type="button" class="btn accent">中心リセット</button>
+        <button id="btn-face-stop" type="button" class="btn danger">カメラ停止</button>
+      </div>
+    </section>
+
+    <section id="demo-z-hud" class="face-hud hidden" aria-label="3D顔デモ奥行き操作">
+      <span class="demo-z-label">3D顔デモ：マウスでX/Y視点、ホイールまたはスライダーで顔の前後（Z）</span>
+      <label class="z-slider-wrap">
+        <span>引く</span>
+        <input id="demo-z-slider" type="range" min="-100" max="100" value="0">
+        <span>奥へ潜る</span>
+      </label>
+    </section>
+  </header>
+
+  <!-- 本物の60fps 3D 空間ステージ -->
+  <section class="canvas-wrap" aria-label="立体ことば空間ステージ">
+    <canvas id="space-canvas" class="space-canvas"></canvas>
+    <div id="space-hint" class="space-hint">手前：1タップ即発話 ／ 中層3Dリング：タップで2手予測・ドラッグで1文字1フリック</div>
+  </section>
+
+  <!-- 下部コンパクトドック -->
+  <footer class="hud-bottom">
+    <div class="dock-row">
+      <button id="btn-mod" type="button" class="btn dock-btn" data-gaze-dom="1">゛゜小</button>
+      <button id="btn-bs" type="button" class="btn dock-btn" data-gaze-dom="1">⌫ 1つ戻す</button>
+      <button id="btn-clear" type="button" class="btn dock-btn" data-gaze-dom="1">✕ 消す</button>
+      <button id="btn-settings" type="button" class="btn ghost">辞書・設定</button>
+    </div>
+  </footer>
+</main>
+
+<!-- 顔カーソル / 滞留レティクル -->
+<div id="reticle" class="reticle hidden" aria-hidden="true">
+  <svg viewBox="0 0 44 44" width="44" height="44">
+    <circle cx="22" cy="22" r="18" class="ret-bg"></circle>
+    <circle id="ret-ring" cx="22" cy="22" r="18" class="ret-fg"></circle>
+  </svg>
+</div>
+
+<!-- 辞書・設定モーダル -->
+<div id="settings-modal" class="big-modal hidden" role="dialog" aria-modal="true" aria-label="辞書と設定">
+  <div class="settings-card">
+    <h2>NEON KOTOBA 3D — 辞書・設定</h2>
+    <p class="tip">
+      ・<strong>3D 2手予測：</strong>3Dリングで <code>ま→か</code> と押すと「めがね・まくら」が奥Z層から手前へ飛来します。<br>
+      ・<strong>2語自動連鎖：</strong>「いたい」を選ぶと金色の部位リング（あたま・おなか…）が前方展開し、2手で文が完成します。<br>
+      ・<strong>3D 1フリック：</strong>行オーブを上下左右へドラッグすると5母音サテライトが開き、1動作で自由文字入力＋自動記憶。<br>
+      ・<strong>0.1px 顔カメラ：</strong>顔を数ミリ動かすだけで3D空間の視点が動き、滞留／長まばたきで確定できます（通信0・医療機器ではありません）。
+    </p>
+    <div class="out-actions">
+      <button id="btn-export" type="button" class="btn ghost">辞書と学習を書き出し</button>
+      <label class="btn ghost file-btn">読み込み<input id="file-import" type="file" accept="application/json,.json" hidden></label>
+      <button id="btn-reset-mem" type="button" class="btn danger">学習を全消去</button>
+    </div>
+    <p id="io-msg" class="tip" role="status" aria-live="polite"></p>
+    <div class="out-actions center">
+      <button id="btn-settings-close" type="button" class="btn accent">空間にもどる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全画面「大きく見せる」モーダル -->
+<div id="big-modal" class="big-modal hidden" role="dialog" aria-modal="true" aria-label="大きく見せる表示">
+  <div class="big-card">
+    <p id="big-text" class="big-text"></p>
+    <div class="out-actions center">
+      <button id="big-speak" type="button" class="btn accent">もういちど読む</button>
+      <button id="big-close" type="button" class="btn ghost">とじる</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
