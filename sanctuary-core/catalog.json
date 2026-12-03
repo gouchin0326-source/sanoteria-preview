@@ -1,0 +1,47 @@
+{
+  "app": "sanctuary-core",
+  "title": "NEON SANCTUARY CORE (5-Genre Golden Pattern)",
+  "totalBytes": 34114,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 2586,
+      "sha256": "524d27bda1a295746897e5b1a66b681e647939763ca5ef80957361a4bc066430"
+    },
+    {
+      "path": "sanctuary_core.js",
+      "bytes": 11257,
+      "sha256": "296e1f6844ff67d56cc989c9a4853dfbd4c3a9e95226c66930ca2608ca9a41f9"
+    },
+    {
+      "path": "gallery.js",
+      "bytes": 3418,
+      "sha256": "1e6fa5b4c1ac3a0afefb1369abcf3b5c259de4eda8b1c984920e7e9fa596ffeb"
+    },
+    {
+      "path": "worlds/sky.js",
+      "bytes": 4612,
+      "sha256": "a87f4dc78e4eb01def457a79626bbd7ab63906c40c7708eab490efdc6bacb22a"
+    },
+    {
+      "path": "worlds/mirror.js",
+      "bytes": 3307,
+      "sha256": "ff0cc602e1151afdcee39e4015f5da93715cbc590e9560fb5b1df9055f2d381b"
+    },
+    {
+      "path": "worlds/arena.js",
+      "bytes": 3859,
+      "sha256": "c370671cd3b1530643a4a61730ae881c17ec3593fd9e922af2abb7d68e32b73d"
+    },
+    {
+      "path": "worlds/tabletop.js",
+      "bytes": 3198,
+      "sha256": "493528fd4138d092146f8959807ed40e42eac125df1374251796e21c66a682c1"
+    },
+    {
+      "path": "worlds/calm.js",
+      "bytes": 1877,
+      "sha256": "6188f42a73da69206861d0371ba92b095b9ac0d03bd58f48895ec2a79d8eea09"
+    }
+  ]
+}
