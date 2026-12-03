@@ -1,32 +1,22 @@
 {
   "app": "neon-pinball-cosmos",
   "title": "NEON PINBALL: COSMOS (3D Cosmic Multiball Pinball)",
-  "totalBytes": 109146,
+  "totalBytes": 85657,
   "files": [
     {
       "path": "index.html",
-      "bytes": 4206,
-      "sha256": "f44cc7d5449b1a598c45622ef040855eaf7e20d43bf49184e12877ed4d56b079"
+      "bytes": 4110,
+      "sha256": "aefbacfddb40a87aaa81d33e79e4b3631e116f2a0a2a7c0b734d214f14b6a434"
     },
     {
       "path": "app.js",
-      "bytes": 11428,
-      "sha256": "59a0e4568677e166e0b329b4eef0cd1411766f4ad46a5b67177a7dcba6d36535"
+      "bytes": 11932,
+      "sha256": "7d35ef92b778347734bec4b3eef9eca3532c834e8ed4ce0b7ccc14af17e61792"
     },
     {
-      "path": "core/control_profiles.js",
-      "bytes": 3217,
-      "sha256": "d97f20fc6f6805452c25847c1830c05389772f46fc2962e3bed12bf1a90ad5ee"
-    },
-    {
-      "path": "core/face_muscle.js",
-      "bytes": 22760,
-      "sha256": "088f05579dfe9294b8598b7078d9f90bd932433aec2dece286d4385a4ce4f0e1"
-    },
-    {
-      "path": "core/face_hybrid.js",
-      "bytes": 5094,
-      "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
+      "path": "core/face_pinball.js",
+      "bytes": 5978,
+      "sha256": "bd413ba2ca4b00d790e61c3b86bcb010d34897236afa187eb3b9b4b8dca6c44e"
     },
     {
       "path": "core/audio_fx.js",
@@ -45,13 +35,13 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 11335,
-      "sha256": "3040d8d7d3891721aa5f4e24909589dca57f905f5981ae0e38d8172bb122c141"
+      "bytes": 12324,
+      "sha256": "9499c5c0210c0e76078809ae5ac58aff72264cef514fde33bd5cab77741e8dbd"
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 21367,
-      "sha256": "83af8011957bf8cfd182ec856f9333f9c4ce4a49f82e56fa0bc7136e0d9ed91a"
+      "bytes": 21574,
+      "sha256": "e2de7fc6cf7d2a79d046f589e271d257bb7a17402455e050cf213d7f60342d9b"
     }
   ]
 }

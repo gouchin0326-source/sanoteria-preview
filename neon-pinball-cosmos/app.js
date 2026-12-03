@@ -19,13 +19,15 @@
   var fx = window.NeonPinballFX ? window.NeonPinballFX.createFX(fxCanvas) : null;
   var pinball = window.NeonPinballPhysics.createPinball();
   var audio = window.NeonPinballAudio.createAudio();
-  var faceEngine = window.NeonHybridFace.createHybrid({});
+  var faceEngine = window.NeonPinballFace.createFacePinball({});
 
   var mediaStream = null;
   var faceCamActive = false;
-  var faceLocked = false;
   var lumBuf = new Uint8Array(128 * 80);
   var bannerTimer = 0;
+  var blinkLatchL = 0;
+  var blinkLatchR = 0;
+  var blinkFlash = 0;
 
   // マルチタッチ＆キーボード状態
   var activePointers = new Map();
@@ -75,7 +77,7 @@
 
   function stopCamera() {
     faceCamActive = false;
-    faceLocked = false;
+    blinkLatchL = 0; blinkLatchR = 0; blinkFlash = 0;
     btnFace.classList.remove('on');
     faceEngine.reset();
     if (mediaStream) {
@@ -107,11 +109,11 @@
       camVideo.srcObject = mediaStream;
       await camVideo.play();
       faceCamActive = true;
-      faceLocked = false;
+      blinkLatchL = 0; blinkLatchR = 0; blinkFlash = 0;
       faceEngine.reset();
       btnFace.classList.add('on');
       if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
-      showBanner('FACE FLIPPER', '顔を左右に傾けてフリッパー · 笑顔/まばたきで発射！', 2.4, false);
+      showBanner('FACE BLINK', 'まばたきで即フリッパー＆発射 · 左右傾きで片側フリッパー！', 2.4, false);
     } catch (_) {
       stopCamera();
     }
@@ -237,23 +239,37 @@
       else rightOn = true;
     });
 
-    // FACE 顔カメラ入力（顔の左右傾き・横移動でフリッパー、笑顔/まばたきで発射＆両フリッパー！）
+    // FACE 顔カメラ入力（瞬きで220msしっかり両フリッパー＆発射！ウインク／顔傾きで左右フリッパー！）
+    if (blinkLatchL > 0) blinkLatchL = Math.max(0, blinkLatchL - dt);
+    if (blinkLatchR > 0) blinkLatchR = Math.max(0, blinkLatchR - dt);
+    if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.8);
+
     var faceTilt = 0;
-    var faceLeft = false, faceRight = false;
+    var faceLeft = blinkLatchL > 0;
+    var faceRight = blinkLatchR > 0;
     if (faceCamActive) {
       var frame = captureLuma();
       if (frame) {
-        if (!faceLocked) {
-          faceEngine.lock(frame);
-          faceLocked = true;
-        }
-        var fo = faceEngine.step(frame, camVideo, now);
-        faceTilt = Math.max(-1, Math.min(1, (fo.dx || 0) * 1.9 + (fo.roll || 0) * 1.6));
-        if (faceTilt < -0.18) faceLeft = true;
-        if (faceTilt >  0.18) faceRight = true;
-        if (fo.blinkPulse || (fo.smile && fo.smile > 0.58) || (fo.browUp && fo.browUp > 0.55)) {
-          if (pinball.state.balls.some(function (b) { return b.inLane; })) pendingLaunch = true;
-          else { faceLeft = true; faceRight = true; }
+        var fo = faceEngine.step(frame, camVideo, dt, now);
+        faceTilt = fo.tilt || 0;
+        if (faceTilt < -0.15) faceLeft = true;
+        if (faceTilt >  0.15) faceRight = true;
+        if (fo.anyBlink) {
+          blinkFlash = 1.0;
+          if (pinball.state.balls.some(function (b) { return b.inLane; })) {
+            pendingLaunch = true;
+          } else if (fo.winkL) {
+            blinkLatchL = 0.22;
+            faceLeft = true;
+          } else if (fo.winkR) {
+            blinkLatchR = 0.22;
+            faceRight = true;
+          } else {
+            blinkLatchL = 0.22;
+            blinkLatchR = 0.22;
+            faceLeft = true;
+            faceRight = true;
+          }
         }
       }
     }
@@ -280,7 +296,8 @@
         videoEl: camVideo,
         tilt: faceTilt,
         left: faceLeft,
-        right: faceRight
+        right: faceRight,
+        blinkFlash: blinkFlash
       });
     }
   }

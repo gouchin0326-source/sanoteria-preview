@@ -434,7 +434,9 @@
                 state.feverGauge = Math.min(1, state.feverGauge + 0.18);
                 var ptsT = addScore(1000);
                 state.camShake = Math.max(state.camShake, 0.32);
-                events.push({ type: 'target', id: tg.id, x: tg.x, z: tg.z, pts: ptsT });
+                var downCnt = 0;
+                for (var dc = 0; dc < targets.length; dc++) if (!targets[dc].up) downCnt++;
+                events.push({ type: 'target', id: tg.id, x: tg.x, z: tg.z, pts: ptsT, downCount: downCnt, total: targets.length });
               }
             }
             if (tg.up) allDown = false;
@@ -453,7 +455,7 @@
             b.vortexHold = 0.24;
             b.vx = 0; b.vz = 0;
             vortex.flash = 1.0;
-            events.push({ type: 'vortex_in', x: vortex.x, z: vortex.z });
+            events.push({ type: 'vortex_in', x: vortex.x, z: vortex.z, nextLock: (state.vortexLocks % 2) + 1 });
           }
 
           // 6) スリングショット＆インレーンガイド＆フリッパー

@@ -10,8 +10,7 @@ const OUT = path.join(ROOT, 'catalog.json');
 const CHECK = process.argv.includes('--check');
 const FILES = [
   'index.html', 'app.js',
-  'core/control_profiles.js', 'core/face_muscle.js', 'core/face_hybrid.js',
-  'core/audio_fx.js',
+  'core/face_pinball.js', 'core/audio_fx.js',
   'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js',
   'game/pinball_physics.js'
 ];

@@ -92,7 +92,13 @@
         } else if (ev.type === 'target') {
           spawnBurst(sx, sy, 24, '#38ff9c', 300, 0.5);
           spawnRing(sx, sy, 92, '#38ff9c', 0.4);
-          spawnPop(sx, sy - 14, 'TARGET +' + ev.pts, '#6effb8', false);
+          spawnPop(sx, sy - 14, 'TARGET ' + (ev.downCount || 1) + '/' + (ev.total || 4) + '!', '#6effb8', true);
+        } else if (ev.type === 'vortex_in') {
+          spawnRing(sx, sy, 110, '#c864ff', 0.42);
+          spawnPop(sx, sy - 14, 'WARP LOCK ' + (ev.nextLock || 1) + '/2!', '#df94ff', true);
+        } else if (ev.type === 'flipper_up') {
+          var fp = projectTable(ev.side === 'left' ? -4.9 : 3.3, 0.5, 13.6, cam);
+          if (fp) spawnRing(fp.x, fp.y, 46, '#62f8ff', 0.24);
         } else if (ev.type === 'bank_clear') {
           spawnBurst(sx, sy, 48, '#ffe052', 420, 0.78);
           spawnRing(sx, sy, 210, '#ffe052', 0.65);
@@ -252,14 +258,24 @@
         }
         ctx.restore();
 
-        // 傾きゲージ（左傾き＝左フリッパー点灯／右傾き＝右フリッパー点灯が一目で分かる！）
+        // 傾きゲージ＋瞬き発光フィードバック（何が反応したか一目で分かる！）
         var tilt = faceVis.tilt || 0;
-        ctx.globalAlpha = 0.92;
-        ctx.strokeStyle = faceVis.left || faceVis.right ? '#ffe052' : '#5ef6ff';
-        ctx.lineWidth = 2.5;
+        var blinkGlow = faceVis.blinkFlash || 0;
+        ctx.globalAlpha = 0.94;
+        ctx.strokeStyle = blinkGlow > 0.1 ? '#ffe052' : (faceVis.left || faceVis.right ? '#62f8ff' : 'rgba(120,235,255,0.6)');
+        ctx.lineWidth = blinkGlow > 0.1 ? 4.0 : 2.4;
         ctx.beginPath();
-        ctx.arc(pipX, pipY, pipR, 0, Math.PI * 2);
+        ctx.arc(pipX, pipY, pipR + blinkGlow * 4, 0, Math.PI * 2);
         ctx.stroke();
+
+        // 反応ラベル（BLINK! / LEFT! / RIGHT!）
+        var badge = blinkGlow > 0.1 ? 'BLINK!' : (faceVis.left && faceVis.right ? 'BOTH!' : (faceVis.left ? 'LEFT!' : (faceVis.right ? 'RIGHT!' : '')));
+        if (badge) {
+          ctx.fillStyle = blinkGlow > 0.1 ? '#ffe052' : '#7ef8ff';
+          ctx.font = '900 12px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(badge, pipX, pipY - pipR - 7);
+        }
 
         // 下部に左右バー
         var barY = pipY + pipR + 9;

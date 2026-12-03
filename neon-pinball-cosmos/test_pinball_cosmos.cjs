@@ -88,4 +88,20 @@ test('Clearing all 4 drop-targets triggers MULTIBALL (>=3 balls) and FEVER mode'
   assert(pb.state.feverTimer > 0, 'FEVER mode must activate on multiball');
 });
 
+// 5) 超軽量3KB顔トラッカー（face_pinball.js）の瞬き即反応テスト
+test('Ultra-light face_pinball.js detects blink dip immediately', () => {
+  const FaceMod = require('./core/face_pinball.js');
+  const fp = FaceMod.createFacePinball();
+  const w = 128, h = 80;
+  const openLum = new Uint8Array(w * h).fill(140);
+  const blinkLum = new Uint8Array(w * h).fill(140);
+  // 両目ゾーン（y: 26%..48%, x: 28%..72%）の輝度が瞬きで低下
+  for (let y = Math.floor(h * 0.26); y < Math.floor(h * 0.48); y++) {
+    for (let x = Math.floor(w * 0.28); x < Math.floor(w * 0.72); x++) blinkLum[y * w + x] = 112;
+  }
+  fp.step({ w, h, lum: openLum }, null, 0.016, 100);
+  const out = fp.step({ w, h, lum: blinkLum }, null, 0.016, 116);
+  assert.strictEqual(out.anyBlink, true, 'must detect blink dip immediately');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);
