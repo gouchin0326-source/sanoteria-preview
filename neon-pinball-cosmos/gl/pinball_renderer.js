@@ -1,0 +1,195 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.NeonPinballRenderer = factory();
+}(typeof globalThis === 'object' ? globalThis : this, function () {
+  'use strict';
+
+  function normalize(x, y, z) {
+    var l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  }
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+
+  function createRenderer(canvas, Shaders) {
+    var gl = canvas && canvas.getContext ? canvas.getContext('webgl2', {
+      antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false
+    }) : null;
+    if (!gl) return null;
+
+    var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    var scale = 0.72, fps = 60, tuneAcc = 0, outW = 640, outH = 480;
+    var vao = gl.createVertexArray();
+    var tScene = null, tA = null, tB = null;
+    var ballBuf = new Float32Array(6 * 4);
+    var bumperBuf = new Float32Array(5 * 4);
+    var bumperColBuf = new Float32Array(5 * 3);
+    var targetBuf = new Float32Array(4 * 4);
+    var flipperBuf = new Float32Array(2 * 4);
+
+    function compile(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { var l = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(l); }
+      return s;
+    }
+    function link(vs, fs) {
+      var v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
+      var p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { var l = gl.getProgramInfoLog(p); gl.deleteProgram(p); throw new Error(l); }
+      gl.deleteShader(v); gl.deleteShader(f); return p;
+    }
+
+    var pS = link(Shaders.VERT, Shaders.FRAG_SCENE);
+    var pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
+    var pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
+    var pC = link(Shaders.VERT, Shaders.FRAG_COMP);
+
+    var uS = {
+      uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
+      uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
+      uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
+      uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
+      uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
+      uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
+      uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uTargets: gl.getUniformLocation(pS, 'uTargets[0]'),
+      uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'), uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash')
+    };
+    var uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
+    var uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
+    var uC = {
+      uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
+      uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave')
+    };
+
+    function mkT(w, h) {
+      var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, useHalf ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useHalf ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && useHalf) {
+        useHalf = false; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { fbo: fbo, tex: tex, w: w, h: h };
+    }
+    function freeT(t) { if (t) { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); } }
+    function rebuild() {
+      var sw = Math.max(160, Math.round(outW * scale)), sh = Math.max(120, Math.round(outH * scale));
+      if (tScene && tScene.w === sw && tScene.h === sh) return;
+      freeT(tScene); freeT(tA); freeT(tB);
+      tScene = mkT(sw, sh); tA = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1)); tB = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1));
+    }
+
+    function resize(cssW, cssH, dpr) {
+      var r = Math.min(dpr || 1, 2);
+      outW = Math.max(240, Math.round(cssW * r)); outH = Math.max(200, Math.round(cssH * r));
+      canvas.width = outW; canvas.height = outH; rebuild();
+    }
+
+    // 縦長スマホでも盤面全体(-10.4..+10.4)が美しく収まる3Dチルトカメラ計算
+    function computeCamera(rs) {
+      var aspect = outW / Math.max(1, outH);
+      var sh = (rs.camShake || 0) * 0.42;
+      var shX = sh * Math.sin((rs.time || 0) * 67.0);
+      var shZ = sh * Math.cos((rs.time || 0) * 53.0);
+      var fz = (rs.focusZ || 0) * 0.08;
+      var camX = shX;
+      var camY = aspect < 0.75 ? 30.5 : 27.5;
+      var camZ = (aspect < 0.75 ? 20.5 : 19.5) + fz + shZ;
+      var tgtX = 0.0, tgtY = 0.0, tgtZ = 0.8 + fz * 0.6;
+      var fwd = normalize(tgtX - camX, tgtY - camY, tgtZ - camZ);
+      var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
+      var up = normalize.apply(null, cross(right, fwd));
+      var dist = Math.hypot(tgtX - camX, tgtY - camY, tgtZ - camZ);
+      var fov = Math.min(1.06, (0.5 * aspect * dist) / 11.4);
+      return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
+    }
+
+    function render(rs, dt) {
+      if (!tScene) rebuild();
+      if (dt > 0.001 && dt < 0.2) {
+        fps = fps * 0.92 + (1 / dt) * 0.08; tuneAcc += dt;
+        if (tuneAcc > 1.2) {
+          tuneAcc = 0;
+          if (fps < 44 && scale > 0.50) { scale = Math.max(0.50, scale - 0.06); rebuild(); }
+          else if (fps > 57 && scale < 0.90) { scale = Math.min(0.90, scale + 0.04); rebuild(); }
+        }
+      }
+
+      ballBuf.fill(0); bumperBuf.fill(0); bumperColBuf.fill(0); targetBuf.fill(0); flipperBuf.fill(0);
+      var bs = rs.balls || [];
+      for (var i = 0; i < Math.min(6, bs.length); i++) {
+        ballBuf[i * 4] = bs[i].x; ballBuf[i * 4 + 1] = bs[i].z; ballBuf[i * 4 + 2] = 1.0; ballBuf[i * 4 + 3] = bs[i].hue || 0;
+      }
+      var bmps = rs.bumpers || [];
+      for (var b = 0; b < Math.min(5, bmps.length); b++) {
+        bumperBuf[b * 4] = bmps[b].x; bumperBuf[b * 4 + 1] = bmps[b].z; bumperBuf[b * 4 + 2] = bmps[b].r; bumperBuf[b * 4 + 3] = bmps[b].flash || 0;
+        bumperColBuf[b * 3] = bmps[b].col[0]; bumperColBuf[b * 3 + 1] = bmps[b].col[1]; bumperColBuf[b * 3 + 2] = bmps[b].col[2];
+      }
+      var tgs = rs.targets || [];
+      for (var t = 0; t < Math.min(4, tgs.length); t++) {
+        targetBuf[t * 4] = tgs[t].x; targetBuf[t * 4 + 1] = tgs[t].z; targetBuf[t * 4 + 2] = tgs[t].up ? 1.0 : 0.0; targetBuf[t * 4 + 3] = tgs[t].flash || 0;
+      }
+      var fl = rs.flippers;
+      if (fl) {
+        flipperBuf[0] = fl.left.px; flipperBuf[1] = fl.left.pz; flipperBuf[2] = fl.left.ang; flipperBuf[3] = fl.left.len;
+        flipperBuf[4] = fl.right.px; flipperBuf[5] = fl.right.pz; flipperBuf[6] = fl.right.ang; flipperBuf[7] = fl.right.len;
+      }
+
+      var cam = computeCamera(rs);
+
+      gl.bindVertexArray(vao);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tScene.fbo); gl.viewport(0, 0, tScene.w, tScene.h);
+      gl.useProgram(pS);
+      gl.uniform2f(uS.uResolution, tScene.w, tScene.h);
+      gl.uniform1f(uS.uTime, rs.time || 0);
+      gl.uniform1f(uS.uFov, cam.fov);
+      gl.uniform1f(uS.uFever, rs.fever || 0);
+      gl.uniform1f(uS.uFeverGauge, rs.feverGauge || 0);
+      gl.uniform1f(uS.uPlunger, rs.plungerCharge || 0);
+      gl.uniform3f(uS.uCamPos, cam.cx, cam.cy, cam.cz);
+      gl.uniform3f(uS.uCamForward, cam.fwd[0], cam.fwd[1], cam.fwd[2]);
+      gl.uniform3f(uS.uCamRight, cam.right[0], cam.right[1], cam.right[2]);
+      gl.uniform3f(uS.uCamUp, cam.up[0], cam.up[1], cam.up[2]);
+      gl.uniform4fv(uS.uBalls, ballBuf);
+      gl.uniform4fv(uS.uBumpers, bumperBuf);
+      gl.uniform3fv(uS.uBumperCols, bumperColBuf);
+      gl.uniform4fv(uS.uTargets, targetBuf);
+      gl.uniform4fv(uS.uFlippers, flipperBuf);
+      var sgs = rs.slingshots || [{ flash: 0 }, { flash: 0 }];
+      var vx = rs.vortex || { flash: 0, spin: 0 };
+      gl.uniform4f(uS.uSlingFlash, sgs[0].flash || 0, sgs[1].flash || 0, vx.flash || 0, vx.spin || 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);
+      gl.useProgram(pB); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tScene.tex);
+      gl.uniform1i(uB.uScene, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      gl.useProgram(pBl); gl.uniform1i(uBl.uTex, 0);
+      for (var p = 0; p < 2; p++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, tB.fbo); gl.bindTexture(gl.TEXTURE_2D, tA.tex);
+        gl.uniform2f(uBl.uDir, (1.5 + p * 0.9) / tA.w, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.bindTexture(gl.TEXTURE_2D, tB.tex);
+        gl.uniform2f(uBl.uDir, 0.0, (1.5 + p * 0.9) / tA.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, outW, outH);
+      gl.useProgram(pC);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tScene.tex); gl.uniform1i(uC.uScene, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tA.tex); gl.uniform1i(uC.uBloom, 1);
+      gl.uniform1f(uC.uFever, rs.fever || 0);
+      gl.uniform1f(uC.uShockwave, rs.shockwave || 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      return cam;
+    }
+
+    return { resize: resize, render: render, computeCamera: computeCamera };
+  }
+
+  return { createRenderer: createRenderer };
+}));

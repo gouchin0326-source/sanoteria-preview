@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>NEON PINBALL: COSMOS</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #030612; touch-action: none; user-select: none; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", system-ui, sans-serif; color: #fff; }
+    #gl, #fx { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #fx { z-index: 2; pointer-events: none; }
+    .sr { position: fixed; width: 1px; height: 1px; opacity: 0; left: -9999px; pointer-events: none; }
+    .hud-whisper {
+      position: fixed; left: 16px; top: max(14px, env(safe-area-inset-top)); z-index: 4;
+      pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+    }
+    .score { font-size: clamp(20px, 5.5vw, 28px); font-weight: 900; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: #b8f8ff; }
+    .ball-dots { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(120, 238, 255, 0.95); box-shadow: 0 0 8px rgba(120, 238, 255, 0.85); }
+    .dot.off { background: rgba(255, 255, 255, 0.16); box-shadow: none; }
+    .hi { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.65; margin-left: 6px; }
+    .corner {
+      position: fixed; right: 14px; top: max(14px, env(safe-area-inset-top)); z-index: 5;
+      display: flex; gap: 7px; opacity: 0.48; transition: opacity 0.2s ease;
+    }
+    .corner:hover { opacity: 0.96; }
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.34); background: rgba(6, 12, 26, 0.52);
+      color: #fff; font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0.08em;
+      padding: 8px 12px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .pill.on { border-color: rgba(130, 235, 255, 0.95); background: rgba(22, 102, 140, 0.65); }
+    .banner {
+      position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 6;
+      text-align: center; pointer-events: none; transition: opacity 0.35s ease; opacity: 0;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+    }
+    .banner.show { opacity: 1; }
+    .banner.interactive { pointer-events: auto; cursor: pointer; }
+    .banner h1 { margin: 0; font-size: clamp(26px, 8vw, 44px); font-weight: 900; letter-spacing: 0.14em; }
+    .banner p { margin: 8px 0 0; font-size: 13px; letter-spacing: 0.1em; opacity: 0.88; }
+  </style>
+</head>
+<body>
+  <canvas id="gl" aria-label="NEON PINBALL COSMOS"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <video id="camVideo" class="sr" playsinline muted autoplay></video>
+  <canvas id="camCanvas" class="sr" width="128" height="80"></canvas>
+
+  <!-- 引き算の憲法：画面の98%は純粋な3D宇宙ガラス・ピンボール盤面。隅にスコア＆残球点と2粒のスイッチのみ -->
+  <div class="hud-whisper">
+    <div id="scoreVal" class="score">000,000</div>
+    <div id="ballDots" class="ball-dots"></div>
+  </div>
+
+  <div class="corner">
+    <button id="btnFace" class="pill" type="button">FACE</button>
+    <button id="btnAudio" class="pill" type="button">SOUND</button>
+  </div>
+
+  <div id="banner" class="banner">
+    <h1 id="banTitle"></h1>
+    <p id="banSub"></p>
+  </div>
+
+  <script src="core/control_profiles.js"></script>
+  <script src="core/face_muscle.js"></script>
+  <script src="core/face_hybrid.js"></script>
+  <script src="core/audio_fx.js"></script>
+  <script src="gl/pinball_shader.js"></script>
+  <script src="gl/pinball_renderer.js"></script>
+  <script src="gl/fx_overlay.js"></script>
+  <script src="game/pinball_physics.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
