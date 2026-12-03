@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#04081a">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>NEON FOCUS 3D: MIRROR BRAIN — 3D視空間＆反応トレーニング</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="focusCanvas" aria-label="NEON FOCUS 3Dステージ"></canvas>
+
+  <!-- 1. HOME / FOCUS DASHBOARD -->
+  <section id="screenHome" class="screen-home" aria-label="ホーム・脳トレメニュー">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-kicker">3D FACE MOTION BRAIN TRAINING</span>
+        <h1 class="brand-title">NEON FOCUS 3D</h1>
+      </div>
+      <div class="top-actions">
+        <div class="star-pill" aria-label="獲得スター数">
+          <span class="star-ico">★</span>
+          <span id="homeStars">0</span><span class="star-max">/12</span>
+        </div>
+        <button id="btnMute" class="icon-btn" type="button" aria-label="音のオン・オフ">🔊</button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="設定とプライバシー">⚙</button>
+      </div>
+    </header>
+
+    <div class="cam-banner" id="camBanner">
+      <div class="cam-banner-info">
+        <span class="status-dot" id="camStatusDot"></span>
+        <div>
+          <strong id="camStatusTitle">タッチ / マウス操作モード</strong>
+          <small id="camStatusSub">3D顔カメラONで「数ミリの視線/首動き＋前傾Z・瞬き決定」ハンズフリー訓練</small>
+        </div>
+      </div>
+      <div class="cam-banner-btns">
+        <button id="btnCamOpen" class="btn-primary btn-sm" type="button">📷 3D顔カメラON</button>
+        <button id="btnCamStop" class="btn-ghost btn-sm hidden" type="button">停止</button>
+      </div>
+    </div>
+
+    <div class="scroll-body">
+      <!-- FOCUS INDEX SUMMARY CARD -->
+      <div class="index-card">
+        <div class="index-top">
+          <div>
+            <span class="index-label">FOCUS INDEX（総合指標）</span>
+            <div class="index-val-row">
+              <strong id="homeIndex">0</strong>
+              <span>/ 1000</span>
+            </div>
+          </div>
+          <div class="history-wrap">
+            <span class="hist-label">直近7日トレーニング</span>
+            <div id="historyDots" class="hist-dots"></div>
+          </div>
+        </div>
+
+        <div class="domain-bars">
+          <div class="dom-row"><span>🧠 記憶</span><div class="dom-track"><div id="barMemory" class="dom-fill"></div></div><code id="numMemory">0</code></div>
+          <div class="dom-row"><span>🎨 切替</span><div class="dom-track"><div id="barStroop" class="dom-fill"></div></div><code id="numStroop">0</code></div>
+          <div class="dom-row"><span>⚡ 反応</span><div class="dom-track"><div id="barReflex" class="dom-fill"></div></div><code id="numReflex">0</code></div>
+          <div class="dom-row"><span>🔮 空間</span><div class="dom-track"><div id="barSpatial" class="dom-fill"></div></div><code id="numSpatial">0</code></div>
+        </div>
+
+        <button id="btnDailyMix" class="daily-cta" type="button">
+          <span class="daily-ico">🚀</span>
+          <span class="daily-meta">
+            <strong>デイリー3種目メドレー（約2分）</strong>
+            <small id="dailyStat">反応30秒 → 切替40秒 → 記憶40秒 · 完走 0 回</small>
+          </span>
+          <span class="daily-go">START ▶</span>
+        </button>
+      </div>
+
+      <div class="section-head">
+        <h2>4 COGNITIVE MODES（各60秒・個別集中）</h2>
+        <span class="section-hint">★を集めてテーマ解放</span>
+      </div>
+      <div id="modeGrid" class="mode-grid" role="list"></div>
+
+      <p class="legal-note">
+        完全オフライン・映像と顔データ完全非保存・認知エンタメ＆セルフトレーニング用途（医療機器・診断ツールではありません）
+      </p>
+    </div>
+  </section>
+
+  <!-- 2. 3D FACE CALIBRATION -->
+  <section id="screenCalib" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="3D顔カメラ調整">
+    <div class="modal-card calib-card">
+      <div class="modal-head">
+        <h2>📷 3D顔カメラ キャリブレーション</h2>
+        <button id="btnCalibClose" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <p class="calib-desc">正面を見て<strong>「ここを正面に固定」</strong>を押してください。以後は左右上下(X/Y)でターゲット選択、<strong>ホバー保持・前傾(Z)・長瞬き</strong>のいずれでも決定できます。</p>
+
+      <div class="cam-preview-wrap">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <canvas id="camOverlay" width="256" height="160"></canvas>
+        <div class="cam-live-badge" id="calibLockBadge">待機中</div>
+      </div>
+
+      <div id="calibError" class="error-box hidden" role="alert"></div>
+
+      <div class="axis-meters">
+        <div class="meter-row">
+          <span>X 左右</span>
+          <div class="meter-track"><div class="meter-fill" id="meterX"></div></div>
+          <code id="valX">0.00</code>
+        </div>
+        <div class="meter-row">
+          <span>Y 上下</span>
+          <div class="meter-track"><div class="meter-fill" id="meterY"></div></div>
+          <code id="valY">0.00</code>
+        </div>
+        <div class="meter-row">
+          <span>Z 前傾</span>
+          <div class="meter-track"><div class="meter-fill meter-z" id="meterZ"></div></div>
+          <code id="valZ">0.00</code>
+        </div>
+        <div class="meter-row">
+          <span>瞬き/口</span>
+          <div class="meter-track"><div class="meter-fill meter-sw" id="meterSw"></div></div>
+          <code id="valSw">0%</code>
+        </div>
+      </div>
+
+      <div class="calib-actions">
+        <button id="btnLockCenter" class="btn-primary" type="button">🎯 ここを正面に固定</button>
+        <button id="btnCalibDone" class="btn-accent" type="button">この設定で開始 ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. GAMEPLAY HUD -->
+  <section id="screenHud" class="screen-hud hidden" aria-label="プレイ中HUD">
+    <div class="hud-top">
+      <div class="hud-score-box">
+        <div class="hud-label" id="hudModeLabel">3Dオーブ記憶</div>
+        <div class="hud-score" id="hudScore">0</div>
+        <div class="hud-combo-row">
+          <span id="hudStreak" class="combo-pill hidden">STREAK ×0</span>
+          <span id="hudDailyStep" class="daily-pill hidden">DAILY 1/3</span>
+        </div>
+      </div>
+
+      <div class="hud-timer-box">
+        <div class="hud-timer" id="hudTime">60</div>
+        <div class="hud-sub" id="hudSub">FOCUS</div>
+      </div>
+
+      <div class="hud-right">
+        <span id="hudFps" class="fps-pill hidden">60 FPS · 1.25x</span>
+        <button id="btnPause" class="icon-btn hud-btn" type="button" aria-label="一時停止">⏸</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-input-pill">
+        <span class="status-dot" id="hudTrackDot"></span>
+        <span id="hudInputHint">タップ/ドラッグ選択 · スペースで決定</span>
+        <button id="btnHudRecenter" class="mini-pill-btn hidden" type="button">🎯正面</button>
+      </div>
+      <button id="btnConfirm" class="pulse-btn" type="button">✓ 決定 / 反応</button>
+    </div>
+  </section>
+
+  <!-- 4. PAUSE MODAL -->
+  <section id="modalPause" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="一時停止">
+    <div class="modal-card compact-card">
+      <h2>⏸ PAUSE</h2>
+      <p class="muted-text" id="pauseSubtitle">トレーニングを一時停止中</p>
+      <div class="stack-btns">
+        <button id="btnResume" class="btn-primary" type="button">▶ 再開する</button>
+        <button id="btnPauseRecalib" class="btn-ghost hidden" type="button">📷 3D顔カメラを再調整</button>
+        <button id="btnPauseRetry" class="btn-ghost" type="button">↻ 最初からやり直す</button>
+        <button id="btnPauseHome" class="btn-ghost" type="button">⌂ ホームへ戻る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. RESULT MODAL -->
+  <section id="modalResult" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="リザルト">
+    <div class="modal-card result-card">
+      <div class="result-kicker" id="resModeTitle">3Dオーブ記憶 COMPLETE</div>
+      <div class="result-rank" id="resRank">S</div>
+      <div class="result-stars" id="resStars" aria-label="獲得スター">★★★</div>
+      <div id="resNewRecord" class="new-record-badge hidden">✨ NEW RECORD!</div>
+
+      <div class="result-score-wrap">
+        <span class="result-score-label" id="resMainLabel">SCORE</span>
+        <strong class="result-score" id="resScore">0</strong>
+      </div>
+
+      <div class="result-stats" id="resStats"></div>
+
+      <div id="resUnlockBanner" class="unlock-banner hidden">
+        🎨 新テーマ解放！ <strong id="resUnlockName"></strong>
+      </div>
+
+      <div class="stack-btns">
+        <button id="btnResNext" class="btn-primary hidden" type="button">次のトレーニングへ ▶</button>
+        <button id="btnResRetry" class="btn-accent" type="button">↻ もう一回チャレンジ</button>
+        <button id="btnResHome" class="btn-ghost" type="button">⌂ ダッシュボードへ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. SETTINGS & PRIVACY -->
+  <section id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="設定とプライバシー">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <h2>⚙ 設定 &amp; プライバシー</h2>
+        <button id="btnSettingsClose" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <div class="setting-group">
+          <label class="setting-label">3D顔操作の感度</label>
+          <div class="seg-group" id="segSensitivity">
+            <button type="button" data-val="stealth" class="seg-btn">ステルス(数mm)</button>
+            <button type="button" data-val="normal" class="seg-btn">標準</button>
+            <button type="button" data-val="wide" class="seg-btn">ワイド</button>
+          </div>
+        </div>
+
+        <div class="setting-group row-between">
+          <label for="chkInvertX" class="setting-label">左右（X軸）を反転</label>
+          <input id="chkInvertX" type="checkbox" class="toggle-chk">
+        </div>
+
+        <div class="setting-group row-between">
+          <label for="chkInvertY" class="setting-label">上下（Y軸）を反転</label>
+          <input id="chkInvertY" type="checkbox" class="toggle-chk">
+        </div>
+
+        <div class="setting-group">
+          <div class="row-between">
+            <label for="rngVolume" class="setting-label">サウンド音量</label>
+            <code id="valVolume">75%</code>
+          </div>
+          <input id="rngVolume" type="range" min="0" max="100" step="5" value="75" class="range-input">
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">テーマカラー（★獲得で自動解放）</label>
+          <div id="themePicker" class="theme-grid"></div>
+        </div>
+
+        <div class="setting-group row-between">
+          <label for="chkShowFps" class="setting-label">FPS / DPR 性能モニターを表示</label>
+          <input id="chkShowFps" type="checkbox" class="toggle-chk">
+        </div>
+
+        <details class="privacy-box">
+          <summary>🔒 プライバシー・データセーフティ＆非医療宣言（Google Play準拠）</summary>
+          <ul>
+            <li><strong>完全オフライン：</strong>外部サーバー通信・広告SDK・解析トラッカーは一切含みません（CSP <code>connect-src 'none'</code>）。</li>
+            <li><strong>生体情報・映像の完全非保存：</strong>フロントカメラ映像は端末RAM上で128×80の輝度差分計算後に即時破棄され、録画・保存・送信は一切行いません。</li>
+            <li><strong>ローカル保存データ：</strong>各モードのベストスコア・フォーカス指数・直近7日記録・選択テーマ・設定のみを端末内 <code>localStorage</code> に保存します。</li>
+            <li><strong>非医療区分：</strong>本アプリは集中・記憶・反応を楽しむエンターテインメント＆セルフトレーニング作品であり、医療機器または医学的診断・治療ツールではありません。</li>
+          </ul>
+        </details>
+
+        <div class="danger-zone">
+          <button id="btnWipeData" class="btn-danger" type="button">🗑 ローカル記録をすべて初期化</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="./core/face_3d.js"></script>
+  <script src="./core/fps_scaler.js"></script>
+  <script src="./core/storage.js"></script>
+  <script src="./core/audio_fx.js"></script>
+  <script src="./modes/brain_modes.js"></script>
+  <script src="./ui/app.js"></script>
+</body>
+</html>
