@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#06091a">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>NEON MIRROR MARBLE — WebGL2 顔微傾け3D鏡面パズル</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="glCanvas" aria-label="NEON MIRROR MARBLE WebGL2 3D盤面"></canvas>
+  <video id="hiddenCam" autoplay playsinline muted class="sr-only-video" aria-hidden="true"></video>
+
+  <!-- 1. HOME / STAGE SELECT OVER LIVE WEBGL2 3D BOARD -->
+  <section id="screenHome" class="screen-home" aria-label="ステージ選択">
+    <header class="top-bar">
+      <div>
+        <span class="brand-kicker">WEBGL2 RAYMARCHED 3D PUZZLE</span>
+        <h1 class="brand-title">MIRROR MARBLE</h1>
+      </div>
+      <div class="top-actions">
+        <div class="star-pill"><span class="star-ico">★</span><span id="homeStars">0</span><span class="star-max">/24</span></div>
+        <button id="btnMute" class="icon-btn" type="button" aria-label="音オン・オフ">🔊</button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="設定とプライバシー">⚙</button>
+      </div>
+    </header>
+
+    <div class="cam-banner" id="camBanner">
+      <div class="cam-info">
+        <span class="status-dot" id="camDot"></span>
+        <div>
+          <strong id="camTitle">タッチ / ドラッグ操作モード</strong>
+          <small id="camSub">顔カメラONでスマホを持ったまま数ミリ首傾け＋まばたきホップ操作</small>
+        </div>
+      </div>
+      <div class="cam-btns">
+        <button id="btnCamToggle" class="btn-primary btn-sm" type="button">📷 顔微傾けON</button>
+      </div>
+    </div>
+
+    <div class="scroll-body">
+      <div class="section-head">
+        <h2>全8ステージ（4絶景マテリアル・JSON拡張設計）</h2>
+        <span class="section-hint">★でクリスタル珠解放</span>
+      </div>
+      <div id="levelGrid" class="level-grid" role="list"></div>
+      <p class="legal-note">完全オフライン・生顔非表示＆生体情報非保存・ハイブリッド顔エンジン（ローカルMediaPipe対応口＋0モデル自動切替）</p>
+    </div>
+  </section>
+
+  <!-- 2. MINIMAL GAMEPLAY HUD -->
+  <section id="screenHud" class="screen-hud hidden" aria-label="プレイ中HUD">
+    <div class="hud-top">
+      <div class="hud-pill">
+        <span id="hudLvTitle">STAGE 1</span>
+        <strong id="hudStars">☆☆☆</strong>
+      </div>
+      <div class="hud-pill hud-time" id="hudTime">0.0s</div>
+      <div class="hud-right">
+        <span id="hudFps" class="fps-pill hidden">60fps</span>
+        <button id="btnHudRetry" class="icon-btn hud-btn" type="button" aria-label="やり直し">↻</button>
+        <button id="btnHudHome" class="icon-btn hud-btn" type="button" aria-label="ステージ選択">⌂</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hint-pill">
+        <span class="status-dot" id="hudDot"></span>
+        <span id="hudHint">ドラッグで盤面傾斜 / まばたき・タップでホップ</span>
+        <button id="btnRecenter" class="mini-pill hidden" type="button">🎯正面</button>
+      </div>
+      <button id="btnHop" class="hop-btn" type="button">⬆ ホップ</button>
+    </div>
+  </section>
+
+  <!-- 3. CLEAR MODAL -->
+  <section id="modalClear" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="ステージクリア">
+    <div class="modal-card clear-card">
+      <div class="clear-kicker" id="clrTitle">STAGE 1 CLEAR!</div>
+      <div class="clear-stars" id="clrStars">★★★</div>
+      <div id="clrBestBadge" class="best-badge hidden">✨ NEW BEST TIME!</div>
+      <div class="clear-time" id="clrTime">12.4s</div>
+      <div class="clear-stats" id="clrStats"></div>
+      <div id="clrUnlock" class="unlock-banner hidden">💎 新クリスタル珠解放！ <strong id="clrUnlockName"></strong></div>
+      <div class="stack-btns">
+        <button id="btnClrNext" class="btn-primary" type="button">次のステージへ ▶</button>
+        <button id="btnClrRetry" class="btn-ghost" type="button">↻ もう一回チャレンジ</button>
+        <button id="btnClrHome" class="btn-ghost" type="button">⌂ ステージ選択へ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. SETTINGS & PRIVACY -->
+  <section id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="設定とプライバシー">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙ 設定 &amp; プライバシー</h2>
+        <button id="btnCloseSettings" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-group">
+          <label class="setting-label">顔微傾けの感度</label>
+          <div class="seg-group" id="segSens">
+            <button type="button" data-val="video" class="seg-btn">極小(動画姿勢)</button>
+            <button type="button" data-val="gentle" class="seg-btn">標準</button>
+            <button type="button" data-val="wide" class="seg-btn">ワイド</button>
+          </div>
+        </div>
+        <div class="setting-group row-between">
+          <label for="chkInvX" class="setting-label">左右（X軸）を反転</label>
+          <input id="chkInvX" type="checkbox" class="toggle-chk">
+        </div>
+        <div class="setting-group row-between">
+          <label for="chkInvY" class="setting-label">前後（Y軸）を反転</label>
+          <input id="chkInvY" type="checkbox" class="toggle-chk">
+        </div>
+        <div class="setting-group">
+          <div class="row-between"><label for="rngVol" class="setting-label">サウンド音量</label><code id="valVol">75%</code></div>
+          <input id="rngVol" type="range" min="0" max="100" step="5" value="75" class="range-input">
+        </div>
+        <div class="setting-group">
+          <label class="setting-label">クリスタル珠（★獲得で自動解放）</label>
+          <div id="marblePicker" class="marble-grid"></div>
+        </div>
+        <div class="setting-group row-between">
+          <label for="chkFps" class="setting-label">FPS / 描画スケール表示</label>
+          <input id="chkFps" type="checkbox" class="toggle-chk">
+        </div>
+        <details class="privacy-box">
+          <summary>🔒 プライバシー宣言（Google Play準拠）</summary>
+          <ul>
+            <li><strong>完全オフライン：</strong>外部通信ゼロ（CSP <code>connect-src 'none'</code>）。</li>
+            <li><strong>生体情報・映像の完全非保存：</strong>カメラ映像は画面非表示・端末RAM上で即時計算後に破棄します。</li>
+            <li><strong>ローカル保存：</strong>クリアタイム・★・選択珠・設定のみを端末内 <code>localStorage</code> に保存します。</li>
+            <li><strong>非医療区分：</strong>エンターテインメント用パズルゲームであり医療機器ではありません。</li>
+          </ul>
+        </details>
+        <button id="btnWipe" class="btn-danger" type="button">🗑 ローカル記録をすべて初期化</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="./core/fps_scaler.js"></script>
+  <script src="./core/face_muscle.js"></script>
+  <script src="./core/face_hybrid.js"></script>
+  <script src="./core/storage.js"></script>
+  <script src="./core/audio_fx.js"></script>
+  <script src="./gl/marble_shader.js"></script>
+  <script src="./gl/marble_renderer.js"></script>
+  <script src="./game/levels.js"></script>
+  <script src="./game/physics.js"></script>
+  <script src="./ui/app.js"></script>
+</body>
+</html>
