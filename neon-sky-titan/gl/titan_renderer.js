@@ -15,8 +15,9 @@
     var scale = 0.68, fps = 60, tuneAcc = 0, outW = 640, outH = 480;
     var vao = gl.createVertexArray();
     var tScene = null, tA = null, tB = null;
-    var droneBuf = new Float32Array(4 * 4);
-    var shotBuf = new Float32Array(12 * 4);
+    var droneBuf = new Float32Array(8 * 4);
+    var shotBuf = new Float32Array(16 * 4);
+    var explBuf = new Float32Array(4 * 4);
 
     function compile(type, src) {
       var s = gl.createShader(type);
@@ -44,7 +45,8 @@
       uSkyPhase: gl.getUniformLocation(pS, 'uSkyPhase'), uStormAmt: gl.getUniformLocation(pS, 'uStormAmt'),
       uBossPos: gl.getUniformLocation(pS, 'uBossPos'), uBossMeta: gl.getUniformLocation(pS, 'uBossMeta'),
       uBossColor: gl.getUniformLocation(pS, 'uBossColor'),
-      uDrones: gl.getUniformLocation(pS, 'uDrones[0]'), uShots: gl.getUniformLocation(pS, 'uShots[0]')
+      uDrones: gl.getUniformLocation(pS, 'uDrones[0]'), uShots: gl.getUniformLocation(pS, 'uShots[0]'),
+      uExplosions: gl.getUniformLocation(pS, 'uExplosions[0]')
     };
     var uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
     var uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -92,14 +94,19 @@
         }
       }
 
-      droneBuf.fill(0); shotBuf.fill(0);
+      droneBuf.fill(0); shotBuf.fill(0); explBuf.fill(0);
       var drs = rs.drones || [];
-      for (var i = 0; i < Math.min(4, drs.length); i++) {
-        droneBuf[i * 4] = drs[i].x; droneBuf[i * 4 + 1] = drs[i].y; droneBuf[i * 4 + 2] = drs[i].z; droneBuf[i * 4 + 3] = 1.0 + (drs[i].flash || 0);
+      for (var i = 0; i < Math.min(8, drs.length); i++) {
+        droneBuf[i * 4] = drs[i].x; droneBuf[i * 4 + 1] = drs[i].y; droneBuf[i * 4 + 2] = drs[i].z;
+        droneBuf[i * 4 + 3] = (drs[i].ace ? 11.0 : 1.0) + (drs[i].flash || 0);
       }
       var shs = rs.shots || [];
-      for (var j = 0; j < Math.min(12, shs.length); j++) {
+      for (var j = 0; j < Math.min(16, shs.length); j++) {
         shotBuf[j * 4] = shs[j].x; shotBuf[j * 4 + 1] = shs[j].y; shotBuf[j * 4 + 2] = shs[j].z; shotBuf[j * 4 + 3] = shs[j].kind;
+      }
+      var exs = rs.explosions || [];
+      for (var k = 0; k < Math.min(4, exs.length); k++) {
+        explBuf[k * 4] = exs[k].x; explBuf[k * 4 + 1] = exs[k].y; explBuf[k * 4 + 2] = exs[k].z; explBuf[k * 4 + 3] = exs[k].p;
       }
 
       var yaw = rs.yaw || 0, pitch = rs.pitch || 0, roll = rs.roll || 0;
@@ -127,7 +134,7 @@
       }
       var bc = rs.bossColor || [0.15, 0.9, 1.0];
       gl.uniform3f(uS.uBossColor, bc[0], bc[1], bc[2]);
-      gl.uniform4fv(uS.uDrones, droneBuf); gl.uniform4fv(uS.uShots, shotBuf);
+      gl.uniform4fv(uS.uDrones, droneBuf); gl.uniform4fv(uS.uShots, shotBuf); gl.uniform4fv(uS.uExplosions, explBuf);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);

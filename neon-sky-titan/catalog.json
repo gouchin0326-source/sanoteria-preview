@@ -1,17 +1,17 @@
 {
   "app": "neon-sky-titan",
   "title": "NEON SKY: TITAN (12-Stage 1v1 Aerial Boss Shooter)",
-  "totalBytes": 122741,
+  "totalBytes": 152497,
   "files": [
     {
       "path": "index.html",
-      "bytes": 3998,
-      "sha256": "b0ca31dafe90cef67a12ea0e8757e232299a6c249b1f03415282a20883b52056"
+      "bytes": 4139,
+      "sha256": "1a653663c2e3feffb013bd112f5373d0324c49e0a3326f5d1ba4ebb2c24e9344"
     },
     {
       "path": "app.js",
-      "bytes": 7508,
-      "sha256": "41b0b2384e730cac8ab2cc28972427df7dba8f8e0dc8e9e27a6794abe6e9863d"
+      "bytes": 8430,
+      "sha256": "c7a9d8a118f937fbb774b1a9b4a43e4ea5aa0bb5e1f687adbfdd725f9ede5873"
     },
     {
       "path": "core/control_profiles.js",
@@ -40,18 +40,23 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 2613,
-      "sha256": "48092636aebe4616bf5525e6202ddedee880b886b86aca4c29efe29c538f6082"
+      "bytes": 6653,
+      "sha256": "4ef576b464f2b55d2ffb68da8e118ac2c3b3906427ffd0de8acbb7de1f434734"
     },
     {
       "path": "gl/titan_shader.js",
-      "bytes": 13577,
-      "sha256": "48a4f79a9d78f4ac21572c2b8d7f78ca1705a9bceca1c39ea8154887b53e4e13"
+      "bytes": 15662,
+      "sha256": "5325d61ecee6ddbb4a2a344628a85d697173af14e9aeafeafc6e3c37c7b26d6c"
     },
     {
       "path": "gl/titan_renderer.js",
-      "bytes": 8946,
-      "sha256": "fc0f5145d72a84c27441dd4f3fb200a650b8e74532f6eec3e2a3df9cf79eb5e7"
+      "bytes": 9371,
+      "sha256": "dfab145d4a49f62eebe09eb9ecc4105b98c9e2822cfa722659b0820345f79bff"
+    },
+    {
+      "path": "gl/fx_overlay.js",
+      "bytes": 12853,
+      "sha256": "8286ef8821a8a02cd5be1eb7e91fdac03a3bf86470a41a5fa702bc8950ecba4d"
     },
     {
       "path": "game/stages.js",
@@ -60,8 +65,8 @@
     },
     {
       "path": "game/combat_engine.js",
-      "bytes": 18875,
-      "sha256": "965b2eb6abd150e6cdb0b6ab69b97eb6b449e62ab7465144fb23aea68d42d89e"
+      "bytes": 28165,
+      "sha256": "8ec6986bb022f8d9d1cfb96be1fcd2c7867dce21be7e53d0fc769a896a96542c"
     }
   ]
 }

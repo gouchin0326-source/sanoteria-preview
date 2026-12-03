@@ -2,6 +2,7 @@
   'use strict';
 
   var canvas = document.getElementById('gl');
+  var fxCanvas = document.getElementById('fx');
   var camVideo = document.getElementById('camVideo');
   var camCanvas = document.getElementById('camCanvas');
   var camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
@@ -15,6 +16,7 @@
 
   var renderer = null;
   try { renderer = window.NeonSkyTitanRenderer.createRenderer(canvas, window.NeonSkyTitanShaders); } catch (_) { renderer = null; }
+  var fx = window.NeonSkyTitanFX ? window.NeonSkyTitanFX.createFX(fxCanvas) : null;
   var combat = window.NeonSkyTitanCombat.createCombat();
   var audio = window.NeonSkyTitanAudio.createAudio();
   var spatial = window.NeonSpatialInput.createSpatialInput({ modality: 'touch', sensitivity: 1.0 });
@@ -27,6 +29,8 @@
   var prevHold = 0;
   var autoFireAcc = 0;
   var pointerActive = false;
+  var lastTapMs = 0;
+  var pendingBoost = false;
 
   function showBanner(title, sub, sec, interactive) {
     banTitle.textContent = title;
@@ -50,7 +54,9 @@
   }
 
   function resize() {
-    if (renderer) renderer.resize(window.innerWidth || 640, window.innerHeight || 480, Math.min(window.devicePixelRatio || 1, 2));
+    var w = window.innerWidth || 640, h = window.innerHeight || 480, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (renderer) renderer.resize(w, h, dpr);
+    if (fx) fx.resize(w, h, dpr);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -91,7 +97,7 @@
       btnHand.classList.add('on');
       spatial.resetAll();
       spatial.setModality('hand');
-      showBanner('HAND LINK', '左右払い回避 · 前払い攻撃 · グー→パー極太閃光', 2.2, false);
+      showBanner('HAND LINK', '左右払い360°ダッシュ · 手を前へマッハ加速 · グー→パー極太閃光', 2.4, false);
     } catch (_) {
       stopCamera();
     }
@@ -120,6 +126,9 @@
 
   canvas.addEventListener('pointerdown', function () {
     pointerActive = true;
+    var now = performance.now();
+    if (now - lastTapMs < 270) pendingBoost = true;
+    lastTapMs = now;
     if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
   });
   window.addEventListener('pointerup', function () { pointerActive = false; });
@@ -139,9 +148,10 @@
       if (ev.type === 'shot') audio.playShot();
       else if (ev.type === 'charge_blast') { audio.playChargeBlast(); spatial.haptic('chain'); }
       else if (ev.type === 'drone_down') { audio.playDroneDown(); spatial.haptic('prism'); }
-      else if (ev.type === 'barrel_roll') { audio.playRoll(); spatial.haptic('roll'); }
+      else if (ev.type === 'barrel_roll' || ev.type === 'mach_boost') { audio.playRoll(); spatial.haptic('roll'); }
+      else if (ev.type === 'parry' || ev.type === 'graze' || ev.type === 'dodge') { audio.playPowerup(); spatial.haptic('prism'); }
       else if (ev.type === 'powerup') { audio.playPowerup(); showBanner('OVERCLOCK', '3連光刃＋HP回復', 1.5, false); syncMinimalHUD(); }
-      else if (ev.type === 'boss_appear') { audio.playBossAppear(); showBanner(ev.stage.name, ev.stage.sub + ' — 1 vs 1', 2.2, false); }
+      else if (ev.type === 'boss_appear') { audio.playBossAppear(); showBanner(ev.stage.name, '360° 全方位決戦 — 左右に回り込み背後2倍撃破！', 2.4, false); }
       else if (ev.type === 'player_hit') { audio.playHit(); spatial.haptic('shatter'); syncMinimalHUD(); }
       else if (ev.type === 'boss_down') {
         audio.playBossDown(); spatial.haptic('shatter');
@@ -170,13 +180,17 @@
     var releaseCharge = prevHold >= 0.72 && inp.holdCharge < 0.1;
     prevHold = inp.holdCharge;
     autoFireAcc += dt;
-    var autoFire = (pointerActive || handCamActive) && autoFireAcc >= 0.34;
+    var autoFire = (pointerActive || handCamActive) && autoFireAcc >= 0.28;
     if (autoFire) autoFireAcc = 0;
+    var boostPulse = pendingBoost || (inp.pushPulse && !pointerActive);
+    pendingBoost = false;
 
     var evs = combat.step(dt, {
       steerX: inp.steerX,
       steerY: inp.steerY,
       swipeX: inp.swipeX,
+      depthZ: inp.depthZ || 0,
+      boostPulse: boostPulse,
       fire: inp.actionPulse || inp.pushPulse || autoFire,
       burstFire: inp.burstPulse || releaseCharge,
       fingerGun: inp.provider === 'mp_hand21' && inp.actionPulse,
@@ -184,8 +198,12 @@
       shield: inp.palmStop || inp.pinch > 0.35
     });
     handleEvents(evs);
+    audio.updateBgm(combat.state.phase, combat.state.overclockTimer > 0, combat.state.stageIdx);
 
-    if (renderer) renderer.render(combat.getRenderState(), dt);
+    var rs = combat.getRenderState();
+    if (fx) fx.spawnFromEvents(evs, rs);
+    if (renderer) renderer.render(rs, dt);
+    if (fx) fx.render(rs, dt);
   }
 
   requestAnimationFrame(loop);

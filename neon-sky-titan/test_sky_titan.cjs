@@ -77,4 +77,33 @@ test('MediaPipe 21-landmark fingerGun & pose contract', () => {
   assert.strictEqual(out.pose, 'gun');
 });
 
+// 4) 聖域セブン統合検証（白飛び防止ブルーム閾値1.15＋マッハブースト＋360°全方位オービタル決戦＆側面2倍クリティカル）
+test('Seven Sanctuaries integration: bloom blowout fix, Mach Boost & 360-degree orbital flank critical', () => {
+  assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.15, 2.00, l)'), 'bloom threshold must prevent sky white-blowout');
+  assert(Shaders.FRAG_SCENE.includes('uDrones[8]'), 'must support 8 simultaneous interceptor drones');
+  assert(Shaders.FRAG_SCENE.includes('uExplosions[4]'), 'must support 3D HDR plasma explosions');
+
+  const c = CombatMod.createCombat();
+  c.startStage(0);
+  // 手の前出し depthZ でマッハブースト発火を確認
+  const boostEvs = c.step(0.016, { depthZ: 0.65 });
+  assert(boostEvs.some((e) => e.type === 'mach_boost'), 'hand depthZ must trigger mach_boost');
+
+  // ボス戦に突入させて360°旋回＆FLANK 2xを確認
+  c.state.phase = 'boss';
+  c.state.boss.active = true;
+  c.state.orbitAngle = Math.PI;
+  c.state.bossFacing = Math.PI;
+  c.state.arenaZ = c.state.camZ + 30;
+  let sawOrbital = false, sawFlank = false;
+  for (let i = 0; i < 90; i++) {
+    c.step(0.016, { steerX: 1.0, swipeX: i === 5 ? 1 : 0 });
+    const rs = c.getRenderState();
+    if (rs.isOrbital) sawOrbital = true;
+    if (rs.isFlanking) sawFlank = true;
+  }
+  assert(sawOrbital, 'boss duel must run in 360-degree orbital mode');
+  assert(sawFlank, 'orbiting around boss must trigger 2x FLANK critical window');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

@@ -12,7 +12,7 @@ const FILES = [
   'index.html', 'app.js',
   'core/control_profiles.js', 'core/face_muscle.js', 'core/face_hybrid.js',
   'core/hand_hybrid.js', 'core/spatial_input.js', 'core/audio_fx.js',
-  'gl/titan_shader.js', 'gl/titan_renderer.js',
+  'gl/titan_shader.js', 'gl/titan_renderer.js', 'gl/fx_overlay.js',
   'game/stages.js', 'game/combat_engine.js'
 ];
 
