@@ -1,0 +1,67 @@
+{
+  "app": "neon-sky-titan",
+  "title": "NEON SKY: TITAN (12-Stage 1v1 Aerial Boss Shooter)",
+  "totalBytes": 122741,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 3998,
+      "sha256": "b0ca31dafe90cef67a12ea0e8757e232299a6c249b1f03415282a20883b52056"
+    },
+    {
+      "path": "app.js",
+      "bytes": 7508,
+      "sha256": "41b0b2384e730cac8ab2cc28972427df7dba8f8e0dc8e9e27a6794abe6e9863d"
+    },
+    {
+      "path": "core/control_profiles.js",
+      "bytes": 3169,
+      "sha256": "6e429cd0f5b6e91a4673d4d8f940a5aa783ae0b7647bc5a0ec44524d3ced2359"
+    },
+    {
+      "path": "core/face_muscle.js",
+      "bytes": 22760,
+      "sha256": "088f05579dfe9294b8598b7078d9f90bd932433aec2dece286d4385a4ce4f0e1"
+    },
+    {
+      "path": "core/face_hybrid.js",
+      "bytes": 5094,
+      "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
+    },
+    {
+      "path": "core/hand_hybrid.js",
+      "bytes": 16973,
+      "sha256": "d4b0941e514c176a9dea28e89f27fc9b5a788fe0566e83cc38221d6178f79b31"
+    },
+    {
+      "path": "core/spatial_input.js",
+      "bytes": 15968,
+      "sha256": "e1a6a50b9ee1bcbc9458b2a2ee44bd7b17dd845cbf41bf6185ac1e88e3487abf"
+    },
+    {
+      "path": "core/audio_fx.js",
+      "bytes": 2613,
+      "sha256": "48092636aebe4616bf5525e6202ddedee880b886b86aca4c29efe29c538f6082"
+    },
+    {
+      "path": "gl/titan_shader.js",
+      "bytes": 13577,
+      "sha256": "48a4f79a9d78f4ac21572c2b8d7f78ca1705a9bceca1c39ea8154887b53e4e13"
+    },
+    {
+      "path": "gl/titan_renderer.js",
+      "bytes": 8946,
+      "sha256": "fc0f5145d72a84c27441dd4f3fb200a650b8e74532f6eec3e2a3df9cf79eb5e7"
+    },
+    {
+      "path": "game/stages.js",
+      "bytes": 3260,
+      "sha256": "33a33cdb1b0c60f6e0bc159cddd36d93269facca65c787b950a4678a4a59d23b"
+    },
+    {
+      "path": "game/combat_engine.js",
+      "bytes": 18875,
+      "sha256": "965b2eb6abd150e6cdb0b6ab69b97eb6b449e62ab7465144fb23aea68d42d89e"
+    }
+  ]
+}
