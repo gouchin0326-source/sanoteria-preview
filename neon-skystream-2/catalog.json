@@ -1,0 +1,42 @@
+{
+  "app": "neon-skystream-2",
+  "title": "NEON SKY STREAM 2",
+  "totalBytes": 62069,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 2309,
+      "sha256": "8d0abbaeba1d2303fa7041da9d42f4b162a6a7a0b9dc74abd27519e44d2c12ab"
+    },
+    {
+      "path": "shaders.js",
+      "bytes": 13825,
+      "sha256": "e74770fe1a9a4b28533adc1ef74fdb86bdbc833f765cf88e331e634ff3abd99c"
+    },
+    {
+      "path": "renderer.js",
+      "bytes": 8273,
+      "sha256": "d43ed0fc4a0dc24aae66faf5c6284df8e3815076dff1edac7cde241e88a484b6"
+    },
+    {
+      "path": "audio.js",
+      "bytes": 2848,
+      "sha256": "ea2a4e11ec74e95f6edb8001c40630fc490d9a2b0a7399ad9a93359c367fc6d7"
+    },
+    {
+      "path": "app.js",
+      "bytes": 6960,
+      "sha256": "5e7fc2f39178808d39797750a721c8aa752b0e0bd16489972f3e186da0f3ce1b"
+    },
+    {
+      "path": "face_muscle.js",
+      "bytes": 22760,
+      "sha256": "088f05579dfe9294b8598b7078d9f90bd932433aec2dece286d4385a4ce4f0e1"
+    },
+    {
+      "path": "face_hybrid.js",
+      "bytes": 5094,
+      "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
+    }
+  ]
+}

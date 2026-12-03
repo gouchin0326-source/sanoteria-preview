@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>NEON SKY STREAM 2</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #040814; touch-action: none; user-select: none; }
+    #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .sr { position: fixed; width: 1px; height: 1px; opacity: 0; left: -9999px; pointer-events: none; }
+    .corner {
+      position: fixed; right: 14px; top: max(14px, env(safe-area-inset-top)); z-index: 4;
+      display: flex; gap: 8px; opacity: 0.34; transition: opacity 0.25s ease;
+    }
+    .corner:hover, .corner.lit { opacity: 0.92; }
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.32); background: rgba(6, 12, 26, 0.42);
+      color: #fff; font: 700 12px/1 system-ui, -apple-system, sans-serif; letter-spacing: 0.08em;
+      padding: 8px 13px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .pill.on { border-color: rgba(130, 235, 255, 0.85); background: rgba(20, 90, 125, 0.55); }
+  </style>
+</head>
+<body>
+  <canvas id="gl" aria-label="NEON SKY STREAM 2"></canvas>
+  <video id="camVideo" class="sr" playsinline muted autoplay></video>
+  <canvas id="camCanvas" class="sr" width="128" height="80"></canvas>
+
+  <!-- 引き算の極致：普段は透過34%で空に溶け込む2粒の操作だけ（画面の99%は純粋な世界） -->
+  <div id="corner" class="corner">
+    <button id="btnCam" class="pill" type="button">FACE</button>
+    <button id="btnAudio" class="pill" type="button">SOUND</button>
+  </div>
+
+  <script src="face_muscle.js"></script>
+  <script src="face_hybrid.js"></script>
+  <script src="shaders.js"></script>
+  <script src="renderer.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
