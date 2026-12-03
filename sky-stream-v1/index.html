@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MIRAIA SKY STREAM — 顔の微細な動きで空を飛ぶ、不思議の鏡プロトタイプ</title>
+<style>
+:root {
+  --bg: #050814;
+  --panel: rgba(11, 18, 36, 0.84);
+  --card: rgba(23, 33, 58, 0.78);
+  --border: rgba(148, 163, 184, 0.28);
+  --text: #f8fafc;
+  --sub: #cbd5e1;
+  --cyan: #38bdf8;
+  --gold: #fbbf24;
+  --rose: #fb7185;
+  --mint: #34d399;
+  --violet: #a78bfa;
+  --touch: 44px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+  font-size: 16px; line-height: 1.5; user-select: none;
+}
+
+#app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#camVideo, #camProc { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.hidden { display: none !important; }
+
+/* Top Bar */
+.top-bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 12px 6px; pointer-events: none;
+}
+.top-group { display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: var(--touch); padding: 6px 13px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--border);
+  backdrop-filter: blur(10px); font-weight: 700; font-size: 16px;
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
+
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: var(--touch); min-height: var(--touch); padding: 8px 12px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text);
+  font-size: 16px; font-weight: 700; cursor: pointer; backdrop-filter: blur(10px);
+}
+.icon-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.icon-btn:active { transform: scale(0.95); }
+.icon-btn.on { border-color: var(--cyan); color: #bae6fd; background: rgba(14, 116, 144, 0.38); }
+
+.btn-primary, .btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 12px 20px; border-radius: 999px;
+  font-size: 16px; font-weight: 800; cursor: pointer; border: none;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #38bdf8, #818cf8); color: #04111d;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+}
+.btn-secondary {
+  background: rgba(30, 41, 59, 0.9); color: var(--text);
+  border: 1px solid var(--border);
+}
+
+/* Overlays */
+.overlay {
+  position: absolute; inset: 0; z-index: 16;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding: 72px 14px 20px; pointer-events: none;
+}
+.overlay.center { justify-content: center; }
+
+.panel {
+  width: 100%; max-width: 540px; background: var(--panel);
+  border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+  backdrop-filter: blur(14px); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+.zero-data-badge {
+  margin: 12px 0 0; padding: 10px 12px; border-radius: 14px;
+  background: rgba(52, 211, 153, 0.13); border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #d1fae5; font-size: 16px; text-align: left;
+}
+
+/* Scan meters */
+.meters { display: grid; gap: 8px; margin: 12px 0; text-align: left; }
+.m-row { display: grid; grid-template-columns: 104px 1fr 48px; align-items: center; gap: 8px; }
+.m-track { height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.22); overflow: hidden; }
+.m-fill { height: 100%; width: 50%; border-radius: 999px; transition: width 0.1s linear; }
+
+/* Flight HUD */
+.flight-hud {
+  position: absolute; inset: 0; z-index: 15; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 66px 12px 14px;
+}
+.hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.hud-card {
+  background: rgba(11, 18, 36, 0.72); border: 1px solid var(--border);
+  border-radius: 14px; padding: 8px 13px; backdrop-filter: blur(8px);
+}
+.hud-bottom { display: flex; flex-direction: column; gap: 8px; max-width: calc(100% - 74px); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 4px 11px; border-radius: 999px; font-size: 16px;
+  background: rgba(11, 18, 36, 0.78); border: 1px solid var(--border); color: var(--sub);
+}
+
+/* Right Action Rail */
+.rail {
+  position: absolute; right: 10px; bottom: 96px; z-index: 20;
+  display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+}
+.rail-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 58px; min-height: 58px; padding: 6px; border-radius: 16px;
+  background: rgba(11, 18, 36, 0.82); border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+.rail-btn.active { border-color: var(--cyan); background: rgba(14, 116, 144, 0.42); }
+.rail-btn:active { transform: scale(0.93); }
+
+/* Live Lupi Speech Bubble */
+.lupi-bubble {
+  position: absolute; right: 76px; bottom: 102px; z-index: 19;
+  max-width: 248px; padding: 8px 12px; border-radius: 14px;
+  background: rgba(11, 18, 36, 0.9); border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--text); font-size: 16px; font-weight: 600;
+  pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+}
+.lupi-bubble.show { opacity: 1; }
+
+/* Virtual Face / Micro-Control Drawer */
+.sim-drawer {
+  position: absolute; left: 12px; top: 68px; z-index: 30;
+  width: min(332px, calc(100vw - 24px)); max-height: 75vh; overflow-y: auto;
+  background: rgba(8, 13, 28, 0.95); border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 18px; padding: 14px; backdrop-filter: blur(14px);
+}
+.sim-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 800; }
+.mini-btn {
+  min-height: 44px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(30, 41, 59, 0.92);
+  color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.mini-btn.active { background: var(--cyan); color: #04111d; }
+.sim-row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 6px; margin-bottom: 4px; }
+.sim-row input[type="range"] { width: 100%; height: 28px; accent-color: var(--cyan); }
+.sim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+
+/* World Picker Modal */
+.modal-bg {
+  position: absolute; inset: 0; z-index: 40;
+  background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 14px;
+}
+.modal {
+  width: 100%; max-width: 680px; max-height: 86vh; display: flex; flex-direction: column;
+  background: #0b1329; border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.modal-body { padding: 16px 18px; overflow-y: auto; display: grid; gap: 12px; }
+.world-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.world-item {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+}
+
+.toast {
+  position: absolute; top: 66px; left: 50%; transform: translateX(-50%); z-index: 50;
+  background: rgba(11, 18, 36, 0.96); border: 1px solid var(--gold);
+  color: var(--text); padding: 9px 18px; border-radius: 999px;
+  font-weight: 800; font-size: 16px; pointer-events: none; opacity: 0;
+  transition: opacity 0.25s ease; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+}
+.toast.show { opacity: 1; }
+
+@media (max-width: 600px) {
+  .sub-hide { display: none; }
+  .rail { bottom: 84px; right: 8px; gap: 8px; }
+  .rail-btn { min-width: 52px; min-height: 52px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="MIRAIA SKY STREAM 3Dフライトキャンバス"></canvas>
+  <video id="camVideo" playsinline autoplay muted></video>
+  <canvas id="camProc" width="96" height="72"></canvas>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="top-group">
+      <div class="pill">
+        <span class="dot" id="srcDot"></span>
+        <span>MIRAIA SKY</span>
+        <span class="sub-hide" id="srcText" style="color:#94a3b8;font-weight:600;">非保存モード</span>
+      </div>
+    </div>
+    <div class="top-group">
+      <button class="icon-btn on" id="btnStealth" type="button" title="電車でもバレない微細モーション増幅">🚆 電車ステルス</button>
+      <button class="icon-btn" id="btnWorlds" type="button">🚪 世界</button>
+      <button class="icon-btn" id="btnSim" type="button">🎭 顔テスト</button>
+      <button class="icon-btn" id="btnMute" type="button" aria-label="音声オンオフ">🔊</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- TITLE -->
+  <section id="titleView" class="overlay center">
+    <div class="panel" style="text-align:center;">
+      <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;font-weight:800;margin-bottom:8px;">
+        NEON SKY STREAM × 不思議の鏡
+      </div>
+      <h1 style="margin:0 0 6px;font-size:26px;letter-spacing:0.05em;">MIRAIA SKY STREAM</h1>
+      <p style="margin:0 0 12px;color:var(--cyan);font-weight:700;">わずかな顔の動きで、今の気分に合う空を飛ぶ。</p>
+      <p style="margin:0 0 16px;color:var(--sub);">
+        電車の中でも自然に使える<strong>微細な顔モーション</strong>に対応。今の表情と体調を3秒だけ読み取り、ぴったりの3Dフライト世界へ案内役ルピが連れていきます。
+      </p>
+      <div class="btn-row">
+        <button class="btn-primary" id="btnGoCam" type="button">📷 カメラで空をひらく</button>
+        <button class="btn-secondary" id="btnGoSim" type="button">🎭 カメラなしで飛ぶ</button>
+      </div>
+      <div class="zero-data-badge">
+        🔒 <strong>データ完全非保存（ゼロ・ストレージ）</strong>：映像・表情・体調スコアは端末メモリ上だけで即時処理され、外部送信はもちろん<strong>端末内への保存も一切行いません</strong>。閉じればすべて消えます。
+      </div>
+    </div>
+  </section>
+
+  <!-- ENTRANCE / 3s MOOD & CONDITION SCAN -->
+  <section id="entranceView" class="overlay hidden">
+    <div class="panel" style="text-align:center;">
+      <div style="color:var(--cyan);font-weight:800;margin-bottom:4px;">🐇 ルピ（鏡の案内役）</div>
+      <p id="lupiSpeech" style="margin:0 0 12px;font-size:17px;">やあ！少しだけ画面を覗いてみて。今の表情と体調から、一番きもちいい空へ連れていくよ。</p>
+      <div id="scanMeters" class="meters hidden">
+        <div class="m-row">
+          <span>元気・覚醒</span>
+          <div class="m-track"><div id="mEnergy" class="m-fill" style="background:#38bdf8;"></div></div>
+          <span id="vEnergy">50%</span>
+        </div>
+        <div class="m-row">
+          <span>笑顔・軽さ</span>
+          <div class="m-track"><div id="mSmile" class="m-fill" style="background:#fbbf24;"></div></div>
+          <span id="vSmile">50%</span>
+        </div>
+        <div class="m-row">
+          <span>肩の力み</span>
+          <div class="m-track"><div id="mStress" class="m-fill" style="background:#fb7185;"></div></div>
+          <span id="vStress">25%</span>
+        </div>
+      </div>
+      <div class="btn-row" id="entBtns">
+        <button class="btn-primary" id="btnScan" type="button">✨ 表情・体調を読みとる（3秒）</button>
+        <button class="btn-secondary" id="btnOpenPicker" type="button">🚪 空をえらんで飛ぶ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLIGHT HUD -->
+  <section id="flightHud" class="flight-hud hidden">
+    <div class="hud-top">
+      <div class="hud-card">
+        <div id="hudTitle" style="font-weight:800;">NEON SKY STREAM</div>
+        <div id="hudSub" style="color:var(--gold);font-weight:800;">速度 100% ／ 通過 0</div>
+      </div>
+      <div class="hud-card" style="text-align:right;">
+        <div id="hudModeLabel" style="font-weight:800;color:var(--cyan);">🧭 自由フライト</div>
+        <div id="hudFovLabel" style="color:var(--sub);">遠近感 1.0x</div>
+      </div>
+    </div>
+
+    <div id="lupiBubble" class="lupi-bubble">わずかに傾けるだけで曲がるよ！</div>
+
+    <div class="rail">
+      <button class="rail-btn active" id="btnToggleDrive" type="button" title="自由飛行とオート飛行の切替">
+        <span id="driveIcon">🧭</span>
+        <span id="driveText">自由</span>
+      </button>
+      <button class="rail-btn" id="btnBoost" type="button" title="遠近感ワープ加速">
+        <span>⚡</span>
+        <span>加速</span>
+      </button>
+      <button class="rail-btn" id="btnRecal" type="button" title="今の顔位置をニュートラル基準に再設定">
+        <span>🎯</span>
+        <span>基準</span>
+      </button>
+      <button class="rail-btn" id="btnNextSky" type="button" title="次の空へワープ">
+        <span>🌀</span>
+        <span>次世界</span>
+      </button>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="chips" id="hudChips"></div>
+    </div>
+  </section>
+
+  <!-- SIMULATOR DRAWER (Desktop / Camera-less Testing) -->
+  <aside id="simDrawer" class="sim-drawer hidden" aria-label="仮想顔・微細操作テスト">
+    <div class="sim-head">
+      <span>🎭 仮想顔・操作テスト</span>
+      <button class="mini-btn" id="btnCloseSim" type="button">✕</button>
+    </div>
+    <p style="margin:0 0 8px;color:var(--sub);font-size:16px;">画面ドラッグ＝3D旋回 / Q・E＝ロール / Space＝加速遠近感 / B＝瞬き</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      <button class="mini-btn" data-pre="tired" type="button">😴 お疲れ</button>
+      <button class="mini-btn" data-pre="stress" type="button">💢 力み</button>
+      <button class="mini-btn" data-pre="happy" type="button">😄 ワクワク</button>
+      <button class="mini-btn" data-pre="flat" type="button">😐 爽快</button>
+      <button class="mini-btn" data-pre="reset" type="button">🔄 中央</button>
+    </div>
+    <div class="sim-row"><label for="sYaw">左右向き</label><input id="sYaw" type="range" min="-1" max="1" step="0.02" value="0"><span id="lYaw">0.0</span></div>
+    <div class="sim-row"><label for="sPitch">上下向き</label><input id="sPitch" type="range" min="-1" max="1" step="0.02" value="0"><span id="lPitch">0.0</span></div>
+    <div class="sim-row"><label for="sRoll">首かしげ</label><input id="sRoll" type="range" min="-1" max="1" step="0.02" value="0"><span id="lRoll">0.0</span></div>
+    <div class="sim-row"><label for="sZoom">距離/遠近</label><input id="sZoom" type="range" min="-1" max="1" step="0.02" value="0"><span id="lZoom">0.0</span></div>
+    <div class="sim-row"><label for="sSmile">笑顔</label><input id="sSmile" type="range" min="0" max="1" step="0.02" value="0.2"><span id="lSmile">20%</span></div>
+    <div class="sim-row"><label for="sBrow">力み</label><input id="sBrow" type="range" min="0" max="1" step="0.02" value="0"><span id="lBrow">0%</span></div>
+    <div class="sim-grid">
+      <button class="mini-btn" id="btnActBlink" type="button">😌 瞬き(B)</button>
+      <button class="mini-btn" id="btnActPulse" type="button">⚡ 遠近ブースト</button>
+      <button class="mini-btn" id="btnSwitchCam" type="button">📷 カメラ切替</button>
+      <button class="mini-btn" id="btnBackMirror" type="button">🐇 鏡へ戻る</button>
+    </div>
+  </aside>
+
+  <!-- WORLD PICKER MODAL -->
+  <div id="worldModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-label="空のワールド選択">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 style="margin:0;font-size:20px;">🚪 不思議の空ワールド（4世界＋無限拡張可能）</h2>
+        <button class="icon-btn" id="btnCloseWorld" type="button">✕ 閉じる</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--sub);">すべて完全プロシージャル描画の超軽量ワールドです。表情・体調に応じて自動で選ばれますが、ここから直接飛ぶこともできます。</p>
+        <div id="worldList" class="world-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ZERO-PERSISTENCE PRIVACY MODE: Pure in-memory ephemeral processing only. */
+
+  function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+
+  /* =========================================================================
+   * 1. PROCEDURAL WEB AUDIO ENGINE (Wind, Harmonic Gates, Warp, Shatter)
+   * ========================================================================= */
+  class SoundEngine {
+    constructor() {
+      this.ctx = null; this.master = null; this.muted = false;
+      this.windGain = null; this.windFilter = null;
+      this.padOsc = null; this.padGain = null;
+    }
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.42;
+        this.master.connect(this.ctx.destination);
+        this._initWindAndPad();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
+    _initWindAndPad() {
+      // Soft procedural air stream (filtered noise)
+      const len = this.ctx.sampleRate * 2;
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.04 * white) / 1.04;
+        data[i] = last * 2.2;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      this.windFilter = this.ctx.createBiquadFilter();
+      this.windFilter.type = 'bandpass';
+      this.windFilter.frequency.value = 320;
+      this.windFilter.Q.value = 0.9;
+      this.windGain = this.ctx.createGain();
+      this.windGain.gain.value = 0.0001;
+      src.connect(this.windFilter);
+      this.windFilter.connect(this.windGain);
+      this.windGain.connect(this.master);
+      src.start();
+
+      // Gentle flight harmonic drone
+      this.padOsc = this.ctx.createOscillator();
+      this.padOsc.type = 'sine';
+      this.padOsc.frequency.value = 110;
+      this.padGain = this.ctx.createGain();
+      this.padGain.gain.value = 0.0001;
+      this.padOsc.connect(this.padGain);
+      this.padGain.connect(this.master);
+      this.padOsc.start();
+    }
+    setMuted(m) {
+      this.muted = !!m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.42, this.ctx.currentTime, 0.05);
+      }
+    }
+    updateFlightAudio(active, speedNorm, baseFreq) {
+      if (!this.ctx || !this.windGain) return;
+      const now = this.ctx.currentTime;
+      if (!active || this.muted) {
+        this.windGain.gain.setTargetAtTime(0.0001, now, 0.18);
+        this.padGain.gain.setTargetAtTime(0.0001, now, 0.18);
+        return;
+      }
+      this.windFilter.frequency.setTargetAtTime(220 + speedNorm * 950, now, 0.1);
+      this.windGain.gain.setTargetAtTime(0.04 + speedNorm * 0.14, now, 0.12);
+      this.padOsc.frequency.setTargetAtTime(baseFreq * (0.94 + speedNorm * 0.18), now, 0.15);
+      this.padGain.gain.setTargetAtTime(0.055, now, 0.2);
+    }
+    tone(freq = 440, dur = 0.25, wave = 'sine', vol = 0.2, slide = null) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(Math.max(40, freq), now);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slide), now + dur);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+    chirp(kind = 'hello') {
+      const p = {
+        hello: [440, 554, 659],
+        warp: [330, 494, 659, 988],
+        gate: [523, 659, 784],
+        calm: [392, 440, 523]
+      }[kind] || [440, 523];
+      p.forEach((f, i) => setTimeout(() => this.tone(f, 0.14, 'sine', 0.16, f * 1.04), i * 50));
+    }
+    shatter() {
+      this.tone(135, 0.28, 'sine', 0.32, 42);
+      [1320, 1760, 2349].forEach((f, i) => setTimeout(() => this.tone(f, 0.12, 'triangle', 0.1), i * 22));
+    }
+  }
+  const sound = new SoundEngine();
+
+  /* =========================================================================
+   * 2. STEALTH MICRO-FACE ENGINE (Train-Safe Micro Motion + Depth/Distance)
+   *    Designed so tiny 2-4 deg head nudges steer 3D flight naturally in public!
+   * ========================================================================= */
+  class MicroFaceEngine {
+    constructor() {
+      this.source = 'simulator';
+      this.stealthMode = true; // 2.4x micro-movement gain for public/train use
+      this.stream = null;
+      this.video = document.getElementById('camVideo');
+      this.proc = document.getElementById('camProc');
+      this.pCtx = this.proc.getContext('2d', { willReadFrequently: true });
+      this.prevLuma = null;
+      this.lastCamTs = 0;
+
+      this.sim = { yaw: 0, pitch: 0, roll: 0, zoom: 0, smile: 0.2, brow: 0, blinkHold: 0, boostHold: 0 };
+      this.base = { cx: 0.5, cy: 0.5, tilt: 0, area: 180, eyeLuma: 115, ready: false, n: 0 };
+
+      this.input = {
+        yaw: 0, pitch: 0, roll: 0, zoom: 0, // zoom: -1(far) .. +1(leaning closer -> speed & FOV!)
+        smile: 0.2, brow: 0, blink: 0, blinkDur: 0,
+        facePresent: true
+      };
+      this._camCache = null;
+    }
+
+    async enableCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast('カメラ非対応のため仮想顔モードで起動します');
+        this.enableSimulator();
+        return false;
+      }
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false
+        });
+        this.video.srcObject = this.stream;
+        await this.video.play();
+        this.source = 'camera';
+        this.recalibrate();
+        updateSourcePill();
+        toast('📷 ローカル解析開始（映像・データ非保存）');
+        return true;
+      } catch (e) {
+        toast('カメラ許可がないため仮想顔モードで起動します');
+        this.enableSimulator();
+        return false;
+      }
+    }
+
+    stopCamera() {
+      if (this.stream) {
+        this.stream.getTracks().forEach(t => t.stop());
+        this.stream = null;
+      }
+      this.video.srcObject = null;
+    }
+
+    enableSimulator() {
+      this.stopCamera();
+      this.source = 'simulator';
+      updateSourcePill();
+    }
+
+    recalibrate() {
+      this.base = { cx: 0.5, cy: 0.5, tilt: 0, area: 180, eyeLuma: 115, ready: false, n: 0 };
+      this.prevLuma = null;
+    }
+
+    update(dt) {
+      let raw = {
+        yaw: this.sim.yaw, pitch: this.sim.pitch, roll: this.sim.roll,
+        zoom: this.sim.zoom, smile: this.sim.smile, brow: this.sim.brow,
+        blink: 0, facePresent: true
+      };
+      if (this.sim.blinkHold > 0) { this.sim.blinkHold = Math.max(0, this.sim.blinkHold - dt); raw.blink = 1; }
+      if (this.sim.boostHold > 0) { this.sim.boostHold = Math.max(0, this.sim.boostHold - dt); raw.zoom = 1; }
+
+      if (this.source === 'camera' && this.video.readyState >= 2) {
+        const now = performance.now();
+        if (now - this.lastCamTs >= 40) {
+          this.lastCamTs = now;
+          this._camCache = this._analyzeCamera();
+        }
+        if (this._camCache) raw = this._camCache;
+      }
+
+      // Soft deadzone + non-linear stealth curve (tiny movement responds smoothly without jitter)
+      const gain = this.stealthMode ? 1.65 : 1.0;
+      const shape = (v) => {
+        const av = Math.abs(v);
+        if (av < 0.04) return 0;
+        return Math.sign(v) * clamp(Math.pow((av - 0.04) * gain, 1.08), 0, 1);
+      };
+
+      const a = Math.min(1, dt * 9.5);
+      const lerp = (c, n) => c + (n - c) * a;
+      this.input.yaw = lerp(this.input.yaw, shape(raw.yaw));
+      this.input.pitch = lerp(this.input.pitch, shape(raw.pitch));
+      this.input.roll = lerp(this.input.roll, shape(raw.roll));
+      this.input.zoom = lerp(this.input.zoom, clamp(raw.zoom * (this.stealthMode ? 1.4 : 1.0), -1, 1));
+      this.input.smile = lerp(this.input.smile, clamp(raw.smile, 0, 1));
+      this.input.brow = lerp(this.input.brow, clamp(raw.brow, 0, 1));
+      this.input.blink = lerp(this.input.blink, clamp(raw.blink, 0, 1));
+      this.input.facePresent = raw.facePresent;
+
+      if (this.input.blink > 0.58) this.input.blinkDur += dt;
+      else this.input.blinkDur = 0;
+    }
+
+    // Pure in-memory on-device micro-motion estimator (Phase 2: drop-in MediaPipe FaceLandmarker)
+    _analyzeCamera() {
+      const w = 96, h = 72;
+      this.pCtx.save();
+      this.pCtx.scale(-1, 1);
+      this.pCtx.drawImage(this.video, -w, 0, w, h);
+      this.pCtx.restore();
+      const d = this.pCtx.getImageData(0, 0, w, h).data;
+
+      let sx = 0, sy = 0, cnt = 0, ly = 0, lc = 0, ry = 0, rc = 0;
+      let eyeFlux = 0, eyeLuma = 0, eyeCnt = 0, browDark = 0, browCnt = 0, mouthBright = 0, mouthCnt = 0;
+
+      for (let y = 6; y < h - 6; y += 2) {
+        for (let x = 10; x < w - 10; x += 2) {
+          const i = (y * w + x) * 4;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          const skin = r > 72 && g > 38 && b > 24 && r > g && r > b && (r - Math.min(g, b)) > 14;
+          if (skin) {
+            sx += x; sy += y; cnt++;
+            if (x < w * 0.5) { ly += y; lc++; } else { ry += y; rc++; }
+          }
+          if (this.prevLuma && y >= 20 && y <= 38 && x >= 24 && x <= 72) {
+            eyeFlux += Math.abs(luma - this.prevLuma[i]);
+          }
+          if (y >= 22 && y <= 36 && x >= 26 && x <= 70) { eyeLuma += luma; eyeCnt++; }
+          if (y >= 16 && y <= 24 && x >= 34 && x <= 62) { browDark += (255 - luma); browCnt++; }
+          if (y >= 44 && y <= 58 && x >= 32 && x <= 64) { mouthBright += luma; mouthCnt++; }
+        }
+      }
+
+      if (!this.prevLuma) this.prevLuma = new Uint8Array(w * h * 4);
+      for (let i = 0; i < d.length; i += 4) {
+        this.prevLuma[i] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      }
+
+      const present = cnt > 32;
+      const cx = present ? (sx / cnt) / w : 0.5;
+      const cy = present ? (sy / cnt) / h : 0.5;
+      const tilt = (lc > 8 && rc > 8) ? ((ry / rc) - (ly / lc)) / 14 : 0;
+      const avgEye = eyeCnt ? eyeLuma / eyeCnt : 115;
+
+      if (!this.base.ready && present) {
+        this.base.n++;
+        const k = 1 / this.base.n;
+        this.base.cx = this.base.cx * (1 - k) + cx * k;
+        this.base.cy = this.base.cy * (1 - k) + cy * k;
+        this.base.tilt = this.base.tilt * (1 - k) + tilt * k;
+        this.base.area = this.base.area * (1 - k) + cnt * k;
+        this.base.eyeLuma = this.base.eyeLuma * (1 - k) + avgEye * k;
+        if (this.base.n >= 16) this.base.ready = true;
+      }
+
+      const yaw = clamp((cx - this.base.cx) * 6.5, -1, 1);
+      const pitch = clamp((cy - this.base.cy) * 6.5, -1, 1);
+      const roll = clamp((tilt - this.base.tilt) * 2.8, -1, 1);
+      // Slight face proximity change controls camera perspective / zoom!
+      const zoom = present ? clamp((cnt - this.base.area) / Math.max(40, this.base.area * 0.35), -1, 1) : 0;
+      const blink = (eyeFlux > 620 || (this.base.eyeLuma - avgEye) > 16) ? 1 : 0;
+      const brow = clamp(browCnt ? (browDark / browCnt - 138) / 55 : 0, 0, 1);
+      const smile = clamp(0.22 + (1 - brow) * 0.38 + (mouthCnt && (mouthBright / mouthCnt) > avgEye * 1.06 ? 0.3 : 0), 0, 1);
+      return { yaw, pitch, roll, zoom, smile, brow, blink, facePresent: present };
+    }
+  }
+  const face = new MicroFaceEngine();
+
+  /* =========================================================================
+   * 3. GUIDE CHARACTER "LUPI" (Mirror Entrance & Live Corner Companion)
+   * ========================================================================= */
+  function drawLupi(ctx, cx, cy, scale, t, f, color, scanProg) {
+    ctx.save();
+    ctx.translate(cx + f.yaw * 16 * scale, cy + Math.sin(t * 2.3) * 6 * scale + f.pitch * 10 * scale);
+    ctx.rotate(f.roll * 0.35);
+    ctx.scale(scale, scale);
+
+    const halo = ctx.createRadialGradient(0, 0, 20, 0, 0, 128);
+    halo.addColorStop(0, color + '55');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.fill();
+
+    if (scanProg > 0) {
+      ctx.strokeStyle = color; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, 108, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * scanProg); ctx.stroke();
+    }
+
+    [-1, 1].forEach(side => {
+      ctx.save();
+      ctx.translate(side * 25, -50);
+      ctx.rotate(side * 0.24 + Math.sin(t * 3 + side) * 0.06);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.ellipse(0, -32, 14, 41, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color + '66';
+      ctx.beginPath(); ctx.ellipse(0, -30, 6.5, 25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.shadowColor = color; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.ellipse(0, 0, 58, 52, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = `rgba(251,113,133,${0.22 + f.smile * 0.45})`;
+    ctx.beginPath(); ctx.ellipse(-30, 12, 9, 5, 0, 0, Math.PI * 2); ctx.ellipse(30, 12, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    const gx = f.yaw * 5, gy = f.pitch * 4;
+    [-1, 1].forEach(side => {
+      const ex = side * 20 + gx, ey = -4 + gy;
+      ctx.strokeStyle = '#0f172a'; ctx.fillStyle = '#0f172a'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      if (f.blink > 0.55) {
+        ctx.beginPath(); ctx.arc(ex, ey + 2, 7.5, 0.2, Math.PI - 0.2); ctx.stroke();
+      } else if (f.smile > 0.62) {
+        ctx.beginPath(); ctx.arc(ex, ey + 4, 8, Math.PI + 0.3, Math.PI * 2 - 0.3); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(ex, ey, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex + 2, ey - 2, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath(); ctx.ellipse(gx * 0.5, 7 + gy * 0.5, 4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(gx * 0.5 - 4.5, 13 + gy * 0.5, 4.5, 0.1, Math.PI * 0.85); ctx.stroke();
+    ctx.beginPath(); ctx.arc(gx * 0.5 + 4.5, 13 + gy * 0.5, 4.5, Math.PI * 0.15, Math.PI * 0.9); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* =========================================================================
+   * 4. 3D PERSPECTIVE SKY WORLDS (4 Lightweight Procedural Flight Worlds)
+   * ========================================================================= */
+  const WORLDS = [
+    {
+      id: 'neon_sky_stream',
+      title: 'NEON SKY STREAM',
+      jpTitle: 'ネオン・スカイストリーム',
+      moodTag: '爽快・気分転換',
+      color: '#38bdf8',
+      bgTop: '#03081a', bgMid: '#0b1437', bgBot: '#1b0d38',
+      baseFreq: 110,
+      gateShape: 'hex',
+      desc: '光のリングとネオン雲を自在にすり抜ける高速3Dスカイフライト。わずかな顔の動きで360度滑空できます。',
+      lupiHint: '少しだけ顔を傾けると、空を自由に曲がれるよ！'
+    },
+    {
+      id: 'cloud_sanctuary',
+      title: 'CLOUD SANCTUARY',
+      jpTitle: 'まどろみ雲海グライド',
+      moodTag: 'お疲れ・回復',
+      color: '#f59e0b',
+      bgTop: '#0b1026', bgMid: '#31204f', bgBot: '#7c2d4a',
+      baseFreq: 98,
+      gateShape: 'circle',
+      desc: '夕焼けと群青の雲海をゆったり滑空する癒やしの空。目をそっと閉じると静かな光の輪が広がります。',
+      lupiHint: '今日はがんばったね。力ぬいて、雲のうえを漂おう。'
+    },
+    {
+      id: 'starfall_canyon',
+      title: 'STARFALL CANYON',
+      jpTitle: '流星キャニオン突破',
+      moodTag: '力み・ストレス発散',
+      color: '#fb7185',
+      bgTop: '#160614', bgMid: '#2f0a24', bgBot: '#090616',
+      baseFreq: 130.8,
+      gateShape: 'crystal',
+      desc: '迫りくる光の結晶を瞬きや遠近ブーストで粉砕しながら突き抜ける爽快フライト。',
+      lupiHint: '肩の力み、ぜんぶ結晶ごと砕いて飛んでいこう！'
+    },
+    {
+      id: 'alice_clockwork_sky',
+      title: 'ALICE CLOCKWORK SKY',
+      jpTitle: '逆さ時計の不思議空',
+      moodTag: 'ワクワク・不思議',
+      color: '#a78bfa',
+      bgTop: '#0b0824', bgMid: '#1e164c', bgBot: '#102446',
+      baseFreq: 146.8,
+      gateShape: 'clock',
+      desc: '懐中時計の輪と星くずが舞う不思議の国の空。首を傾けると遠近感がうねり、和音が連鎖します。',
+      lupiHint: 'ようこそ不思議の空へ！時計の輪をくぐってみて！'
+    }
+  ];
+
+  class SkyFlightEngine {
+    constructor() {
+      this.world = WORLDS[0];
+      this.freeFlight = true; // true: full manual 3D steering, false: auto-glide + perspective camera
+      this.camX = 0; this.camY = 0; this.camRoll = 0;
+      this.vx = 0; this.vy = 0;
+      this.fov = 380; // Dynamic perspective focal length!
+      this.speed = 1.0;
+      this.boostTimer = 0;
+      this.passed = 0;
+      this.shattered = 0;
+      this.blinkCD = 0;
+      this.stars = [];
+      this.gates = [];
+      this.sparks = [];
+      this.ripples = [];
+    }
+
+    loadWorld(world) {
+      this.world = world;
+      this.camX = 0; this.camY = 0; this.camRoll = 0;
+      this.vx = 0; this.vy = 0;
+      this.passed = 0; this.shattered = 0;
+      this.sparks = []; this.ripples = [];
+
+      this.stars = Array.from({ length: 130 }, () => ({
+        x: (Math.random() - 0.5) * 2400,
+        y: (Math.random() - 0.5) * 1600,
+        z: 60 + Math.random() * 1900,
+        sz: 1.5 + Math.random() * 3.5,
+        hue: Math.random() * 360
+      }));
+
+      this.gates = Array.from({ length: 14 }, (_, i) => this._makeGate(260 + i * 165));
+    }
+
+    _makeGate(z) {
+      const spread = this.world.id === 'cloud_sanctuary' ? 340 : 480;
+      return {
+        x: (Math.random() - 0.5) * spread * 2,
+        y: (Math.random() - 0.5) * spread * 1.1,
+        z,
+        r: this.world.gateShape === 'crystal' ? 75 : 135,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.9,
+        cleared: false
+      };
+    }
+
+    triggerBoost() {
+      this.boostTimer = 1.2;
+      sound.tone(240, 0.35, 'triangle', 0.2, 680);
+    }
+
+    update(dt, f, bounds, t) {
+      this.blinkCD = Math.max(0, this.blinkCD - dt);
+      this.boostTimer = Math.max(0, this.boostTimer - dt);
+
+      // Dynamic camera perspective (FOV) & speed responds to subtle zoom/boost/blink
+      const slowGlide = f.blinkDur > 0.25 ? 0.45 : 1.0;
+      const boostFactor = (this.boostTimer > 0 ? 1.75 : 1.0) + Math.max(0, f.zoom) * 0.85;
+      const targetSpeed = (this.world.id === 'cloud_sanctuary' ? 0.72 : 1.08) * boostFactor * slowGlide;
+      this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 5);
+
+      // Perspective focal shift: closer face / boost widens perspective dramatically!
+      const targetFov = clamp(420 - (this.speed - 0.8) * 125 - f.zoom * 65, 220, 560);
+      this.fov += (targetFov - this.fov) * Math.min(1, dt * 5.5);
+
+      // 3D Steering (Free Flight vs Auto-Cruise Camera Look)
+      if (this.freeFlight) {
+        const steerX = f.yaw * 540 + f.roll * 260;
+        const steerY = f.pitch * 420;
+        this.vx += (steerX - this.vx) * Math.min(1, dt * 6);
+        this.vy += (steerY - this.vy) * Math.min(1, dt * 6);
+        this.camX = clamp(this.camX + this.vx * dt, -640, 640);
+        this.camY = clamp(this.camY + this.vy * dt, -420, 420);
+        const targetRoll = clamp(f.roll * 0.55 + f.yaw * 0.26, -0.75, 0.75);
+        this.camRoll += (targetRoll - this.camRoll) * Math.min(1, dt * 7);
+      } else {
+        // Auto-cruise gently follows upcoming gates while head controls parallax & roll!
+        const nextG = this.gates.find(g => !g.cleared && g.z > 80);
+        const tx = (nextG ? nextG.x * 0.85 : Math.sin(t * 0.6) * 200) + f.yaw * 170;
+        const ty = (nextG ? nextG.y * 0.85 : Math.cos(t * 0.5) * 120) + f.pitch * 130;
+        this.camX += (tx - this.camX) * Math.min(1, dt * 2.8);
+        this.camY += (ty - this.camY) * Math.min(1, dt * 2.8);
+        this.camRoll += (f.roll * 0.45 - this.camRoll) * Math.min(1, dt * 6);
+      }
+
+      // Blink pulse -> calm ripple or crystal shatter shockwave!
+      if (f.blink > 0.65 && this.blinkCD <= 0) {
+        this.blinkCD = 0.6;
+        this.ripples.push({ r: 22, a: 0.9 });
+        if (this.world.gateShape === 'crystal') {
+          this._shatterNearestCrystal(bounds);
+        } else {
+          sound.tone(this.world.baseFreq * 3, 0.45, 'sine', 0.14);
+        }
+      }
+
+      const dz = 460 * this.speed * dt;
+
+      // Update 3D stars / speed lines
+      for (const s of this.stars) {
+        s.z -= dz * 1.15;
+        if (s.z < 20) {
+          s.z = 1950;
+          s.x = this.camX + (Math.random() - 0.5) * 2400;
+          s.y = this.camY + (Math.random() - 0.5) * 1600;
+        }
+      }
+
+      // Update 3D gates / crystals
+      const scaleNotes = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3];
+      for (const g of this.gates) {
+        g.z -= dz;
+        g.rot += g.vrot * dt;
+        if (!g.cleared && g.z < 95 && g.z > 10) {
+          const dist = Math.hypot(g.x - this.camX, g.y - this.camY);
+          if (dist < g.r * 1.35) {
+            g.cleared = true;
+            this.passed++;
+            if (this.world.gateShape === 'crystal') {
+              this.shattered++;
+              sound.shatter();
+              this._spawnBurst(bounds.w * 0.5, bounds.h * 0.5, this.world.color, 26);
+            } else {
+              const fNote = scaleNotes[this.passed % scaleNotes.length];
+              sound.tone(fNote, 0.35, 'triangle', 0.18);
+              sound.tone(fNote * 1.5, 0.45, 'sine', 0.09);
+              this._spawnBurst(bounds.w * 0.5, bounds.h * 0.5, this.world.color, 16);
+            }
+          }
+        }
+        if (g.z < 12) {
+          const ng = this._makeGate(2250);
+          Object.assign(g, ng);
+        }
+      }
+
+      // Update sparks & ripples
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const sp = this.sparks[i];
+        sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life -= dt * 1.5;
+        if (sp.life <= 0) this.sparks.splice(i, 1);
+      }
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        this.ripples[i].r += 340 * dt; this.ripples[i].a -= dt * 1.2;
+        if (this.ripples[i].a <= 0) this.ripples.splice(i, 1);
+      }
+
+      sound.updateFlightAudio(true, clamp((this.speed - 0.4) / 1.8, 0, 1), this.world.baseFreq);
+    }
+
+    _shatterNearestCrystal(bounds) {
+      const target = this.gates
+        .filter(g => !g.cleared && g.z > 60 && g.z < 850)
+        .sort((a, b) => a.z - b.z)[0];
+      if (target) {
+        target.cleared = true;
+        this.shattered++;
+        this.passed++;
+        sound.shatter();
+        this._spawnBurst(bounds.w * 0.5, bounds.h * 0.5, '#fb7185', 30);
+      } else {
+        sound.tone(220, 0.18, 'sine', 0.12, 440);
+      }
+    }
+
+    _spawnBurst(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 120 + Math.random() * 360;
+        this.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, sz: 3 + Math.random() * 5, color });
+      }
+    }
+
+    render(ctx, b, t) {
+      const w = b.w, h = b.h, cx = w * 0.5, cy = h * 0.5;
+
+      // Sky gradient rotated by camera roll & pitched by camera Y!
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-this.camRoll);
+      const horizonY = -this.camY * 0.28;
+      const diag = Math.hypot(w, h);
+      const grad = ctx.createLinearGradient(0, -diag * 0.6, 0, diag * 0.6);
+      grad.addColorStop(0, this.world.bgTop);
+      grad.addColorStop(0.5, this.world.bgMid);
+      grad.addColorStop(1, this.world.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(-diag, -diag, diag * 2, diag * 2);
+
+      // Perspective horizon grid / cloud floor for strong flying depth sensation!
+      ctx.strokeStyle = this.world.color + '33';
+      ctx.lineWidth = 1.5;
+      const floorY = 260;
+      for (let i = -8; i <= 8; i++) {
+        const x1 = i * 180 - (this.camX % 180);
+        const p1 = this._proj(x1, floorY - this.camY, 90);
+        const p2 = this._proj(x1, floorY - this.camY, 1800);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      const zOff = (t * 460 * this.speed) % 160;
+      for (let k = 1; k <= 12; k++) {
+        const zz = k * 160 - zOff;
+        if (zz < 35) continue;
+        const pL = this._proj(-1600, floorY - this.camY, zz);
+        const pR = this._proj(1600, floorY - this.camY, zz);
+        ctx.globalAlpha = clamp(1 - zz / 1900, 0.05, 0.5);
+        ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Soft horizon glow
+      const hg = ctx.createRadialGradient(0, horizonY, 10, 0, horizonY, w * 0.65);
+      hg.addColorStop(0, this.world.color + '44');
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(-diag, horizonY - 220, diag * 2, 440);
+
+      // 3D Star / Speed-Line Stream
+      for (const s of this.stars) {
+        const p = this._proj(s.x - this.camX, s.y - this.camY, s.z);
+        const pPrev = this._proj(s.x - this.camX, s.y - this.camY, s.z + 45 * this.speed);
+        const alpha = clamp(1 - s.z / 1950, 0.08, 0.95);
+        ctx.strokeStyle = this.world.id === 'alice_clockwork_sky'
+          ? `hsla(${s.hue}, 90%, 78%, ${alpha})`
+          : `rgba(224, 242, 254, ${alpha})`;
+        ctx.lineWidth = Math.max(1, s.sz * p.sc * 2.2);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(pPrev.x, pPrev.y); ctx.stroke();
+      }
+
+      // Draw 3D Gates back-to-front
+      const sorted = this.gates.slice().sort((a, b2) => b2.z - a.z);
+      for (const g of sorted) {
+        if (g.cleared) continue;
+        const p = this._proj(g.x - this.camX, g.y - this.camY, g.z);
+        const rad = g.r * p.sc;
+        if (rad < 2 || rad > diag) continue;
+        const alpha = clamp(1 - g.z / 2200, 0.08, 0.95);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(g.rot);
+        ctx.strokeStyle = this.world.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = Math.max(1.5, 4.5 * p.sc * 2.4);
+        ctx.shadowColor = this.world.color;
+        ctx.shadowBlur = 14 * alpha;
+
+        if (this.world.gateShape === 'hex') {
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath(); ctx.stroke();
+        } else if (this.world.gateShape === 'circle') {
+          ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = this.world.color + '22'; ctx.fill();
+        } else if (this.world.gateShape === 'crystal') {
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.25)';
+          ctx.beginPath();
+          ctx.moveTo(0, -rad); ctx.lineTo(rad * 0.68, 0); ctx.lineTo(0, rad); ctx.lineTo(-rad * 0.68, 0);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+          // Alice Clockwork ring with hands
+          ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -rad * 0.68);
+          ctx.moveTo(0, 0); ctx.lineTo(rad * 0.45, rad * 0.2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Subtle center flight reticle (shows steering smoothly)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+      ctx.lineWidth = 2;
+      const rx = cx + face.input.yaw * 46;
+      const ry = cy + face.input.pitch * 36;
+      ctx.beginPath(); ctx.arc(rx, ry, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx - 22, ry); ctx.lineTo(rx - 10, ry); ctx.moveTo(rx + 10, ry); ctx.lineTo(rx + 22, ry); ctx.stroke();
+
+      // Sparks & Blink Ripples
+      for (const sp of this.sparks) {
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = clamp(sp.life, 0, 1);
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.sz, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const rp of this.ripples) {
+        ctx.strokeStyle = this.world.color;
+        ctx.globalAlpha = clamp(rp.a, 0, 1);
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, rp.r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _proj(x, y, z) {
+      const sc = this.fov / Math.max(25, z);
+      return { x: x * sc, y: y * sc, sc };
+    }
+  }
+  const sky = new SkyFlightEngine();
+
+  /* =========================================================================
+   * 5. STATE MACHINE & CONDITION-BASED WORLD ROUTING
+   * ========================================================================= */
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  let bounds = { w: window.innerWidth, h: window.innerHeight };
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bounds.w = window.innerWidth; bounds.h = window.innerHeight;
+    canvas.width = Math.floor(bounds.w * dpr); canvas.height = Math.floor(bounds.h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let state = 'TITLE'; // TITLE | ENTRANCE | SCANNING | WARPING | FLYING
+  let timer = 0;
+  let scanBuf = [];
+  let targetWorld = WORLDS[0];
+  let bubbleT = 0;
+
+  function setState(next) {
+    state = next; timer = 0;
+    document.getElementById('titleView').classList.toggle('hidden', next !== 'TITLE');
+    document.getElementById('entranceView').classList.toggle('hidden', !(next === 'ENTRANCE' || next === 'SCANNING'));
+    document.getElementById('scanMeters').classList.toggle('hidden', next !== 'SCANNING');
+    document.getElementById('entBtns').classList.toggle('hidden', next === 'SCANNING');
+    document.getElementById('flightHud').classList.toggle('hidden', next !== 'FLYING');
+    if (next !== 'FLYING') sound.updateFlightAudio(false, 0, 110);
+  }
+
+  function sayLupi(msg) {
+    const el = document.getElementById('lupiBubble');
+    el.textContent = msg;
+    el.classList.add('show');
+    bubbleT = 3.6;
+  }
+
+  function assessCondition(f) {
+    const energy = clamp(0.55 - Math.min(f.blinkDur, 1.5) * 0.35 + Math.abs(f.yaw) * 0.2 + Math.max(0, f.zoom) * 0.2 - f.brow * 0.15, 0, 1);
+    const smile = clamp(f.smile, 0, 1);
+    const stress = clamp(0.18 + f.brow * 0.78 - f.smile * 0.25, 0, 1);
+    return { energy, smile, stress };
+  }
+
+  function chooseWorldByCondition(cond) {
+    if (cond.stress >= 0.52) return WORLDS[2]; // Starfall Canyon
+    if (cond.energy <= 0.42) return WORLDS[1]; // Cloud Sanctuary
+    if (cond.smile >= 0.62) return WORLDS[3];  // Alice Clockwork Sky
+    return WORLDS[0];                          // Neon Sky Stream
+  }
+
+  function warpTo(world) {
+    targetWorld = world;
+    sound.chirp('warp');
+    setState('WARPING');
+  }
+
+  function startFlying(world) {
+    sky.loadWorld(world);
+    document.getElementById('hudTitle').textContent = `${world.jpTitle}（${world.moodTag}）`;
+    const chips = document.getElementById('hudChips');
+    chips.innerHTML = '';
+    const labels = face.stealthMode
+      ? ['わずかな顔向き：3D旋回', '少し近づく/Space：遠近ワープ加速', 'そっと瞬き：パルス＆減速']
+      : ['顔の上下左右：自由飛行', '顔の前傾：遠近感ブースト', '瞬き：光の波紋/粉砕'];
+    labels.forEach(txt => {
+      const s = document.createElement('span'); s.className = 'chip'; s.textContent = txt; chips.appendChild(s);
+    });
+    setState('FLYING');
+    sayLupi(world.lupiHint);
+  }
+
+  /* =========================================================================
+   * 6. MAIN 60FPS LOOP
+   * ========================================================================= */
+  let prevNow = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - prevNow) / 1000);
+    prevNow = now; timer += dt; const t = now / 1000;
+
+    face.update(dt);
+    const f = face.input;
+    const cond = assessCondition(f);
+
+    if (bubbleT > 0) {
+      bubbleT -= dt;
+      if (bubbleT <= 0) document.getElementById('lupiBubble').classList.remove('show');
+    }
+
+    if (state === 'TITLE' || state === 'ENTRANCE' || state === 'SCANNING') {
+      const bg = ctx.createRadialGradient(bounds.w * 0.5, bounds.h * 0.32, 20, bounds.w * 0.5, bounds.h * 0.5, Math.max(bounds.w, bounds.h) * 0.8);
+      bg.addColorStop(0, '#162447'); bg.addColorStop(1, '#050814');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, bounds.w, bounds.h);
+
+      const previewColor = chooseWorldByCondition(cond).color;
+      const scanP = state === 'SCANNING' ? clamp(timer / 3.0, 0, 1) : 0;
+      drawLupi(ctx, bounds.w * 0.5, state === 'TITLE' ? bounds.h * 0.2 : bounds.h * 0.36, 1.0, t, f, previewColor, scanP);
+
+      if (state === 'SCANNING') {
+        scanBuf.push(cond);
+        document.getElementById('mEnergy').style.width = `${Math.round(cond.energy * 100)}%`;
+        document.getElementById('vEnergy').textContent = `${Math.round(cond.energy * 100)}%`;
+        document.getElementById('mSmile').style.width = `${Math.round(cond.smile * 100)}%`;
+        document.getElementById('vSmile').textContent = `${Math.round(cond.smile * 100)}%`;
+        document.getElementById('mStress').style.width = `${Math.round(cond.stress * 100)}%`;
+        document.getElementById('vStress').textContent = `${Math.round(cond.stress * 100)}%`;
+
+        if (timer >= 3.0) {
+          const avg = scanBuf.reduce((a, c) => ({ energy: a.energy + c.energy, smile: a.smile + c.smile, stress: a.stress + c.stress }), { energy: 0, smile: 0, stress: 0 });
+          const n = Math.max(1, scanBuf.length);
+          const picked = chooseWorldByCondition({ energy: avg.energy / n, smile: avg.smile / n, stress: avg.stress / n });
+          scanBuf = []; // Immediately discard ephemeral scan buffer!
+          warpTo(picked);
+        }
+      }
+    } else if (state === 'WARPING') {
+      ctx.fillStyle = '#040712'; ctx.fillRect(0, 0, bounds.w, bounds.h);
+      const p = clamp(timer / 1.15, 0, 1);
+      const cx = bounds.w * 0.5, cy = bounds.h * 0.5;
+      for (let i = 0; i < 12; i++) {
+        const r = ((i * 60 + timer * 480) % 720) * (1 + p * 0.5);
+        ctx.strokeStyle = targetWorld.color + '88'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, r, i * 0.5 + timer * 3.2, i * 0.5 + timer * 3.2 + Math.PI * 1.25); ctx.stroke();
+      }
+      ctx.fillStyle = '#f8fafc'; ctx.font = '800 22px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`『${targetWorld.jpTitle}』へ飛び込みます…`, cx, cy);
+      if (p >= 1) startFlying(targetWorld);
+    } else if (state === 'FLYING') {
+      sky.update(dt, f, bounds, t);
+      sky.render(ctx, bounds, t);
+      // Small companion Lupi in bottom-right corner
+      drawLupi(ctx, bounds.w - 40, bounds.h - 46, 0.3, t, f, sky.world.color, 0);
+
+      document.getElementById('hudSub').textContent =
+        `速度 ${Math.round(sky.speed * 100)}% ／ 通過 ${sky.passed}${sky.shattered ? ' ／ 粉砕 ' + sky.shattered : ''}`;
+      document.getElementById('hudModeLabel').textContent = sky.freeFlight ? '🧭 自由フライト' : '✈️ オート滑空';
+      document.getElementById('hudFovLabel').textContent = `遠近感 ${(420 / sky.fov).toFixed(2)}x`;
+    }
+  }
+  requestAnimationFrame(frame);
+
+  /* =========================================================================
+   * 7. UI & INTERACTION WIRING
+   * ========================================================================= */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+  function updateSourcePill() {
+    const dot = document.getElementById('srcDot');
+    const txt = document.getElementById('srcText');
+    dot.style.background = face.source === 'camera' ? '#34d399' : '#fbbf24';
+    txt.textContent = face.source === 'camera' ? 'カメラ解析(非保存)' : '仮想顔(非保存)';
+  }
+
+  document.getElementById('btnGoCam').addEventListener('click', async () => {
+    sound.init(); await face.enableCamera(); sound.chirp('hello'); setState('ENTRANCE');
+  });
+  document.getElementById('btnGoSim').addEventListener('click', () => {
+    sound.init(); face.enableSimulator(); document.getElementById('simDrawer').classList.remove('hidden');
+    sound.chirp('hello'); setState('ENTRANCE');
+  });
+  document.getElementById('btnScan').addEventListener('click', () => {
+    sound.init(); scanBuf = [];
+    document.getElementById('lupiSpeech').textContent = 'そのまま3秒だけ見ていてね…今の表情と体調に合う空をひらくよ！';
+    sound.chirp('calm'); setState('SCANNING');
+  });
+
+  function openWorldPicker() {
+    const list = document.getElementById('worldList');
+    list.innerHTML = '';
+    WORLDS.forEach(w => {
+      const card = document.createElement('div');
+      card.className = 'world-item';
+      card.innerHTML = `
+        <div>
+          <div style="color:${w.color};font-weight:800;">#${w.moodTag}</div>
+          <div style="font-size:18px;font-weight:800;margin:2px 0;">${w.jpTitle}</div>
+          <div style="color:var(--sub);">${w.desc}</div>
+        </div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn-primary';
+      btn.style.minHeight = '44px'; btn.style.padding = '8px 14px';
+      btn.textContent = '✈️ この空を飛ぶ';
+      btn.addEventListener('click', () => {
+        sound.init(); document.getElementById('worldModal').classList.add('hidden'); warpTo(w);
+      });
+      card.appendChild(btn);
+      list.appendChild(card);
+    });
+    document.getElementById('worldModal').classList.remove('hidden');
+  }
+
+  document.getElementById('btnOpenPicker').addEventListener('click', openWorldPicker);
+  document.getElementById('btnWorlds').addEventListener('click', openWorldPicker);
+  document.getElementById('btnCloseWorld').addEventListener('click', () => document.getElementById('worldModal').classList.add('hidden'));
+
+  document.getElementById('btnStealth').addEventListener('click', (e) => {
+    face.stealthMode = !face.stealthMode;
+    e.currentTarget.classList.toggle('on', face.stealthMode);
+    e.currentTarget.textContent = face.stealthMode ? '🚆 電車ステルス' : '🏠 通常感度';
+    toast(face.stealthMode ? '🚆 電車ステルスON：わずかな顔の動きで操作できます' : '🏠 通常感度モードに切替えました');
+  });
+
+  document.getElementById('btnToggleDrive').addEventListener('click', (e) => {
+    sky.freeFlight = !sky.freeFlight;
+    e.currentTarget.classList.toggle('active', sky.freeFlight);
+    document.getElementById('driveIcon').textContent = sky.freeFlight ? '🧭' : '✈️';
+    document.getElementById('driveText').textContent = sky.freeFlight ? '自由' : 'オート';
+    sayLupi(sky.freeFlight ? '自由フライト！どこへでも飛んでいけるよ！' : 'オート滑空！顔の向きで景色と遠近感を楽しんでね');
+  });
+
+  document.getElementById('btnBoost').addEventListener('click', () => sky.triggerBoost());
+  document.getElementById('btnRecal').addEventListener('click', () => { face.recalibrate(); toast('🎯 今の顔位置を中央基準に再設定しました'); });
+  document.getElementById('btnNextSky').addEventListener('click', () => {
+    const idx = (WORLDS.indexOf(sky.world) + 1) % WORLDS.length;
+    warpTo(WORLDS[idx]);
+  });
+
+  document.getElementById('btnSim').addEventListener('click', () => document.getElementById('simDrawer').classList.toggle('hidden'));
+  document.getElementById('btnCloseSim').addEventListener('click', () => document.getElementById('simDrawer').classList.add('hidden'));
+  document.getElementById('btnMute').addEventListener('click', (e) => {
+    sound.init(); sound.setMuted(!sound.muted); e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+  });
+  document.getElementById('btnSwitchCam').addEventListener('click', () => face.enableCamera());
+  document.getElementById('btnBackMirror').addEventListener('click', () => {
+    document.getElementById('lupiSpeech').textContent = 'おかえり！また今の表情を見せてくれたら、次の空へ連れていくよ。';
+    setState('ENTRANCE');
+  });
+
+  // Simulator Sliders & Presets
+  const sliders = [
+    ['sYaw', 'yaw', 'lYaw', false], ['sPitch', 'pitch', 'lPitch', false],
+    ['sRoll', 'roll', 'lRoll', false], ['sZoom', 'zoom', 'lZoom', false],
+    ['sSmile', 'smile', 'lSmile', true], ['sBrow', 'brow', 'lBrow', true]
+  ];
+  function syncSliders() {
+    sliders.forEach(([id, k, l, pct]) => {
+      document.getElementById(id).value = face.sim[k];
+      document.getElementById(l).textContent = pct ? `${Math.round(face.sim[k] * 100)}%` : Number(face.sim[k]).toFixed(1);
+    });
+  }
+  sliders.forEach(([id, k]) => {
+    document.getElementById(id).addEventListener('input', e => { face.sim[k] = parseFloat(e.target.value); syncSliders(); });
+  });
+  const preMap = {
+    tired: { yaw: 0, pitch: 0.2, roll: 0.15, zoom: -0.3, smile: 0.15, brow: 0.1, blinkHold: 1.1 },
+    stress: { yaw: 0, pitch: 0.05, roll: 0, zoom: 0.2, smile: 0.05, brow: 0.9, blinkHold: 0 },
+    happy: { yaw: 0.1, pitch: -0.1, roll: 0.2, zoom: 0.2, smile: 0.9, brow: 0, blinkHold: 0 },
+    flat: { yaw: 0.25, pitch: 0, roll: 0, zoom: 0.15, smile: 0.3, brow: 0.1, blinkHold: 0 },
+    reset: { yaw: 0, pitch: 0, roll: 0, zoom: 0, smile: 0.2, brow: 0, blinkHold: 0 }
+  };
+  document.querySelectorAll('[data-pre]').forEach(b => b.addEventListener('click', () => {
+    Object.assign(face.sim, preMap[b.dataset.pre]); syncSliders();
+  }));
+  document.getElementById('btnActBlink').addEventListener('click', () => { face.sim.blinkHold = 0.55; });
+  document.getElementById('btnActPulse').addEventListener('click', () => { face.sim.boostHold = 1.0; sky.triggerBoost(); });
+
+  // Pointer drag on stage for smooth manual testing + vertical swipe for next sky
+  let drag = false, sy0 = null, sx0 = null;
+  canvas.addEventListener('pointerdown', e => {
+    sy0 = e.clientY; sx0 = e.clientX;
+    if (face.source === 'simulator') { drag = true; applyDrag(e); }
+  });
+  window.addEventListener('pointermove', e => { if (drag) applyDrag(e); });
+  window.addEventListener('pointerup', e => {
+    drag = false;
+    if (sy0 !== null && state === 'FLYING' && face.source === 'camera') {
+      if (e.clientY - sy0 < -90 && Math.abs(e.clientX - sx0) < 110) {
+        const idx = (WORLDS.indexOf(sky.world) + 1) % WORLDS.length;
+        warpTo(WORLDS[idx]);
+      }
+    }
+    sy0 = null;
+  });
+  function applyDrag(e) {
+    face.sim.yaw = clamp((e.clientX / bounds.w - 0.5) * 2, -1, 1);
+    face.sim.pitch = clamp((e.clientY / bounds.h - 0.5) * 2, -1, 1);
+    syncSliders();
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { face.sim.boostHold = 0.8; sky.triggerBoost(); }
+    if (e.key === 'b' || e.key === 'B') face.sim.blinkHold = 0.55;
+    if (e.key === 'q' || e.key === 'Q') { face.sim.roll = clamp(face.sim.roll - 0.25, -1, 1); syncSliders(); }
+    if (e.key === 'e' || e.key === 'E') { face.sim.roll = clamp(face.sim.roll + 0.25, -1, 1); syncSliders(); }
+    if ((e.key === 'n' || e.key === 'N') && state === 'FLYING') {
+      warpTo(WORLDS[(WORLDS.indexOf(sky.world) + 1) % WORLDS.length]);
+    }
+  });
+
+  // Strict privacy & battery cleanup on tab hide / unload
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sound.updateFlightAudio(false, 0, 110);
+  });
+  window.addEventListener('beforeunload', () => face.stopCamera());
+
+  updateSourcePill();
+})();
+</script>
+</body>
+</html>
