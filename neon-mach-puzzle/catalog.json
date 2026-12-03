@@ -2,7 +2,7 @@
   "app": "neon-mach-puzzle",
   "title": "NEON PRISM MACH — 超音速・空間パズルアトラクション",
   "version": "1.0.0",
-  "totalBytes": 174075,
+  "totalBytes": 176272,
   "files": [
     {
       "path": "index.html",
@@ -31,13 +31,13 @@
     },
     {
       "path": "core/hand_hybrid.js",
-      "bytes": 14856,
-      "sha256": "6d02266b7736a05adcff43331ffcdf55dea3a8996af5a7cd69ec47b6f2b9a71a"
+      "bytes": 16537,
+      "sha256": "3eaaabb75bbf16bbc21acad0b1bd6a0d19e667d4eea55dd4f832ba2be8716cea"
     },
     {
       "path": "core/spatial_input.js",
-      "bytes": 15452,
-      "sha256": "104cc9ee0f91f80078b9d6bed6ca36f945e0e3cbbe0089adba35a5cf11a5a9ff"
+      "bytes": 15968,
+      "sha256": "e1a6a50b9ee1bcbc9458b2a2ee44bd7b17dd845cbf41bf6185ac1e88e3487abf"
     },
     {
       "path": "core/storage.js",

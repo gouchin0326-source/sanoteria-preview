@@ -27,11 +27,17 @@
     return {
       modality: modality || 'touch',
       provider: provider || 'touch_rich',
-      steerX: 0, steerY: 0, steerZ: 0, roll: 0,
+      steerX: 0, steerY: 0, steerZ: 0, depthZ: 0, roll: 0,
       swipeX: 0, swipeY: 0,
       pinch: 0,
       actionPulse: false,
       holdCharge: 0,
+      burstPulse: false,
+      pushPulse: false,
+      spinDelta: 0,
+      spinDir: 0,
+      palmStop: false,
+      twoHandSpan: 0,
       expression: { smile: 0, browUp: 0, frown: 0, blinkL: 0, blinkR: 0, eyesClosed: false },
       confidence: 1.0
     };
@@ -53,6 +59,7 @@
       basePinchDist: 0, baseTwistAngle: 0,
       downTime: 0, downX: 0, downY: 0,
       active: false,
+      hadMultiTouch: false,
       queuedSwipeX: 0, queuedSwipeY: 0,
       queuedAction: false,
       holdCharge: 0
@@ -94,10 +101,14 @@
     function resetAll() {
       face.reset();
       hand.reset();
+      pointers.clear();
+      touch.active = false;
+      touch.hadMultiTouch = false;
       touch.x = 0; touch.y = 0; touch.pinch = 0; touch.twistRoll = 0; touch.holdCharge = 0;
       touch.queuedSwipeX = 0; touch.queuedSwipeY = 0; touch.queuedAction = false;
       gyro.calibrated = false;
       smoothX = 0; smoothY = 0; smoothZ = 0; smoothRoll = 0;
+      lastOut = emptyOutput(modality, lastOut.provider);
     }
 
     function recalibrateGyro() {
@@ -117,12 +128,14 @@
       pointers.set(id, { x: x, y: y });
       if (pointers.size === 1) {
         touch.active = true;
+        touch.hadMultiTouch = false;
         touch.downTime = nowMs;
         touch.downX = x;
         touch.downY = y;
         touch.x = clamp(((x / Math.max(1, vw)) - 0.5) * 2.2, -1, 1);
         touch.y = clamp(-((y / Math.max(1, vh)) - 0.5) * 1.5, -1, 1);
-      } else if (pointers.size === 2) {
+      } else if (pointers.size >= 2) {
+        touch.hadMultiTouch = true;
         var pts = Array.from(pointers.values());
         touch.basePinchDist = Math.max(20, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
         touch.baseTwistAngle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
@@ -132,7 +145,7 @@
     function onPointerMove(id, x, y, vw, vh) {
       if (!pointers.has(id)) return;
       pointers.set(id, { x: x, y: y });
-      if (pointers.size === 1) {
+      if (pointers.size === 1 && !touch.hadMultiTouch) {
         touch.x = clamp(((x / Math.max(1, vw)) - 0.5) * 2.2, -1, 1);
         touch.y = clamp(-((y / Math.max(1, vh)) - 0.5) * 1.5, -1, 1);
       } else if (pointers.size >= 2) {
@@ -151,20 +164,23 @@
         touch.pinch = 0;
         touch.twistRoll = 0;
       }
-      if (wasSingle && pointers.size === 0) {
-        var cfg = ProfilesMod.getProfile('touch');
-        var dtMs = nowMs - touch.downTime;
-        var dx = x - touch.downX;
-        var dy = y - touch.downY;
-        var dist = Math.hypot(dx, dy);
+      if (pointers.size === 0) {
+        if (wasSingle && !touch.hadMultiTouch) {
+          var cfg = ProfilesMod.getProfile('touch');
+          var dtMs = nowMs - touch.downTime;
+          var dx = x - touch.downX;
+          var dy = y - touch.downY;
+          var dist = Math.hypot(dx, dy);
 
-        if (dtMs <= cfg.tapMaxMs && dist <= cfg.tapMaxPx) {
-          touch.queuedAction = true;
-        } else if (dtMs <= cfg.flickMaxMs && dist >= cfg.flickMinPx) {
-          if (Math.abs(dx) >= Math.abs(dy)) touch.queuedSwipeX = dx > 0 ? 1 : -1;
-          else touch.queuedSwipeY = dy < 0 ? 1 : -1;
+          if (dtMs <= cfg.tapMaxMs && dist <= cfg.tapMaxPx) {
+            touch.queuedAction = true;
+          } else if (dtMs <= cfg.flickMaxMs && dist >= cfg.flickMinPx) {
+            if (Math.abs(dx) >= Math.abs(dy)) touch.queuedSwipeX = dx > 0 ? 1 : -1;
+            else touch.queuedSwipeY = dy < 0 ? 1 : -1;
+          }
         }
         touch.active = false;
+        touch.hadMultiTouch = false;
         touch.holdCharge = 0;
       }
     }

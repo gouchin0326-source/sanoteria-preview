@@ -261,7 +261,9 @@ test('Spatial Free-Flight Hand Gesture Contract (depthZ, fist-charge->palm-burst
   assert.strictEqual(out.burstPulse, true, 'opening palm after fist charge must trigger burstPulse');
   assert.strictEqual(out.actionPulse, true, 'burstPulse must also trigger actionPulse');
 
-  // 2) 手前からカメラ方向へ押し出し(palmSpan 0.20 -> 0.30) → depthZ上昇＋pushPulse発火！
+  // 2) 手前からカメラ方向へ押し出し(palmSpan 0.20 -> 0.30, 60ms間隔) → depthZ上昇＋pushPulse発火！
+  sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.85, pinch: 0, confidence: 0.95 };
+  sp.step(0.016, { videoEl: {}, nowMs: 1640 });
   sample = { x: 0, y: 0, palmSpan: 0.30, openness: 0.85, pinch: 0, confidence: 0.95 };
   out = sp.step(0.016, { videoEl: {}, nowMs: 1700 });
   assert(out.depthZ > 0.5, `closer palmSpan must raise depthZ > 0.5, got ${out.depthZ}`);
@@ -284,6 +286,129 @@ test('Spatial Free-Flight Hand Gesture Contract (depthZ, fist-charge->palm-burst
   sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.9, pinch: 0, confidence: 0.95 };
   for (let m = 0; m < 10; m++) out = sp.step(0.016, { videoEl: {}, nowMs: 4000 + m * 60 });
   assert.strictEqual(out.palmStop, true, 'holding open palm steady should activate palmStop');
+});
+
+// 8) 自己レビュー回帰＆ノイズ付き手ジェスチャー精度ベンチマーク（フレーム入場誤爆・AEフリッカー・2本指離脱・往復振り誤爆・ジッター20試行）
+test('Self-review edge cases & noisy hand gesture accuracy benchmark', () => {
+  const SpatialMod = require('./core/spatial_input.js');
+  const HandMod = require('./core/hand_hybrid.js');
+
+  // 決定論的疑似乱数（再現性100%）
+  let seed = 1337;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const jitter = (amp) => (rand() * 2 - 1) * amp;
+
+  // A) フレーム初入場＆ロスト再入場で誤スワイプ・誤押し出しゼロ
+  let sample = { x: 0.85, y: 0.4, palmSpan: 0.32, openness: 0.8, pinch: 0, confidence: 0.95 };
+  const spEntry = SpatialMod.createSpatialInput({ modality: 'hand', handOpts: { handAdapter: { detect: () => sample }, throttleFps: 18 } });
+  const firstOut = spEntry.step(0.016, { videoEl: {}, nowMs: 100 });
+  assert.strictEqual(firstOut.swipeX, 0, 'first hand entry must NOT false-trigger swipe');
+  assert.strictEqual(firstOut.pushPulse, false, 'first hand entry must NOT false-trigger push');
+
+  // 一度ロスト → 逆サイドから再入場しても誤爆ゼロ
+  sample = { x: 0.85, y: 0.4, palmSpan: 0.32, openness: 0.8, pinch: 0, confidence: 0.05 };
+  spEntry.step(0.016, { videoEl: {}, nowMs: 200 });
+  sample = { x: -0.85, y: -0.3, palmSpan: 0.38, openness: 0.8, pinch: 0, confidence: 0.95 };
+  const reOut = spEntry.step(0.016, { videoEl: {}, nowMs: 300 });
+  assert.strictEqual(reOut.swipeX, 0, 're-entry after lost hand must NOT false-trigger swipe');
+  assert.strictEqual(reOut.pushPulse, false, 're-entry after lost hand must NOT false-trigger push');
+
+  // B) 0モデル空中ハンド：カメラ自動露出(AE)による全画面+45明暗フリッカーを棄却
+  const hh0 = HandMod.createHybridHand({});
+  const lumA = new Uint8Array(128 * 80).fill(70);
+  const lumB = new Uint8Array(128 * 80).fill(120);
+  hh0.step({ w: 128, h: 80, lum: lumA }, null, 1000);
+  const aeOut = hh0.step({ w: 128, h: 80, lum: lumB }, null, 1032);
+  assert.strictEqual(aeOut.active, false, 'global auto-exposure shift must be rejected');
+  assert.strictEqual(aeOut.actionPulse, false, 'global auto-exposure shift must NOT trigger burst');
+
+  // C) 2本指ピンチ解除時にタップ/フリック誤爆ゼロ
+  const spTouch = SpatialMod.createSpatialInput({ modality: 'touch' });
+  spTouch.onPointerDown(10, 150, 300, 400, 800, 100);
+  spTouch.onPointerDown(11, 250, 300, 400, 800, 110);
+  spTouch.onPointerMove(11, 340, 300, 400, 800);
+  spTouch.onPointerUp(11, 340, 300, 180);
+  spTouch.onPointerUp(10, 152, 301, 200);
+  const afterPinch = spTouch.step(0.016, { nowMs: 210 });
+  assert.strictEqual(afterPinch.actionPulse, false, 'releasing 2-finger pinch must NOT false-trigger tap');
+  assert.strictEqual(afterPinch.swipeX, 0, 'releasing 2-finger pinch must NOT false-trigger flick');
+
+  // D) ノイズ付きジェスチャー精度ベンチ（各20試行・ランドマーク誤差 ±0.018）
+  const N = 20;
+  let burstHit = 0, pushHit = 0, spinHit = 0, palmStopHit = 0, waveFalseSpin = 0;
+
+  for (let tr = 0; tr < N; tr++) {
+    let cur = null;
+    const h = HandMod.createHybridHand({ handAdapter: { detect: () => cur }, throttleFps: 18 });
+    let t = 100;
+
+    // ベース入場
+    cur = { x: jitter(0.015), y: jitter(0.015), palmSpan: 0.20 + jitter(0.005), openness: 0.55, pinch: 0, confidence: 0.95 };
+    h.step(null, {}, t); t += 60;
+
+    // 1) グー溜め→パー解放
+    let gotBurst = false;
+    for (let i = 0; i < 8; i++) {
+      cur = { x: jitter(0.018), y: jitter(0.018), palmSpan: 0.20 + jitter(0.006), openness: 0.14 + Math.abs(jitter(0.08)), pinch: 0, confidence: 0.95 };
+      h.step(null, {}, t); t += 60;
+    }
+    cur = { x: jitter(0.018), y: jitter(0.018), palmSpan: 0.20 + jitter(0.006), openness: 0.88 + jitter(0.06), pinch: 0, confidence: 0.95 };
+    if (h.step(null, {}, t).burstPulse) gotBurst = true;
+    t += 1100;
+    if (gotBurst) burstHit++;
+
+    // 2) カメラ押し出し (palmSpan 0.20 -> 0.30)
+    cur = { x: jitter(0.015), y: jitter(0.015), palmSpan: 0.20 + jitter(0.005), openness: 0.8, pinch: 0, confidence: 0.95 };
+    h.step(null, {}, t); t += 60;
+    cur = { x: jitter(0.015), y: jitter(0.015), palmSpan: 0.30 + jitter(0.008), openness: 0.8, pinch: 0, confidence: 0.95 };
+    if (h.step(null, {}, t).pushPulse) pushHit++;
+    t += 1100;
+
+    // 3) 指くるくる（時計回り＆反時計回り交互）
+    const sign = tr % 2 === 0 ? 1 : -1;
+    let gotSpin = false;
+    for (let k = 0; k < 14; k++) {
+      const a = sign * k * 0.52;
+      cur = {
+        x: jitter(0.015), y: jitter(0.015), palmSpan: 0.20, openness: 0.55, pinch: 0, confidence: 0.95,
+        tipX: Math.cos(a) * 0.22 + jitter(0.018), tipY: Math.sin(a) * 0.22 + jitter(0.018)
+      };
+      if (h.step(null, {}, t).spinDir === sign) gotSpin = true;
+      t += 60;
+    }
+    if (gotSpin) spinHit++;
+    t += 600;
+
+    // 4) ネガティブコントロール：左右に往復振り（円運動ではないので spinDir==0 であるべき）
+    let fpSpin = false;
+    for (let k = 0; k < 14; k++) {
+      const waveX = Math.sin(k * 0.8) * 0.3;
+      cur = {
+        x: 0, y: 0, palmSpan: 0.20, openness: 0.6, pinch: 0, confidence: 0.95,
+        tipX: waveX + jitter(0.012), tipY: jitter(0.012)
+      };
+      if (h.step(null, {}, t).spinDir !== 0) fpSpin = true;
+      t += 60;
+    }
+    if (fpSpin) waveFalseSpin++;
+    t += 600;
+
+    // 5) パー静止（パームストップ）
+    let gotStop = false;
+    for (let k = 0; k < 10; k++) {
+      cur = { x: jitter(0.018), y: jitter(0.018), palmSpan: 0.20, openness: 0.88 + jitter(0.05), pinch: 0, confidence: 0.95 };
+      if (h.step(null, {}, t).palmStop) gotStop = true;
+      t += 60;
+    }
+    if (gotStop) palmStopHit++;
+  }
+
+  console.log(`  [ACCURACY BENCH N=${N}] burst=${burstHit}/${N} push=${pushHit}/${N} spin=${spinHit}/${N} palmStop=${palmStopHit}/${N} waveFalseSpin=${waveFalseSpin}/${N}`);
+  assert(burstHit >= 19, `burst accuracy too low: ${burstHit}/${N}`);
+  assert(pushHit >= 19, `push accuracy too low: ${pushHit}/${N}`);
+  assert(spinHit >= 18, `spin accuracy too low: ${spinHit}/${N}`);
+  assert(palmStopHit >= 19, `palmStop accuracy too low: ${palmStopHit}/${N}`);
+  assert.strictEqual(waveFalseSpin, 0, `waving false-positive spin must be 0, got ${waveFalseSpin}/${N}`);
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

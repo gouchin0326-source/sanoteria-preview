@@ -43,6 +43,7 @@
     // MediaPipe 間引き＆60fps補間キャッシュ
     var lastMpMs = -Infinity;
     var mpHealthy = false;
+    var hadPrevMp = false;
     var mpTarget = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0, confidence: 0 };
     var mpSmooth = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0 };
     var prevMpPinch = false;
@@ -55,6 +56,7 @@
 
     // 0モデル動体トラッカー状態
     var prevLum = null;
+    var prevMicroActive = false;
     var smoothX = 0, smoothY = 0, smoothZ = 0;
     var lastX = 0, lastY = 0;
     var lastStepMs = 0;
@@ -64,11 +66,13 @@
 
     function reset() {
       prevLum = null;
+      prevMicroActive = false;
       smoothX = 0; smoothY = 0; smoothZ = 0;
       lastX = 0; lastY = 0;
       lastStepMs = 0;
       lastMpMs = -Infinity;
       mpHealthy = false;
+      hadPrevMp = false;
       lastSwipeMs = -Infinity;
       lastActionMs = -Infinity;
       lastPushMs = -Infinity;
@@ -95,7 +99,8 @@
       var p2 = tipTrail[tipTrail.length - 1];
       var r1 = Math.hypot(p1.x - cx, p1.y - cy);
       var r2 = Math.hypot(p2.x - cx, p2.y - cy);
-      if (r1 < 0.035 || r2 < 0.035) return 0;
+      // 微細ジッター誤爆防止：半径0.055以上の明確な円運動のみカウント
+      if (r1 < 0.055 || r2 < 0.055) return 0;
       var a1 = Math.atan2(p1.y - cy, p1.x - cx);
       var a2 = Math.atan2(p2.y - cy, p2.x - cx);
       var d = a2 - a1;
@@ -113,97 +118,116 @@
         var raw = mpAdapter.detect(videoEl, tMs);
         if (!raw || raw.fallback) {
           mpHealthy = false;
+          hadPrevMp = false;
           return null;
         }
-        var dtSec = lastMpMs > 0 ? clamp((tMs - lastMpMs) / 1000, 0.025, 0.25) : (minInterval / 1000);
+        var gapMs = lastMpMs > 0 ? (tMs - lastMpMs) : minInterval;
+        var dtSec = lastMpMs > 0 ? clamp(gapMs / 1000, 0.025, 0.25) : (minInterval / 1000);
         lastMpMs = tMs;
         mpHealthy = true;
 
-        var nx = clamp(raw.x || 0, -1, 1);
-        var ny = clamp(raw.y || 0, -1, 1);
-        var openness = clamp(typeof raw.openness === 'number' ? raw.openness : 0.5, 0, 1);
-
-        // カメラ距離（palmSpan 基準キャリブレーション → -1..+1 の相対距離）
-        var depthZ = clamp(raw.z || 0, -1, 1);
-        if (typeof raw.palmSpan === 'number' && raw.palmSpan > 0.02) {
-          if (basePalmSpan <= 0) basePalmSpan = raw.palmSpan;
-          depthZ = clamp(((raw.palmSpan / basePalmSpan) - 1.0) * 1.8, -1, 1);
-        }
-
-        var vx = (nx - mpTarget.x) / dtSec;
-        var vy = (ny - mpTarget.y) / dtSec;
-        var vz = (depthZ - mpTarget.depthZ) / dtSec;
-
-        // 1) 上下左右スワイプ
-        if (tMs - lastSwipeMs >= cfg.swipeCooldownSec * 1000) {
-          if (Math.abs(vx) >= cfg.swipeVelThresh && Math.abs(vx) >= Math.abs(vy)) {
-            swipeX = vx > 0 ? 1 : -1;
-            lastSwipeMs = tMs;
-          } else if (Math.abs(vy) >= cfg.swipeVelThresh) {
-            swipeY = vy > 0 ? 1 : -1;
-            lastSwipeMs = tMs;
-          }
-        }
-
-        // 2) 手前からカメラに向けて押し出す（Z-push）
-        if (vz >= (cfg.pushVelThresh || 1.35) && (tMs - lastPushMs >= cfg.actionCooldownSec * 1000)) {
-          pushPulse = true;
-          actionPulse = true;
-          lastPushMs = tMs;
-        }
-
-        // 3) グーで溜めて → パーで解放（Charge & Burst）
-        if (openness <= (cfg.fistOpenMax || 0.28)) {
-          chargeVal = clamp(chargeVal + dtSec / Math.max(0.2, cfg.chargeBuildSec || 0.55), 0, 1);
-        } else if (openness >= (cfg.burstOpenMin || 0.72) && chargeVal >= 0.35) {
-          burstPulse = true;
-          actionPulse = true;
-          chargeVal = 0;
-          lastActionMs = tMs;
-        } else {
-          chargeVal = Math.max(0, chargeVal - dtSec * 0.9);
-        }
-
-        // 4) 指くるくる（人差し指先 tipX/tipY の軌跡から回転角を算出）
-        if (typeof raw.tipX === 'number' && typeof raw.tipY === 'number') {
-          spinDelta = computeTipSpin(raw.tipX, raw.tipY);
-          spinAccum = spinAccum * 0.88 + spinDelta;
-          var spThresh = cfg.spinAccumThresh || 1.8;
-          if (Math.abs(spinAccum) >= spThresh) {
-            spinDir = spinAccum > 0 ? 1 : -1;
-            spinAccum = 0;
-          }
-        } else {
-          tipTrail.length = 0;
-          spinAccum *= 0.8;
-        }
-
-        // 5) パー静止でパームストップ（時間スロー / 空間静止）
-        var moveDist = Math.hypot(nx - mpTarget.x, ny - mpTarget.y);
-        if (openness >= (cfg.burstOpenMin || 0.72) && moveDist <= (cfg.palmStopMoveMax || 0.08) && chargeVal < 0.1) {
-          palmHoldSec += dtSec;
-        } else {
+        var conf = clamp(typeof raw.confidence === 'number' ? raw.confidence : 0.9, 0, 1);
+        // 手がフレーム外・低信頼度ならロスト扱いにして再入場時の誤スワイプを完全防止
+        if (conf <= 0.25) {
+          hadPrevMp = false;
+          chargeVal = Math.max(0, chargeVal - dtSec * 1.5);
           palmHoldSec = 0;
-        }
+          tipTrail.length = 0;
+          spinAccum = 0;
+          mpTarget.confidence = conf;
+        } else {
+          var nx = clamp(raw.x || 0, -1, 1);
+          var ny = clamp(raw.y || 0, -1, 1);
+          var openness = clamp(typeof raw.openness === 'number' ? raw.openness : 0.5, 0, 1);
 
-        // 6) つまみ（ピンチ）アクション
-        var pinch = clamp(raw.pinch || 0, 0, 1);
-        var isPinched = pinch > 0.72;
-        if (isPinched && !prevMpPinch && (tMs - lastActionMs >= cfg.actionCooldownSec * 1000)) {
-          actionPulse = true;
-          lastActionMs = tMs;
-        }
-        prevMpPinch = isPinched;
+          // カメラ距離（palmSpan 基準キャリブレーション → -1..+1 の相対距離）
+          var depthZ = clamp(raw.z || 0, -1, 1);
+          if (typeof raw.palmSpan === 'number' && raw.palmSpan > 0.02) {
+            if (basePalmSpan <= 0) basePalmSpan = raw.palmSpan;
+            depthZ = clamp(((raw.palmSpan / basePalmSpan) - 1.0) * 1.8, -1, 1);
+          }
 
-        mpTarget.x = nx;
-        mpTarget.y = ny;
-        mpTarget.z = depthZ;
-        mpTarget.depthZ = depthZ;
-        mpTarget.roll = clamp(raw.roll || 0, -1, 1);
-        mpTarget.pinch = pinch;
-        mpTarget.openness = openness;
-        mpTarget.twoHandSpan = clamp(raw.twoHandSpan || 0, 0, 1);
-        mpTarget.confidence = clamp(typeof raw.confidence === 'number' ? raw.confidence : 0.9, 0, 1);
+          var isEntry = !hadPrevMp || gapMs > 450;
+          var vx = isEntry ? 0 : (nx - mpTarget.x) / dtSec;
+          var vy = isEntry ? 0 : (ny - mpTarget.y) / dtSec;
+          var vz = isEntry ? 0 : (depthZ - mpTarget.depthZ) / dtSec;
+          hadPrevMp = true;
+
+          // 1) 上下左右スワイプ
+          if (!isEntry && (tMs - lastSwipeMs >= cfg.swipeCooldownSec * 1000)) {
+            if (Math.abs(vx) >= cfg.swipeVelThresh && Math.abs(vx) >= Math.abs(vy)) {
+              swipeX = vx > 0 ? 1 : -1;
+              lastSwipeMs = tMs;
+            } else if (Math.abs(vy) >= cfg.swipeVelThresh) {
+              swipeY = vy > 0 ? 1 : -1;
+              lastSwipeMs = tMs;
+            }
+          }
+
+          // 2) 手前からカメラに向けて押し出す（Z-push）
+          if (!isEntry && vz >= (cfg.pushVelThresh || 1.35) && (tMs - lastPushMs >= cfg.actionCooldownSec * 1000)) {
+            pushPulse = true;
+            actionPulse = true;
+            lastPushMs = tMs;
+          }
+
+          // 3) グーで溜めて → パーで解放（Charge & Burst）
+          if (openness <= (cfg.fistOpenMax || 0.28)) {
+            chargeVal = clamp(chargeVal + dtSec / Math.max(0.2, cfg.chargeBuildSec || 0.55), 0, 1);
+          } else if (openness >= (cfg.burstOpenMin || 0.72) && chargeVal >= 0.35) {
+            burstPulse = true;
+            actionPulse = true;
+            chargeVal = 0;
+            lastActionMs = tMs;
+          } else {
+            chargeVal = Math.max(0, chargeVal - dtSec * 0.9);
+          }
+
+          // 4) 指くるくる（人差し指先 tipX/tipY の軌跡から回転角を算出・グー中は無効）
+          if (typeof raw.tipX === 'number' && typeof raw.tipY === 'number' && openness > (cfg.fistOpenMax || 0.28)) {
+            spinDelta = computeTipSpin(raw.tipX, raw.tipY);
+            // 往復振り（符号反転）は蓄積をリセットして誤爆防止
+            if (spinDelta !== 0 && spinAccum !== 0 && (spinDelta * spinAccum < 0)) {
+              spinAccum *= 0.25;
+            }
+            spinAccum = spinAccum * 0.88 + spinDelta;
+            var spThresh = cfg.spinAccumThresh || 1.8;
+            if (Math.abs(spinAccum) >= spThresh) {
+              spinDir = spinAccum > 0 ? 1 : -1;
+              spinAccum = 0;
+            }
+          } else {
+            tipTrail.length = 0;
+            spinAccum *= 0.5;
+          }
+
+          // 5) パー静止でパームストップ（時間スロー / 空間静止）
+          var moveDist = isEntry ? 0 : Math.hypot(nx - mpTarget.x, ny - mpTarget.y);
+          if (openness >= (cfg.burstOpenMin || 0.72) && moveDist <= (cfg.palmStopMoveMax || 0.08) && chargeVal < 0.1) {
+            palmHoldSec += dtSec;
+          } else {
+            palmHoldSec = 0;
+          }
+
+          // 6) つまみ（ピンチ）アクション
+          var pinch = clamp(raw.pinch || 0, 0, 1);
+          var isPinched = pinch > 0.72;
+          if (!isEntry && isPinched && !prevMpPinch && (tMs - lastActionMs >= cfg.actionCooldownSec * 1000)) {
+            actionPulse = true;
+            lastActionMs = tMs;
+          }
+          prevMpPinch = isPinched;
+
+          mpTarget.x = nx;
+          mpTarget.y = ny;
+          mpTarget.z = depthZ;
+          mpTarget.depthZ = depthZ;
+          mpTarget.roll = clamp(raw.roll || 0, -1, 1);
+          mpTarget.pinch = pinch;
+          mpTarget.openness = openness;
+          mpTarget.twoHandSpan = clamp(raw.twoHandSpan || 0, 0, 1);
+          mpTarget.confidence = conf;
+        }
       }
 
       // 60fps スプリング補間（WebGL2の60fps滑らかさと完全同期）
@@ -277,16 +301,23 @@
       var activeRatio = samples > 0 ? activeCount / samples : 0;
       var swipeX = 0, swipeY = 0, actionPulse = false;
 
+      // 画面全体の58%以上が一斉変化した場合は自動露出(AE)や照明フリッカーとして棄却（誤作動防止）
+      if (activeRatio > 0.58) {
+        prevMicroActive = false;
+        return emptyHand('hand_micro0');
+      }
+
       if (activeRatio >= (cfg.activeMinRatio || 0.012) && sumW > 0) {
         var cx = ((sumX / sumW) / (w - 1)) * 2.0 - 1.0;
         var cy = -(((sumY / sumW) / (h - 1)) * 2.0 - 1.0);
         var cz = clamp((activeRatio - 0.04) * 4.5, -0.5, 1.0);
 
         var dtSec = Math.max(0.016, dt);
-        var vx = (cx - lastX) / dtSec;
-        var vy = (cy - lastY) / dtSec;
+        var vx = prevMicroActive ? (cx - lastX) / dtSec : 0;
+        var vy = prevMicroActive ? (cy - lastY) / dtSec : 0;
         lastX = cx;
         lastY = cy;
+        prevMicroActive = true;
 
         if (tMs - lastSwipeMs >= cfg.swipeCooldownSec * 1000) {
           if (Math.abs(vx) >= cfg.swipeVelThresh && Math.abs(vx) >= Math.abs(vy)) {
@@ -333,6 +364,7 @@
       }
 
       // 静止時：ゆっくり中央へ減衰（誤作動ゼロ）
+      prevMicroActive = false;
       var decay = Math.max(0, 1 - dt * 3.8);
       smoothX *= decay;
       smoothY *= decay;
