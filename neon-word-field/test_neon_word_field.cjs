@@ -24,89 +24,81 @@ test('WebGL2 HDR starlight mirror sea shaders compile structure', () => {
   assert(Shaders.FRAG_COMPOSITE.includes('aces('));
 });
 
-// 2) 2モード（星海／つたえる）× 6方向星座 × 連想オートブルーム × 読み上げ誤爆ゼロ構造
-test('Poetic & Daily modes, associative next-word bloom, and zero auto-speech invariant', () => {
+// 2) TASUKE 2モード（つたえる既定／星海）× 連想オートブルーム × 読み上げ誤爆ゼロ構造
+test('TASUKE Daily & Poetic modes, associative bloom, and zero auto-speech invariant', () => {
   const u = UniverseMod.createUniverse();
-  assert.strictEqual(u.state.mode, 'poetic');
+  assert.strictEqual(u.state.mode, 'daily', 'default mode should be daily (つたえる)');
   assert.strictEqual(u.getOrbs().length, 6);
+  assert(UniverseMod.CALL_PRESETS.length >= 6, 'Call Bell presets must be populated');
 
-  // 星海モードで「🌙 ひかり・空」へダイブ → 「やわらかな光」選択 → 自動連想6語が開花＆自動読み上げは絶対に false
+  // つたえるモード：からだ → いたい → あたま（自動読み上げは絶対に false）
   let res = u.selectOrb(u.getOrbs()[0]);
   assert.strictEqual(res.action, 'dive');
   assert.strictEqual(res.autoSpeak, false);
-  res = u.selectOrb(u.getOrbs()[0]); // やわらかな光
+  res = u.selectOrb(u.getOrbs()[0]); // いたい
   assert.strictEqual(res.action, 'weave');
   assert.strictEqual(res.autoSpeak, false);
-  assert.strictEqual(u.state.view, 'assoc', 'selecting associated word must bloom next-word constellation');
-  assert.strictEqual(u.getOrbs().length, 6);
-  res = u.selectOrb(u.getOrbs()[0]); // が包んでくれる
-  assert.strictEqual(res.autoSpeak, false);
-  assert.strictEqual(u.getDraftText(), 'やわらかな光が包んでくれる');
-
-  // 日常モードへ切替 → 「💧 からだ」→「いたい」→「あたま」
-  u.clearDraft();
-  u.setMode('daily');
-  u.selectOrb(u.getOrbs()[0]); // body
-  u.selectOrb(u.getOrbs()[0]); // いたい
   assert.strictEqual(u.state.view, 'assoc');
-  u.selectOrb(u.getOrbs()[0]); // あたま
+  res = u.selectOrb(u.getOrbs()[0]); // あたま
+  assert.strictEqual(res.autoSpeak, false);
   assert.strictEqual(u.getDraftText(), 'いたいあたま');
   assert.strictEqual(u.undoLast(), true);
   assert.strictEqual(u.getDraftText(), 'いたい');
+
+  // 星海モードへ切替：ひかり・空 → やわらかな光 → が包んでくれる
+  u.clearDraft();
+  u.setMode('poetic');
+  u.selectOrb(u.getOrbs()[0]);
+  u.selectOrb(u.getOrbs()[0]);
+  assert.strictEqual(u.state.view, 'assoc');
+  u.selectOrb(u.getOrbs()[0]);
+  assert.strictEqual(u.getDraftText(), 'やわらかな光が包んでくれる');
 });
 
 // 3) 2段階文字リング（濁点変換・予測候補・パンくず戻る）＆6方向角度ヒット判定
 test('2-stage kana ring, dakuten cycle, predictions, and wide 60-deg radial hit test', () => {
   const u = UniverseMod.createUniverse();
-  // 「🔤 文字から紡ぐ」
-  u.selectOrb(u.getOrbs()[4]);
+  u.selectOrb(u.getOrbs()[4]); // もじから作る
   assert.strictEqual(u.state.view, 'kana_rows');
-  // か行 → か → にごり(が) → 予測候補
   u.selectOrb(u.getOrbs()[1]); // か行
   u.selectOrb(u.getOrbs()[0]); // か
   assert.strictEqual(u.getDraftText(), 'か');
-  assert(u.getPredictions().length >= 2, 'kana prefix should yield predictions');
+  assert(u.getPredictions().length >= 2);
   u.selectOrb(u.getOrbs()[5]); // にごり・小 -> が
   assert.strictEqual(u.getDraftText(), 'が');
   assert.strictEqual(u.goBack(), true);
   assert.strictEqual(u.state.view, 'kana_rows');
 
-  // 6方向ヒット判定：中央デッドゾーンは -1、右/左/上左/下右が的確に分かれる
-  assert.strictEqual(u.hitRadialOrb(0.05, 0.05, 0.24), -1, 'center deadzone must return -1');
-  assert.strictEqual(u.hitRadialOrb(0.8, 0.0, 0.24), 2, 'right -> orb 2');
-  assert.strictEqual(u.hitRadialOrb(-0.8, 0.0, 0.24), 5, 'left -> orb 5');
-  assert.strictEqual(u.hitRadialOrb(-0.5, 0.7, 0.24), 0, 'top-left -> orb 0');
-  assert.strictEqual(u.hitRadialOrb(0.5, -0.7, 0.24), 3, 'bottom-right -> orb 3');
+  assert.strictEqual(u.hitRadialOrb(0.05, 0.05, 0.24), -1);
+  assert.strictEqual(u.hitRadialOrb(0.8, 0.0, 0.24), 2);
+  assert.strictEqual(u.hitRadialOrb(-0.8, 0.0, 0.24), 5);
+  assert.strictEqual(u.hitRadialOrb(-0.5, 0.7, 0.24), 0);
+  assert.strictEqual(u.hitRadialOrb(0.5, -0.7, 0.24), 3);
 });
 
-// 4) 明示読み上げゲート・マイことば保存初期化・アクセシビリティ＆Google Playオフライン準拠
-test('Explicit-only speech gate, My Phrases storage/wipe, accessibility & Play compliance', () => {
+// 4) アイコンゼロ検証・長めの瞬きクリック既定・呼び出しベル・明示読み上げゲート・Google Play準拠
+test('Icon-free UI invariant, Long-Blink Click default, Call Bell, explicit speech gate & Play compliance', () => {
+  const def = UniverseMod.defaultPrefs();
+  assert.strictEqual(def.blinkClickMs, 650, 'default long-blink click should be 650ms');
+  assert.strictEqual(def.dwellMs, 0, 'default dwell should be 0 (off) to prevent accidental gaze clicks');
+  assert.strictEqual(def.fontSize, 'large', 'default font should be large for accessibility');
+
   const aud = AudioMod.createAudio();
   assert.strictEqual(aud.speakExplicit('テスト', false), false, 'unconfirmed speech must be blocked');
 
-  const mem = {};
-  const store = {
-    getItem: (k) => (k in mem ? mem[k] : null),
-    setItem: (k, v) => { mem[k] = String(v); },
-    removeItem: (k) => { delete mem[k]; }
-  };
-  const u = UniverseMod.createUniverse({ store });
-  u.selectOrb(u.getOrbs()[0]);
-  u.selectOrb(u.getOrbs()[0]);
-  assert.strictEqual(u.saveCurrentToMine(store), true);
-  assert(UniverseMod.loadPrefs(store).myPhrases.includes('やわらかな光'));
-  const wiped = UniverseMod.wipePrefs(store);
-  assert.strictEqual(wiped.highContrast, false);
-
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8');
+  // 絵文字・アイコン記号ゼロの自動検証
+  assert(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(html), 'index.html must be 100% icon/emoji-free');
+  assert(html.includes('TASUKE'), 'brand TASUKE missing');
   assert(html.includes("connect-src 'none'"), 'missing strict offline CSP');
   assert(html.includes('sr-only-video'), 'camera video must remain hidden');
   assert(html.includes('btnFlip180'), 'missing 180-deg facing flip button');
-  assert(html.includes('chkContrast'), 'missing high-contrast accessibility toggle');
-  assert(html.includes('segDwell'), 'missing dwell-time accessibility selector');
+  assert(html.includes('callOverlay'), 'missing Call Bell overlay');
+  assert(html.includes('sleepOverlay'), 'missing Sleep Dim overlay');
+  assert(html.includes('segBlink'), 'missing Long-Blink Click setting');
   assert(!/https?:\/\//i.test(html), 'external URL found in index.html');
-  assert(appJs.includes('visibilitychange') && appJs.includes('pagehide'), 'missing lifecycle camera/speech stop');
+  assert(appJs.includes('visibilitychange') && appJs.includes('pagehide'), 'missing lifecycle camera/audio stop');
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

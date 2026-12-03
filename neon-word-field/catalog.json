@@ -2,17 +2,17 @@
   "app": "neon-word-field",
   "title": "NEON WORD FIELD — やわらかな3Dことば空間",
   "version": "1.0.0",
-  "totalBytes": 144105,
+  "totalBytes": 150656,
   "files": [
     {
       "path": "index.html",
-      "bytes": 9177,
-      "sha256": "6e6717a0f4d4c5e55b9e283de6d0ab0461c271fc439d184e90844be75462d093"
+      "bytes": 10400,
+      "sha256": "a86a1d0e2020a41f5aef520e6e9efa367bc1f833e484df1bc713f8df0c83ada3"
     },
     {
       "path": "style.css",
-      "bytes": 10367,
-      "sha256": "165d4b025a9291a3e0f30e3804c945962f61a3051e5f17c77af389664511a1aa"
+      "bytes": 12112,
+      "sha256": "a40edd3ff9d5eba2307cd9ebd3bfe565b19f092f0da4e4737da556666cd46263"
     },
     {
       "path": "core/control_profiles.js",
@@ -41,8 +41,8 @@
     },
     {
       "path": "core/soft_audio.js",
-      "bytes": 3430,
-      "sha256": "6001956a0590106419be7479117e096fee6d83dcbbf520dd8faebb105ece9a98"
+      "bytes": 4217,
+      "sha256": "854d910352e2efc5617dc592da78a7a4ae57b49eebeb77ffaf609078bafba353"
     },
     {
       "path": "gl/field_shader.js",
@@ -56,18 +56,18 @@
     },
     {
       "path": "field/word_universe.js",
-      "bytes": 20833,
-      "sha256": "954ea300c46b9d7a9b95e942a98f63b957e60a2e6288af07d4e6c5b85d21fd0d"
+      "bytes": 19484,
+      "sha256": "f8e586d7a41925e58f2a9aceb086cc87fee431a75f9ba657b57625be65550a89"
     },
     {
       "path": "ui/app.js",
-      "bytes": 19233,
-      "sha256": "d4195a01871080412ca43059746f117fd45f3cbeeed1cf18a1d0fb32adbd021d"
+      "bytes": 23223,
+      "sha256": "1fff6f777fab2e612f0460d41c16c3ce53bd1cbc16ba5668dc7c8b873bb28b48"
     },
     {
       "path": "HANDOFF_PLAY.md",
-      "bytes": 2152,
-      "sha256": "0a4748cc044017c1f1ff2e8d9968b6224ba34550918f06804577b752a78b20b7"
+      "bytes": 2307,
+      "sha256": "43f19602e94a370b7bb61e8219d1618cba0a42b272c30ea49af4a54436495913"
     }
   ]
 }

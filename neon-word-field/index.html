@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'">
-  <title>NEON WORD FIELD — やわらかな3Dことば空間</title>
+  <title>TASUKE — ことばと手ぶら操作のお助け空間</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="font-normal">
+<body class="font-large">
   <canvas id="glCanvas" class="bg-canvas" aria-hidden="true"></canvas>
 
   <!-- カメラ映像は画面非表示・端末内メモリのみ解析（保存・送信ゼロ） -->
@@ -15,130 +15,165 @@
   <canvas id="camCanvas" class="sr-only-video" width="128" height="80"></canvas>
 
   <div class="app-shell">
-    <!-- 上部：モード切替＆アクセシビリティ＆操作方式 -->
+    <!-- 上部：アイコンゼロ・日本語のことばだけの明快バー -->
     <header class="top-bar">
-      <div class="mode-switch" role="tablist" aria-label="ことば空間モード切替">
-        <button id="tabPoetic" class="mode-btn active" role="tab" aria-selected="true" type="button">✨ 星海</button>
-        <button id="tabDaily" class="mode-btn" role="tab" aria-selected="false" type="button">💬 つたえる</button>
+      <div class="brand-and-mode">
+        <span class="brand-mark">TASUKE</span>
+        <div class="mode-switch" role="tablist" aria-label="空間モード切替">
+          <button id="tabDaily" class="mode-btn active" role="tab" aria-selected="true" type="button">つたえる</button>
+          <button id="tabPoetic" class="mode-btn" role="tab" aria-selected="false" type="button">星海</button>
+        </div>
       </div>
 
       <div class="top-tools">
-        <button id="btnInputToggle" class="tool-pill" type="button" aria-label="操作方式を切り替え">👆 タッチ</button>
-        <button id="btnA11y" class="tool-icon" type="button" aria-label="みやすさ・操作設定">♿</button>
-        <button id="btnPrivacy" class="tool-icon" type="button" aria-label="安心・プライバシー">🛡</button>
+        <button id="btnCallOpen" class="tool-pill call-pill" type="button">よぶ</button>
+        <button id="btnInputToggle" class="tool-pill" type="button">タッチ</button>
+        <button id="btnA11y" class="tool-pill" type="button">せってい</button>
       </div>
     </header>
 
-    <!-- パンくず＆いま紡いでいる「ことばの光帯」（選ぶだけで絶対に自動読み上げしない） -->
+    <!-- 即答クイック返事帯（階層を潜らず0.5秒で返事できる・自動読み上げなし） -->
+    <nav class="quick-reply-row" aria-label="すぐ返事する">
+      <button class="quick-btn" data-quick="はい" type="button">はい</button>
+      <button class="quick-btn" data-quick="いいえ" type="button">いいえ</button>
+      <button class="quick-btn" data-quick="ちょっと待ってください" type="button">ちょっと待って</button>
+      <button id="btnSleepDim" class="quick-btn dim-btn" type="button">画面を暗く</button>
+    </nav>
+
+    <!-- パンくず＆いまのことば（選ぶだけでは絶対に自動読み上げしない） -->
     <section class="ribbon-zone" aria-live="polite">
       <div class="crumb-row">
-        <button id="btnBack" class="crumb-back hidden" type="button" aria-label="ひとつ前の空間へ戻る">← もどる</button>
-        <span id="breadcrumb" class="breadcrumb">✨ ことばの星海</span>
-        <span id="safeBadge" class="safe-badge">🔇 自動よみあげOFF</span>
+        <button id="btnBack" class="crumb-back hidden" type="button">もどる</button>
+        <span id="breadcrumb" class="breadcrumb">つたえる</span>
+        <span id="safeBadge" class="safe-badge">自動よみあげOFF</span>
       </div>
 
       <div class="draft-card">
-        <div id="draftText" class="draft-text placeholder">ことばの星にふれて、そっと紡いでみましょう…</div>
-        <button id="btnSaveMine" class="mini-star hidden" type="button" title="わたしのことばに保存" aria-label="わたしのことばに保存">⭐</button>
+        <div id="draftText" class="draft-text placeholder">ことばをえらんでください</div>
+        <button id="btnSaveMine" class="mini-save hidden" type="button">登録</button>
       </div>
 
-      <!-- 自由文字入力中の予測候補バー -->
       <div id="predictBar" class="predict-bar hidden" aria-label="予測ことば候補"></div>
     </section>
 
-    <!-- 中央：真の6方向ラジアル3Dワードフィールド（角度60°の大きな光オーブで誤爆ゼロ） -->
-    <main class="field-stage" aria-label="6方向ことばフィールド">
+    <!-- 中央：6方向ラジアル3Dことば空間（アイコンゼロ・大きな文字枠のみ） -->
+    <main class="field-stage" aria-label="6方向ことば空間">
       <div id="gazeHalo" class="gaze-halo hidden" aria-hidden="true"></div>
-      <div id="orbRing" class="orb-ring" role="group" aria-label="ことばオーブ一覧"></div>
+      <div id="orbRing" class="orb-ring" role="group" aria-label="ことばの選択枠"></div>
       <div class="center-core" aria-hidden="true">
-        <div id="coreHint" class="core-hint">6方向から<br>えらぶ</div>
+        <div id="coreHint" class="core-hint">えらぶ</div>
       </div>
     </main>
 
-    <!-- 下部：誤爆ゼロ「伝える」ドック（紡ぐエリアと完全分離） -->
-    <footer class="action-dock" aria-label="つたえる操作バー">
-      <button id="btnUndo" class="dock-btn ghost" type="button" aria-label="1つ戻す">⌫ 1つ戻す</button>
-      <button id="btnShow" class="dock-btn primary" type="button" aria-label="相手に見せる">👁 相手に見せる</button>
-      <button id="btnSpeak" class="dock-btn secondary" type="button" aria-label="声でよむ">🔊 声でよむ</button>
-      <button id="btnClear" class="dock-btn ghost" type="button" aria-label="ことばを消す">🗑</button>
+    <!-- 下部：伝える操作ドック（選ぶエリアと完全分離） -->
+    <footer class="action-dock" aria-label="つたえる操作">
+      <button id="btnUndo" class="dock-btn ghost" type="button">もどす</button>
+      <button id="btnShow" class="dock-btn primary" type="button">大きく見せる</button>
+      <button id="btnSpeak" class="dock-btn secondary" type="button">声でよむ</button>
+      <button id="btnClear" class="dock-btn ghost" type="button">けす</button>
     </footer>
   </div>
 
-  <!-- 相手に見せる：特大表示＆180°対面反転オーバーレイ（1タップで即隠せる） -->
+  <!-- 相手に見せる：特大表示＆180°対面反転オーバーレイ（1タップで即隠す） -->
   <section id="showOverlay" class="show-overlay hidden" role="dialog" aria-modal="true" aria-label="相手に見せる画面">
     <div id="showCard" class="show-card">
       <div id="showBigText" class="show-big-text"></div>
     </div>
     <div class="show-controls">
-      <button id="btnFlip180" class="show-btn" type="button">🔄 対面180°反転</button>
-      <button id="btnShowSpeak" class="show-btn" type="button">🔊 声でよむ</button>
-      <button id="btnCloseShow" class="show-btn primary" type="button">✕ とじる（隠す）</button>
+      <button id="btnFlip180" class="show-btn" type="button">対面180度反転</button>
+      <button id="btnShowSpeak" class="show-btn" type="button">声でよむ</button>
+      <button id="btnCloseShow" class="show-btn primary" type="button">とじる</button>
     </div>
   </section>
 
-  <!-- みやすさ・操作設定モーダル（アクセシビリティ専用） -->
-  <section id="a11yModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="みやすさ・操作設定">
+  <!-- よぶ（呼び出しベル＆特大サイン）オーバーレイ -->
+  <section id="callOverlay" class="show-overlay hidden" role="dialog" aria-modal="true" aria-label="呼び出しベル">
+    <div id="callCard" class="show-card call-card">
+      <div id="callStatus" class="call-status">家族・介助者をよびます</div>
+      <div id="callBigText" class="show-big-text">きてほしいです</div>
+      <div id="callPresetRow" class="call-preset-row"></div>
+    </div>
+    <div class="show-controls">
+      <button id="btnCallRing" class="show-btn primary" type="button">チャイムを鳴らす</button>
+      <button id="btnCallStop" class="show-btn" type="button">音をとめる</button>
+      <button id="btnCallClose" class="show-btn" type="button">とじる</button>
+    </div>
+  </section>
+
+  <!-- おやすみ画面（目の休憩用・極暗画面） -->
+  <section id="sleepOverlay" class="sleep-overlay hidden" role="dialog" aria-modal="true" aria-label="画面を暗くしています">
+    <div class="sleep-msg">目を休めています<br>画面にふれるか、長めの瞬きで戻ります</div>
+  </section>
+
+  <!-- せっていモーダル（人間第一アクセシビリティ＋使い捨てメモ＋安心説明） -->
+  <section id="a11yModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="せってい">
     <div class="modal-panel">
-      <h2>♿ みやすさ・操作設定</h2>
+      <h2>せってい</h2>
 
       <div class="setting-block">
-        <div class="setting-label">操作方式（いつでも切替）</div>
+        <div class="setting-label">操作のしかた</div>
         <div class="seg-row" id="segModality">
-          <button class="seg-btn active" data-mod="touch" type="button">👆 タッチ</button>
-          <button class="seg-btn" data-mod="face" type="button">📷 顔カメラ</button>
-          <button class="seg-btn" data-mod="hand" type="button">✋ 空中手</button>
+          <button class="seg-btn active" data-mod="touch" type="button">タッチ</button>
+          <button class="seg-btn" data-mod="face" type="button">顔カメラ</button>
+          <button class="seg-btn" data-mod="hand" type="button">空中手</button>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <div class="setting-label">長めの瞬きクリックの長さ（普通の瞬きは無視します）</div>
+        <div class="seg-row" id="segBlink">
+          <button class="seg-btn" data-blink="450" type="button">はやめ</button>
+          <button class="seg-btn active" data-blink="650" type="button">ふつう</button>
+          <button class="seg-btn" data-blink="900" type="button">ゆっくり</button>
+        </div>
+        <p class="setting-help">顔を向けて目を少し長めに閉じるとクリックされます。途中で目を開ければ取り消せます。</p>
+      </div>
+
+      <div class="setting-block">
+        <div class="setting-label">じっと見つめて決定（滞留クリック・任意）</div>
+        <div class="seg-row" id="segDwell">
+          <button class="seg-btn active" data-dwell="0" type="button">使わない</button>
+          <button class="seg-btn" data-dwell="900" type="button">ふつう</button>
+          <button class="seg-btn" data-dwell="1300" type="button">ゆっくり</button>
         </div>
       </div>
 
       <div class="setting-block">
         <div class="setting-label">文字の大きさ</div>
         <div class="seg-row" id="segFont">
-          <button class="seg-btn active" data-font="normal" type="button">標準</button>
-          <button class="seg-btn" data-font="large" type="button">大きめ</button>
+          <button class="seg-btn" data-font="normal" type="button">標準</button>
+          <button class="seg-btn active" data-font="large" type="button">大きめ</button>
           <button class="seg-btn" data-font="xlarge" type="button">特大</button>
         </div>
       </div>
 
-      <div class="setting-block">
-        <div class="setting-label">顔カメラの決定タイミング（誤爆防止）</div>
-        <div class="seg-row" id="segDwell">
-          <button class="seg-btn" data-dwell="600" type="button">はやめ</button>
-          <button class="seg-btn active" data-dwell="850" type="button">ふつう</button>
-          <button class="seg-btn" data-dwell="1250" type="button">ゆっくり</button>
-          <button class="seg-btn" data-dwell="0" type="button">滞留OFF</button>
-        </div>
-        <p class="setting-help">※ 普通の瞬きは100%無視します。顔カメラ中も画面タップで即決定できます。</p>
-      </div>
-
       <label class="toggle-line">
-        <span>高コントラスト表示（くっきり枠＆落ち着いた背景）</span>
+        <span>くっきり表示（高コントラスト）</span>
         <input id="chkContrast" type="checkbox">
       </label>
 
       <label class="toggle-line">
-        <span>やさしいハープ効果音</span>
+        <span>やさしい操作音</span>
         <input id="chkChime" type="checkbox" checked>
       </label>
 
-      <div class="modal-actions">
-        <button id="btnRecalFace" class="dock-btn secondary" type="button">🎯 顔の正面基準を合わせる</button>
-        <button id="btnCloseA11y" class="dock-btn primary" type="button">とじる</button>
-        <button id="btnWipePrefs" class="dock-btn danger" type="button">保存した設定・マイことばを初期化</button>
+      <div class="setting-block memo-block">
+        <div class="setting-label">その場限りのひとこと入力（閉じると消えます）</div>
+        <div class="memo-row">
+          <input id="memoInput" class="memo-input" type="text" maxlength="40" autocomplete="off" placeholder="例：窓を少し開けてください">
+          <button id="btnMemoShow" class="memo-go" type="button">見せる</button>
+        </div>
       </div>
-    </div>
-  </section>
 
-  <!-- プライバシー＆安心設計モーダル -->
-  <section id="privacyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="プライバシーと安心設計">
-    <div class="modal-panel">
-      <h2>🛡 安心・プライバシー設計</h2>
-      <ul class="privacy-list">
-        <li><strong>誤爆ゼロの読み上げ設計：</strong>ことばを選んだだけでは絶対に読み上げません。「🔊 声でよむ」を明示した時だけ発声します。</li>
-        <li><strong>完全オフライン・通信ゼロ：</strong>カメラ映像やことばは外部へ一切送信されません（<code>connect-src 'none'</code>）。</li>
-        <li><strong>会話履歴・生体データの保存ゼロ：</strong>顔画像・手画像・選んだ履歴は保存せず、バックグラウンド移行で即座にカメラと音声を停止します。</li>
-        <li><strong>エンターテインメント・生活補助ツール：</strong>医療・診断を目的としたものではありません。</li>
-      </ul>
-      <button id="btnClosePrivacy" class="dock-btn primary" type="button">確認してとじる</button>
+      <div class="privacy-note">
+        <strong>安心設計：</strong>完全オフライン（通信ゼロ）・顔や手の画像保存ゼロ・会話履歴の保存ゼロ。バックグラウンド移行時は即座にカメラと音を停止します。本アプリは生活支援ツールであり、医療・診断を目的としたものではありません。
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnRecalFace" class="dock-btn secondary" type="button">顔の正面をいまの姿勢に合わせる</button>
+        <button id="btnCloseA11y" class="dock-btn primary" type="button">とじる</button>
+        <button id="btnWipePrefs" class="dock-btn danger" type="button">設定と登録ことばを初期化する</button>
+      </div>
     </div>
   </section>
 
