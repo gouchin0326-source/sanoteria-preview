@@ -2,7 +2,7 @@
   "app": "neon-mach-puzzle",
   "title": "NEON PRISM MACH — 超音速・空間パズルアトラクション",
   "version": "1.0.0",
-  "totalBytes": 166849,
+  "totalBytes": 174075,
   "files": [
     {
       "path": "index.html",
@@ -16,8 +16,8 @@
     },
     {
       "path": "core/control_profiles.js",
-      "bytes": 2546,
-      "sha256": "59a89965eaa7cb0ea1fe7e70c8304210cc3d9f3eb520287dd8d8f39e14ae482a"
+      "bytes": 3169,
+      "sha256": "6e429cd0f5b6e91a4673d4d8f940a5aa783ae0b7647bc5a0ec44524d3ced2359"
     },
     {
       "path": "core/face_muscle.js",
@@ -31,13 +31,13 @@
     },
     {
       "path": "core/hand_hybrid.js",
-      "bytes": 9543,
-      "sha256": "b6d1d369da7890423458abb31fda650cec71f7a0774a6aac96f0a3cf35ba37a8"
+      "bytes": 14856,
+      "sha256": "6d02266b7736a05adcff43331ffcdf55dea3a8996af5a7cd69ec47b6f2b9a71a"
     },
     {
       "path": "core/spatial_input.js",
-      "bytes": 14718,
-      "sha256": "307360219075f1e5259f11436e4c0a6c7795a72155697dfcd358b35cc5ba8091"
+      "bytes": 15452,
+      "sha256": "104cc9ee0f91f80078b9d6bed6ca36f945e0e3cbbe0089adba35a5cf11a5a9ff"
     },
     {
       "path": "core/storage.js",
@@ -71,8 +71,8 @@
     },
     {
       "path": "HANDOFF_PLAY.md",
-      "bytes": 4185,
-      "sha256": "84b2b724b17bbddf83a1afe3f6dbdd7bd0c301ba04cb3cd69a598c839c22beb9"
+      "bytes": 4741,
+      "sha256": "25ce8af6fb36dee8be5a13df053166012fb745d871a30dd5e095a5ea404c15ae"
     }
   ]
 }

@@ -28,8 +28,14 @@ PR #45（`android/sky-stream-lite`）の `WebViewAssetLoader`（`INTERNET` 権�
 1. **`window.NeonLocalMediaPipeAdapter`**（ローカル MediaPipe Face 52ブレンドシェイプ）
    - `lock(frameObj)`, `detect(videoEl, tMs) -> { pose: { yaw, pitch, dz, roll }, blendshapes: { eyeBlinkLeft, eyeBlinkRight, mouthSmileLeft, ... } }`
 2. **`window.NeonLocalHandAdapter`**（ローカル MediaPipe Hands 21関節）
-   - `detect(videoEl, tMs) -> { x, y, z, roll, pinch, openness, confidence }`
-   - ※ `core/hand_hybrid.js` 側で自動的に **18fps 間引き解析 → 60fps スプリング補間** するため、WebGL2 HDR 60fps を落とさず安全に統合可能。
+   - `detect(videoEl, tMs) -> { x, y, z, palmSpan, roll, pinch, openness, tipX, tipY, twoHandSpan, confidence }`
+   - ※ `core/hand_hybrid.js` 側で自動的に **18fps 間引き解析 → 60fps スプリング補間**＋以下を統一イベント化：
+     - `depthZ`（`palmSpan` 基準キャリブレーションによるカメラ相対距離 `-1..+1`）
+     - `charge` / `burstPulse`（グー溜め → パー解放の爆発パルス）
+     - `pushPulse`（手前からカメラ方向への素早い押し出し）
+     - `spinDelta` / `spinDir`（人差し指先 `tipX/tipY` のくるくる回転角＆方向）
+     - `palmStop`（パー静止0.4秒で時間スロー／空間静止）
+     - `swipeX` / `swipeY`（上下左右スワイプ）、`pinch`（つまみ）、`twoHandSpan`（両手広げ）
 3. **`window.NeonNativeHaptics`**（Android `Vibrator` / `VibrationEffect`）
    - `trigger(kind)`（`kind`: `'prism' | 'chain' | 'shatter' | 'resonance' | 'roll'`）
 

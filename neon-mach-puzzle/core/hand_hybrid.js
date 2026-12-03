@@ -17,8 +17,16 @@
       provider: provider || 'hand_micro0',
       active: false,
       x: 0, y: 0, z: 0, roll: 0,
+      depthZ: 0,        // カメラからの相対距離（-1:遠い / 0:基準 / +1:近い）
       pinch: 0,
       openness: 0.5,
+      charge: 0,        // グーで溜め中のエネルギー（0..1）
+      burstPulse: false,// グー溜め → パー解放の爆発パルス
+      pushPulse: false, // 手前からカメラ方向への押し出しパルス
+      spinDelta: 0,     // 指くるくる回転角の変化量（ラジアン、+時計/-反時計）
+      spinDir: 0,       // くるくる成立方向（+1 / -1 / 0）
+      palmStop: false,  // パーをカメラに向けて静止（時間スロー / 一時停止）
+      twoHandSpan: 0,   // 両手広げ幅（0..1・オプション）
       swipeX: 0,
       swipeY: 0,
       actionPulse: false,
@@ -35,9 +43,15 @@
     // MediaPipe 間引き＆60fps補間キャッシュ
     var lastMpMs = -Infinity;
     var mpHealthy = false;
-    var mpTarget = { x: 0, y: 0, z: 0, roll: 0, pinch: 0, openness: 0.5, confidence: 0 };
-    var mpSmooth = { x: 0, y: 0, z: 0, roll: 0, pinch: 0, openness: 0.5 };
+    var mpTarget = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0, confidence: 0 };
+    var mpSmooth = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0 };
     var prevMpPinch = false;
+    var basePalmSpan = 0;
+    var chargeVal = 0;
+    var palmHoldSec = 0;
+    var tipTrail = []; // 人差し指先軌跡（くるくる回転角検出用・最大12点）
+    var spinAccum = 0;
+    var lastPushMs = -Infinity;
 
     // 0モデル動体トラッカー状態
     var prevLum = null;
@@ -57,15 +71,43 @@
       mpHealthy = false;
       lastSwipeMs = -Infinity;
       lastActionMs = -Infinity;
+      lastPushMs = -Infinity;
       prevMpPinch = false;
-      mpTarget = { x: 0, y: 0, z: 0, roll: 0, pinch: 0, openness: 0.5, confidence: 0 };
-      mpSmooth = { x: 0, y: 0, z: 0, roll: 0, pinch: 0, openness: 0.5 };
+      basePalmSpan = 0;
+      chargeVal = 0;
+      palmHoldSec = 0;
+      tipTrail = [];
+      spinAccum = 0;
+      mpTarget = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0, confidence: 0 };
+      mpSmooth = { x: 0, y: 0, z: 0, depthZ: 0, roll: 0, pinch: 0, openness: 0.5, twoHandSpan: 0 };
       lastOut = emptyHand(activeProvider);
+    }
+
+    function computeTipSpin(tipX, tipY) {
+      tipTrail.push({ x: tipX, y: tipY });
+      if (tipTrail.length > 12) tipTrail.shift();
+      if (tipTrail.length < 5) return 0;
+      var cx = 0, cy = 0;
+      for (var i = 0; i < tipTrail.length; i++) { cx += tipTrail[i].x; cy += tipTrail[i].y; }
+      cx /= tipTrail.length;
+      cy /= tipTrail.length;
+      var p1 = tipTrail[tipTrail.length - 2];
+      var p2 = tipTrail[tipTrail.length - 1];
+      var r1 = Math.hypot(p1.x - cx, p1.y - cy);
+      var r2 = Math.hypot(p2.x - cx, p2.y - cy);
+      if (r1 < 0.035 || r2 < 0.035) return 0;
+      var a1 = Math.atan2(p1.y - cy, p1.x - cx);
+      var a2 = Math.atan2(p2.y - cy, p2.x - cx);
+      var d = a2 - a1;
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return Math.abs(d) < 1.3 ? d : 0;
     }
 
     function stepMediaPipe(videoEl, tMs, dt) {
       var minInterval = 1000 / Math.max(8, cfg.throttleFps || 18);
       var swipeX = 0, swipeY = 0, actionPulse = false;
+      var burstPulse = false, pushPulse = false, spinDelta = 0, spinDir = 0;
 
       if (!mpHealthy || (tMs - lastMpMs >= minInterval)) {
         var raw = mpAdapter.detect(videoEl, tMs);
@@ -73,15 +115,26 @@
           mpHealthy = false;
           return null;
         }
+        var dtSec = lastMpMs > 0 ? clamp((tMs - lastMpMs) / 1000, 0.025, 0.25) : (minInterval / 1000);
         lastMpMs = tMs;
         mpHealthy = true;
 
         var nx = clamp(raw.x || 0, -1, 1);
         var ny = clamp(raw.y || 0, -1, 1);
-        var dtSec = Math.max(0.03, minInterval / 1000);
+        var openness = clamp(typeof raw.openness === 'number' ? raw.openness : 0.5, 0, 1);
+
+        // カメラ距離（palmSpan 基準キャリブレーション → -1..+1 の相対距離）
+        var depthZ = clamp(raw.z || 0, -1, 1);
+        if (typeof raw.palmSpan === 'number' && raw.palmSpan > 0.02) {
+          if (basePalmSpan <= 0) basePalmSpan = raw.palmSpan;
+          depthZ = clamp(((raw.palmSpan / basePalmSpan) - 1.0) * 1.8, -1, 1);
+        }
+
         var vx = (nx - mpTarget.x) / dtSec;
         var vy = (ny - mpTarget.y) / dtSec;
+        var vz = (depthZ - mpTarget.depthZ) / dtSec;
 
+        // 1) 上下左右スワイプ
         if (tMs - lastSwipeMs >= cfg.swipeCooldownSec * 1000) {
           if (Math.abs(vx) >= cfg.swipeVelThresh && Math.abs(vx) >= Math.abs(vy)) {
             swipeX = vx > 0 ? 1 : -1;
@@ -92,6 +145,48 @@
           }
         }
 
+        // 2) 手前からカメラに向けて押し出す（Z-push）
+        if (vz >= (cfg.pushVelThresh || 1.35) && (tMs - lastPushMs >= cfg.actionCooldownSec * 1000)) {
+          pushPulse = true;
+          actionPulse = true;
+          lastPushMs = tMs;
+        }
+
+        // 3) グーで溜めて → パーで解放（Charge & Burst）
+        if (openness <= (cfg.fistOpenMax || 0.28)) {
+          chargeVal = clamp(chargeVal + dtSec / Math.max(0.2, cfg.chargeBuildSec || 0.55), 0, 1);
+        } else if (openness >= (cfg.burstOpenMin || 0.72) && chargeVal >= 0.35) {
+          burstPulse = true;
+          actionPulse = true;
+          chargeVal = 0;
+          lastActionMs = tMs;
+        } else {
+          chargeVal = Math.max(0, chargeVal - dtSec * 0.9);
+        }
+
+        // 4) 指くるくる（人差し指先 tipX/tipY の軌跡から回転角を算出）
+        if (typeof raw.tipX === 'number' && typeof raw.tipY === 'number') {
+          spinDelta = computeTipSpin(raw.tipX, raw.tipY);
+          spinAccum = spinAccum * 0.88 + spinDelta;
+          var spThresh = cfg.spinAccumThresh || 1.8;
+          if (Math.abs(spinAccum) >= spThresh) {
+            spinDir = spinAccum > 0 ? 1 : -1;
+            spinAccum = 0;
+          }
+        } else {
+          tipTrail.length = 0;
+          spinAccum *= 0.8;
+        }
+
+        // 5) パー静止でパームストップ（時間スロー / 空間静止）
+        var moveDist = Math.hypot(nx - mpTarget.x, ny - mpTarget.y);
+        if (openness >= (cfg.burstOpenMin || 0.72) && moveDist <= (cfg.palmStopMoveMax || 0.08) && chargeVal < 0.1) {
+          palmHoldSec += dtSec;
+        } else {
+          palmHoldSec = 0;
+        }
+
+        // 6) つまみ（ピンチ）アクション
         var pinch = clamp(raw.pinch || 0, 0, 1);
         var isPinched = pinch > 0.72;
         if (isPinched && !prevMpPinch && (tMs - lastActionMs >= cfg.actionCooldownSec * 1000)) {
@@ -102,10 +197,12 @@
 
         mpTarget.x = nx;
         mpTarget.y = ny;
-        mpTarget.z = clamp(raw.z || 0, -1, 1);
+        mpTarget.z = depthZ;
+        mpTarget.depthZ = depthZ;
         mpTarget.roll = clamp(raw.roll || 0, -1, 1);
         mpTarget.pinch = pinch;
-        mpTarget.openness = clamp(typeof raw.openness === 'number' ? raw.openness : 0.5, 0, 1);
+        mpTarget.openness = openness;
+        mpTarget.twoHandSpan = clamp(raw.twoHandSpan || 0, 0, 1);
         mpTarget.confidence = clamp(typeof raw.confidence === 'number' ? raw.confidence : 0.9, 0, 1);
       }
 
@@ -114,9 +211,11 @@
       mpSmooth.x += (mpTarget.x - mpSmooth.x) * a;
       mpSmooth.y += (mpTarget.y - mpSmooth.y) * a;
       mpSmooth.z += (mpTarget.z - mpSmooth.z) * a;
+      mpSmooth.depthZ += (mpTarget.depthZ - mpSmooth.depthZ) * a;
       mpSmooth.roll += (mpTarget.roll - mpSmooth.roll) * a;
       mpSmooth.pinch += (mpTarget.pinch - mpSmooth.pinch) * a;
       mpSmooth.openness += (mpTarget.openness - mpSmooth.openness) * a;
+      mpSmooth.twoHandSpan += (mpTarget.twoHandSpan - mpSmooth.twoHandSpan) * a;
 
       return {
         provider: 'mp_hand21',
@@ -124,9 +223,17 @@
         x: mpSmooth.x,
         y: mpSmooth.y,
         z: mpSmooth.z,
+        depthZ: mpSmooth.depthZ,
         roll: mpSmooth.roll,
         pinch: mpSmooth.pinch,
         openness: mpSmooth.openness,
+        charge: chargeVal,
+        burstPulse: burstPulse,
+        pushPulse: pushPulse,
+        spinDelta: spinDelta,
+        spinDir: spinDir,
+        palmStop: palmHoldSec >= (cfg.palmStopHoldSec || 0.4),
+        twoHandSpan: mpSmooth.twoHandSpan,
         swipeX: swipeX,
         swipeY: swipeY,
         actionPulse: actionPulse,
@@ -207,9 +314,17 @@
           x: clamp(smoothX, -1, 1),
           y: clamp(smoothY, -1, 1),
           z: clamp(smoothZ, -1, 1),
+          depthZ: clamp(smoothZ, -1, 1),
           roll: clamp(smoothX * 0.45, -1, 1),
           pinch: 0,
           openness: clamp(activeRatio * 5.0, 0, 1),
+          charge: 0,
+          burstPulse: actionPulse,
+          pushPulse: false,
+          spinDelta: 0,
+          spinDir: 0,
+          palmStop: false,
+          twoHandSpan: 0,
           swipeX: swipeX,
           swipeY: swipeY,
           actionPulse: actionPulse,
@@ -228,9 +343,17 @@
         x: Math.abs(smoothX) < 0.01 ? 0 : smoothX,
         y: Math.abs(smoothY) < 0.01 ? 0 : smoothY,
         z: Math.abs(smoothZ) < 0.01 ? 0 : smoothZ,
+        depthZ: Math.abs(smoothZ) < 0.01 ? 0 : smoothZ,
         roll: 0,
         pinch: 0,
         openness: 0,
+        charge: 0,
+        burstPulse: false,
+        pushPulse: false,
+        spinDelta: 0,
+        spinDir: 0,
+        palmStop: false,
+        twoHandSpan: 0,
         swipeX: 0,
         swipeY: 0,
         actionPulse: false,

@@ -244,4 +244,46 @@ test('Unified Spatial Input Hub (Rich Touch flick/tap/pinch, Gyro tilt, Barrel R
   assert(gyroOut.steerX > 0.05, `expected positive gyro steerX, got ${gyroOut.steerX}`);
 });
 
+// 7) 空間自由飛行向けリッチハンド・ジェスチャー契約（距離depthZ・グー溜めパー解放・カメラ押し出し・指くるくる・パームストップ）
+test('Spatial Free-Flight Hand Gesture Contract (depthZ, fist-charge->palm-burst, Z-push, finger spin, palm-stop)', () => {
+  const SpatialMod = require('./core/spatial_input.js');
+  let sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.5, pinch: 0, confidence: 0.95 };
+  const mockHand = { detect() { return sample; } };
+  const sp = SpatialMod.createSpatialInput({ modality: 'hand', handOpts: { handAdapter: mockHand, throttleFps: 18 } });
+
+  // 1) グーで溜める(0.42s) → パー解放で burstPulse + actionPulse 発火！
+  sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.12, pinch: 0, confidence: 0.95 };
+  let out = null;
+  for (let i = 0; i < 8; i++) out = sp.step(0.016, { videoEl: {}, nowMs: 100 + i * 60 });
+  assert(out.holdCharge >= 0.45, `fist should build charge >= 0.45, got ${out.holdCharge}`);
+  sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.92, pinch: 0, confidence: 0.95 };
+  out = sp.step(0.016, { videoEl: {}, nowMs: 620 });
+  assert.strictEqual(out.burstPulse, true, 'opening palm after fist charge must trigger burstPulse');
+  assert.strictEqual(out.actionPulse, true, 'burstPulse must also trigger actionPulse');
+
+  // 2) 手前からカメラ方向へ押し出し(palmSpan 0.20 -> 0.30) → depthZ上昇＋pushPulse発火！
+  sample = { x: 0, y: 0, palmSpan: 0.30, openness: 0.85, pinch: 0, confidence: 0.95 };
+  out = sp.step(0.016, { videoEl: {}, nowMs: 1700 });
+  assert(out.depthZ > 0.5, `closer palmSpan must raise depthZ > 0.5, got ${out.depthZ}`);
+  assert.strictEqual(out.pushPulse, true, 'rapid forward hand push must trigger pushPulse');
+
+  // 3) 人差し指でくるくる回す（12点で円軌道）→ spinDir 発火！
+  let spinTriggered = 0;
+  for (let k = 0; k < 14; k++) {
+    const ang = k * 0.55;
+    sample = {
+      x: 0, y: 0, palmSpan: 0.20, openness: 0.5, pinch: 0, confidence: 0.95,
+      tipX: Math.cos(ang) * 0.25, tipY: Math.sin(ang) * 0.25
+    };
+    out = sp.step(0.016, { videoEl: {}, nowMs: 2500 + k * 60 });
+    if (out.spinDir !== 0) spinTriggered = out.spinDir;
+  }
+  assert.strictEqual(spinTriggered, 1, `circular finger motion should emit spinDir=+1, got ${spinTriggered}`);
+
+  // 4) パーをカメラに向けて0.5秒静止 → palmStop（時間スロー）成立！
+  sample = { x: 0, y: 0, palmSpan: 0.20, openness: 0.9, pinch: 0, confidence: 0.95 };
+  for (let m = 0; m < 10; m++) out = sp.step(0.016, { videoEl: {}, nowMs: 4000 + m * 60 });
+  assert.strictEqual(out.palmStop, true, 'holding open palm steady should activate palmStop');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

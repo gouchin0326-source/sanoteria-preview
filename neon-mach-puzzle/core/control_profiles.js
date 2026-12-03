@@ -30,7 +30,14 @@
       motionDiffThresh: 22,     // 0モデル空中ハンドの差分閾値
       activeMinRatio: 0.012,    // 静止時ネガティブコントロール下限
       swipeVelThresh: 1.55,     // 空中スワイプ発火速度（正規化座標/秒）
-      burstAreaThresh: 0.16,    // パーッと広げた／押し出した時のアクション発火閾値
+      burstAreaThresh: 0.16,    // 0モデル：パーッと広げた／押し出した時のアクション発火閾値
+      fistOpenMax: 0.28,        // グー溜め判定（openness <= 0.28）
+      burstOpenMin: 0.72,       // パー解放判定（openness >= 0.72）
+      chargeBuildSec: 0.55,     // グーを握って満タンになるまでの秒数
+      pushVelThresh: 1.35,      // カメラ手前への押し出し発火速度（depthZ/秒）
+      spinAccumThresh: 1.8,     // 指くるくる1周判定の累積角（ラジアン）
+      palmStopHoldSec: 0.40,    // パー静止で時間スロー（パームストップ）発動秒数
+      palmStopMoveMax: 0.08,    // パームストップ中の許容ブレ幅
       swipeCooldownSec: 0.42,
       actionCooldownSec: 0.95
     },

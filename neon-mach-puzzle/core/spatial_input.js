@@ -262,6 +262,13 @@
       var actionPulse = touch.queuedAction;
       var pinch = touch.pinch;
       var holdCharge = 0;
+      var depthZ = 0;
+      var burstPulse = false;
+      var pushPulse = false;
+      var spinDelta = 0;
+      var spinDir = 0;
+      var palmStop = false;
+      var twoHandSpan = 0;
       var confidence = 1.0;
       var provider = 'touch_rich';
       var expr = { smile: 0, browUp: 0, frown: 0, blinkL: 0, blinkR: 0, eyesClosed: false };
@@ -284,6 +291,7 @@
         rawX = (fo.dx * cfg.gainX + fo.roll * cfg.rollMix) * sensitivity;
         rawY = fo.dy * cfg.gainY * sensitivity;
         rawZ = fo.dz;
+        depthZ = fo.dz;
         rawRoll = fo.roll;
         expr = { smile: fo.smile, browUp: fo.browUp, frown: fo.frown, blinkL: fo.blinkL, blinkR: fo.blinkR, eyesClosed: fo.eyesClosed };
         if (fo.blinkPulse || (fo.smile >= cfg.smileActionThresh && faceSmileCooldown <= 0)) {
@@ -291,19 +299,27 @@
           faceSmileCooldown = cfg.actionCooldownSec;
         }
         holdCharge = Math.max(holdCharge, fo.smile > 0.5 ? (fo.smile - 0.5) * 2.0 : 0);
+        palmStop = !!fo.eyesClosed;
         confidence = fo.lost ? 0.2 : 1.0;
-      } else if (modality === 'hand' && ctx.frame) {
+      } else if (modality === 'hand' && (ctx.frame || ctx.videoEl)) {
         var ho = hand.step(ctx.frame, ctx.videoEl || null, nowMs);
         provider = ho.provider;
         rawX = ho.x * cfg.gainX * sensitivity;
         rawY = ho.y * cfg.gainY * sensitivity;
         rawZ = ho.z;
+        depthZ = ho.depthZ;
         rawRoll = ho.roll * cfg.rollMix;
         if (ho.swipeX) swipeX = ho.swipeX;
         if (ho.swipeY) swipeY = ho.swipeY;
         if (ho.actionPulse) actionPulse = true;
+        burstPulse = !!ho.burstPulse;
+        pushPulse = !!ho.pushPulse;
+        spinDelta = ho.spinDelta || 0;
+        spinDir = ho.spinDir || 0;
+        palmStop = !!ho.palmStop;
+        twoHandSpan = ho.twoHandSpan || 0;
         pinch = Math.max(pinch, ho.pinch);
-        holdCharge = Math.max(holdCharge, ho.pinch);
+        holdCharge = Math.max(holdCharge, ho.charge || 0, ho.pinch);
         confidence = ho.confidence;
       } else if (modality === 'gyro') {
         provider = 'gyro_tilt';
@@ -341,12 +357,19 @@
         steerX: smoothX,
         steerY: smoothY,
         steerZ: smoothZ,
+        depthZ: depthZ,
         roll: smoothRoll,
         swipeX: swipeX,
         swipeY: swipeY,
         pinch: pinch,
         actionPulse: actionPulse,
         holdCharge: holdCharge,
+        burstPulse: burstPulse,
+        pushPulse: pushPulse,
+        spinDelta: spinDelta,
+        spinDir: spinDir,
+        palmStop: palmStop,
+        twoHandSpan: twoHandSpan,
         expression: expr,
         confidence: confidence
       };
