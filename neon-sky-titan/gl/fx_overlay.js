@@ -15,6 +15,7 @@
     var rings = [];
     var beams = [];
     var pops = [];
+    var handTrail = [];
     var speedLines = [];
     for (var i = 0; i < 26; i++) {
       speedLines.push({
@@ -137,7 +138,7 @@
       }
     }
 
-    function render(rs, dt) {
+    function render(rs, dt, handVis) {
       if (!ctx) return;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -290,6 +291,77 @@
         ctx.font = (pop.big ? '900 15px' : '800 12px') + ' system-ui, sans-serif';
         ctx.fillStyle = pop.col;
         ctx.fillText(pop.text, pop.x, pop.y - mt * 34);
+      }
+
+      // 7) HANDカメラON時のみ：手の位置が一目で分かる光オーラカーソル＆極小ミラー円形レーダー
+      if (handVis && handVis.on) {
+        var hx = w * (0.5 + (handVis.x || 0) * 0.44);
+        var hy = h * (0.5 - (handVis.y || 0) * 0.38);
+        var hConf = handVis.conf || 0;
+        handTrail.push({ x: hx, y: hy });
+        if (handTrail.length > 10) handTrail.shift();
+
+        ctx.globalCompositeOperation = 'lighter';
+        if (handTrail.length > 1) {
+          for (var ti = 1; ti < handTrail.length; ti++) {
+            var tf = ti / handTrail.length;
+            ctx.strokeStyle = hConf > 0.25 ? 'rgba(90, 245, 255, ' + (tf * 0.55).toFixed(2) + ')' : 'rgba(255, 255, 255, ' + (tf * 0.2).toFixed(2) + ')';
+            ctx.lineWidth = 2.0 + tf * 6.0;
+            ctx.beginPath();
+            ctx.moveTo(handTrail[ti - 1].x, handTrail[ti - 1].y);
+            ctx.lineTo(handTrail[ti].x, handTrail[ti].y);
+            ctx.stroke();
+          }
+        }
+        var orbR = 14 + hConf * 10 + (handVis.depthZ > 0.2 ? handVis.depthZ * 10 : 0);
+        ctx.globalAlpha = hConf > 0.2 ? 0.92 : 0.42;
+        ctx.strokeStyle = hConf > 0.2 ? '#68f8ff' : '#94b8d0';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(hx, hy, orbR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = hConf > 0.2 ? '#b8fcff' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 左下の極小円形ミラーレーダー（76px・半透明・手が認識されていることが0.5秒で直感的に分かる）
+        var pipR = 38;
+        var pipX = 16 + pipR;
+        var pipY = h - 22 - pipR;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(pipX, pipY, pipR, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.globalAlpha = 0.68;
+        if (handVis.videoEl && handVis.videoEl.readyState >= 2) {
+          ctx.translate(pipX + pipR, pipY - pipR);
+          ctx.scale(-1, 1); // 自撮りミラー表示
+          ctx.drawImage(handVis.videoEl, 0, 0, pipR * 2, pipR * 2);
+        } else {
+          ctx.fillStyle = 'rgba(8, 18, 36, 0.7)';
+          ctx.fillRect(pipX - pipR, pipY - pipR, pipR * 2, pipR * 2);
+        }
+        ctx.restore();
+
+        // レーダー枠＋認識中の手の光点
+        ctx.globalAlpha = 0.88;
+        ctx.strokeStyle = hConf > 0.2 ? '#5ef6ff' : 'rgba(255,255,255,0.38)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pipX, pipY, pipR, 0, Math.PI * 2);
+        ctx.stroke();
+        if (hConf > 0.15) {
+          var dxP = pipX + (handVis.x || 0) * (pipR * 0.78);
+          var dyP = pipY - (handVis.y || 0) * (pipR * 0.78);
+          ctx.fillStyle = '#72faff';
+          ctx.beginPath();
+          ctx.arc(dxP, dyP, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        handTrail.length = 0;
       }
 
       ctx.restore();

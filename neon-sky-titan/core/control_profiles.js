@@ -20,26 +20,26 @@
       actionCooldownSec: 1.4
     },
     hand: {
-      deadzone: 0.08,
-      expo: 1.25,
-      gainX: 1.55,
-      gainY: 1.30,
-      rollMix: 0.60,
-      smoothHz: 13.0,
+      deadzone: 0.03,
+      expo: 1.02,
+      gainX: 1.95,
+      gainY: 1.65,
+      rollMix: 0.75,
+      smoothHz: 18.0,
       throttleFps: 18,          // MediaPipe Hands 解析間引き（18fps解析→60fps補間でWebGL2 60fps死守）
-      motionDiffThresh: 22,     // 0モデル空中ハンドの差分閾値
-      activeMinRatio: 0.012,    // 静止時ネガティブコントロール下限
-      swipeVelThresh: 1.55,     // 空中スワイプ発火速度（正規化座標/秒）
-      burstAreaThresh: 0.16,    // 0モデル：パーッと広げた／押し出した時のアクション発火閾値
+      motionDiffThresh: 14,     // 0モデル空中ハンドの差分閾値（実機スマホで確実に拾う高感度）
+      activeMinRatio: 0.005,    // 静止時ネガティブコントロール下限
+      swipeVelThresh: 1.05,     // 空中スワイプ発火速度（正規化座標/秒）
+      burstAreaThresh: 0.11,    // 0モデル：パーッと広げた／押し出した時のアクション発火閾値
       fistOpenMax: 0.28,        // グー溜め判定（openness <= 0.28）
       burstOpenMin: 0.72,       // パー解放判定（openness >= 0.72）
       chargeBuildSec: 0.55,     // グーを握って満タンになるまでの秒数
-      pushVelThresh: 1.35,      // カメラ手前への押し出し発火速度（depthZ/秒）
+      pushVelThresh: 1.15,      // カメラ手前への押し出し発火速度（depthZ/秒）
       spinAccumThresh: 1.8,     // 指くるくる1周判定の累積角（ラジアン）
       palmStopHoldSec: 0.40,    // パー静止で時間スロー（パームストップ）発動秒数
       palmStopMoveMax: 0.08,    // パームストップ中の許容ブレ幅
-      swipeCooldownSec: 0.42,
-      actionCooldownSec: 0.95
+      swipeCooldownSec: 0.34,
+      actionCooldownSec: 0.55
     },
     touch: {
       deadzone: 0.02,

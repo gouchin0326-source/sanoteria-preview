@@ -299,21 +299,21 @@
       if (input.swipeX && state.rollTimer <= 0.05) {
         state.rollDir = input.swipeX > 0 ? 1 : -1;
         state.rollTimer = 0.42;
-        state.invuln = Math.max(state.invuln, 0.48);
+        state.invuln = Math.max(state.invuln, 0.52);
         if (state.phase === 'boss') {
           // 360°全方位アリーナ：ボスの側面・背後へ一気に回り込む超音速オービタルダッシュ！
-          state.orbitVel += state.rollDir * 3.9;
+          state.orbitVel += state.rollDir * 4.8;
         } else {
-          state.rx = clamp(state.rx + state.rollDir * 4.4, -9.5, 9.5);
+          state.rx = clamp(state.rx + state.rollDir * 6.2, -13.5, 13.5);
         }
-        state.boost = Math.min(1, state.boost + 0.65);
+        state.boost = Math.min(1, state.boost + 0.72);
         events.push({ type: 'barrel_roll', dir: state.rollDir });
       }
 
       // 1.5) 手の前出し(depthZ)／マッハブースト加速！
       if ((input.boostPulse || (input.depthZ && input.depthZ > 0.35)) && state.boost < 0.78) {
         state.boost = 1.0;
-        state.shockwave = Math.max(state.shockwave, 0.42);
+        state.shockwave = Math.max(state.shockwave, 0.45);
         events.push({ type: 'mach_boost' });
       }
 
@@ -323,21 +323,21 @@
       // 3) 自由飛行＆照準移動（ウェーブ＝渓谷チェイス、ボス＝360°全方位オービタル空中戦！）
       var sxIn = clamp(input.steerX || 0, -1, 1);
       var syIn = clamp(input.steerY || 0, -1, 1);
-      var ty = syIn * 4.6;
-      state.ry += (ty - state.ry) * Math.min(1, dt * 8.0);
+      var ty = syIn * 5.8;
+      state.ry += (ty - state.ry) * Math.min(1, dt * 10.5);
       var rollSpin = state.rollTimer > 0 ? state.rollDir * (1.0 - state.rollTimer / 0.42) * Math.PI * 2.0 : 0;
 
       if (state.phase === 'boss' && state.boss.active) {
         // 360°全方位バトル：巨神ボスの周囲を自由旋回しながら側面・背後(FLANK 2x)を狙う！
-        state.orbitAngle += (sxIn * 1.48 + state.orbitVel) * dt;
-        state.orbitVel *= Math.exp(-5.2 * dt);
-        var tgtR = 27.5 - state.boost * 8.0;
-        state.orbitRadius += (tgtR - state.orbitRadius) * Math.min(1, dt * 4.8);
+        state.orbitAngle += (sxIn * 2.15 + state.orbitVel) * dt;
+        state.orbitVel *= Math.exp(-4.8 * dt);
+        var tgtR = 27.5 - state.boost * 8.5;
+        state.orbitRadius += (tgtR - state.orbitRadius) * Math.min(1, dt * 5.2);
         state.boost = Math.max(0, state.boost - dt * 0.52);
 
         state.camX = state.arenaX + Math.sin(state.orbitAngle) * state.orbitRadius;
         state.camZ = state.arenaZ + Math.cos(state.orbitAngle) * state.orbitRadius;
-        state.camY = clamp(7.2 + state.ry, 2.2, 14.0);
+        state.camY = clamp(7.2 + state.ry, 1.8, 15.0);
         state.rx = 0;
 
         // ボスの向きをゆっくりプレイヤーへ追従させ、素早く回り込むと側面・背後クリティカル！
@@ -351,29 +351,29 @@
         var dxB = bwx - state.camX, dyB = bwy - state.camY, dzB = bwz - state.camZ;
         var distHoriz = Math.max(4.0, Math.hypot(dxB, dzB));
         state.yaw = Math.atan2(dxB, dzB);
-        state.pitch = clamp(Math.atan2(dyB, distHoriz), -0.35, 0.35);
-        state.roll = clamp(-sxIn * 0.34 - state.orbitVel * 0.14, -0.52, 0.52) + rollSpin;
+        state.pitch = clamp(Math.atan2(dyB, distHoriz), -0.40, 0.40);
+        state.roll = clamp(-sxIn * 0.48 - state.orbitVel * 0.16, -0.62, 0.62) + rollSpin;
         state.boss.rx = 0;
         state.boss.ry = bwy - 6.6;
         state.boss.dz = distHoriz;
       } else {
         state.isFlanking = false;
-        var tx = sxIn * 9.5;
+        var tx = sxIn * 13.5;
         var prevRx = state.rx;
-        state.rx += (tx - state.rx) * Math.min(1, dt * (state.rollTimer > 0 ? 14.0 : 8.5));
+        state.rx += (tx - state.rx) * Math.min(1, dt * (state.rollTimer > 0 ? 15.0 : 10.5));
         var vx = (state.rx - prevRx) / dt;
 
-        var fwdSpd = state.stage.speed + state.boost * 22.0;
+        var fwdSpd = state.stage.speed + state.boost * 24.0;
         state.boost = Math.max(0, state.boost - dt * 0.52);
         state.camZ += fwdSpd * dt;
         var vc = valleyCenter(state.camZ);
         state.camX = vc + state.rx;
-        state.camY = clamp(6.6 + state.ry, 1.8, 13.0);
+        state.camY = clamp(6.6 + state.ry, 1.5, 14.5);
 
         var vcSlope = (valleyCenter(state.camZ + 4.0) - vc) / 4.0;
-        state.yaw = Math.atan(vcSlope * 0.55 + (state.rx / 9.5) * 0.22);
-        state.pitch = clamp((state.ry / 4.6) * 0.20 - 0.02, -0.26, 0.26);
-        state.roll = clamp(-vx * 0.024, -0.38, 0.38) + rollSpin;
+        state.yaw = Math.atan(vcSlope * 0.58 + (state.rx / 13.5) * 0.44);
+        state.pitch = clamp((state.ry / 5.8) * 0.34 - 0.02, -0.36, 0.36);
+        state.roll = clamp(-vx * 0.036 - sxIn * 0.24, -0.62, 0.62) + rollSpin;
       }
 
       // 4) 攻撃アクション（前払い / タップ / 銃ポーズ連射 / グー溜め→パー解放チャージレーザー）

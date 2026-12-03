@@ -59,6 +59,8 @@
     var prevMicroActive = false;
     var smoothX = 0, smoothY = 0, smoothZ = 0;
     var lastX = 0, lastY = 0;
+    var holdTimer = 0;
+    var prevActiveRatio = 0;
     var lastStepMs = 0;
     var lastSwipeMs = -Infinity;
     var lastActionMs = -Infinity;
@@ -69,6 +71,8 @@
       prevMicroActive = false;
       smoothX = 0; smoothY = 0; smoothZ = 0;
       lastX = 0; lastY = 0;
+      holdTimer = 0;
+      prevActiveRatio = 0;
       lastStepMs = 0;
       lastMpMs = -Infinity;
       mpHealthy = false;
@@ -313,17 +317,21 @@
         return emptyHand('hand_micro0');
       }
 
-      if (activeRatio >= (cfg.activeMinRatio || 0.012) && sumW > 0) {
-        var cx = ((sumX / sumW) / (w - 1)) * 2.0 - 1.0;
-        var cy = -(((sumY / sumW) / (h - 1)) * 2.0 - 1.0);
-        var cz = clamp((activeRatio - 0.04) * 4.5, -0.5, 1.0);
+      if (activeRatio >= (cfg.activeMinRatio || 0.005) && sumW > 0) {
+        // 快適な手の可動域で画面端(-1..+1)までしっかり届くよう 1.45倍に増幅
+        var cx = clamp((((sumX / sumW) / (w - 1)) * 2.0 - 1.0) * 1.45, -1, 1);
+        var cy = clamp((-(((sumY / sumW) / (h - 1)) * 2.0 - 1.0)) * 1.45, -1, 1);
+        var cz = clamp((activeRatio - 0.03) * 5.2, -0.4, 1.0);
 
         var dtSec = Math.max(0.016, dt);
         var vx = prevMicroActive ? (cx - lastX) / dtSec : 0;
         var vy = prevMicroActive ? (cy - lastY) / dtSec : 0;
+        var ratioSurge = activeRatio - prevActiveRatio;
+        prevActiveRatio = activeRatio;
         lastX = cx;
         lastY = cy;
         prevMicroActive = true;
+        holdTimer = 0.75;
 
         if (tMs - lastSwipeMs >= cfg.swipeCooldownSec * 1000) {
           if (Math.abs(vx) >= cfg.swipeVelThresh && Math.abs(vx) >= Math.abs(vy)) {
@@ -335,12 +343,18 @@
           }
         }
 
-        if (activeRatio >= (cfg.burstAreaThresh || 0.16) && (tMs - lastActionMs >= cfg.actionCooldownSec * 1000)) {
+        var pushPulse = false;
+        if (ratioSurge >= 0.045 && activeRatio >= 0.07 && (tMs - lastPushMs >= cfg.actionCooldownSec * 1000)) {
+          pushPulse = true;
+          actionPulse = true;
+          lastPushMs = tMs;
+        }
+        if (activeRatio >= (cfg.burstAreaThresh || 0.11) && (tMs - lastActionMs >= cfg.actionCooldownSec * 1000)) {
           actionPulse = true;
           lastActionMs = tMs;
         }
 
-        var alpha = Math.min(1, dt * (cfg.smoothHz || 13));
+        var alpha = Math.min(1, dt * (cfg.smoothHz || 18));
         smoothX += (cx - smoothX) * alpha;
         smoothY += (cy - smoothY) * alpha;
         smoothZ += (cz - smoothZ) * alpha;
@@ -352,12 +366,12 @@
           y: clamp(smoothY, -1, 1),
           z: clamp(smoothZ, -1, 1),
           depthZ: clamp(smoothZ, -1, 1),
-          roll: clamp(smoothX * 0.45, -1, 1),
+          roll: clamp(smoothX * 0.55, -1, 1),
           pinch: 0,
-          openness: clamp(activeRatio * 5.0, 0, 1),
+          openness: clamp(activeRatio * 6.0, 0, 1),
           charge: 0,
-          burstPulse: actionPulse,
-          pushPulse: false,
+          burstPulse: actionPulse && activeRatio >= (cfg.burstAreaThresh || 0.11),
+          pushPulse: pushPulse,
           spinDelta: 0,
           spinDir: 0,
           palmStop: false,
@@ -365,24 +379,29 @@
           swipeX: swipeX,
           swipeY: swipeY,
           actionPulse: actionPulse,
-          confidence: clamp(activeRatio * 12.0, 0.25, 1.0)
+          confidence: clamp(activeRatio * 18.0, 0.35, 1.0)
         };
       }
 
-      // 静止時：ゆっくり中央へ減衰（誤作動ゼロ）
+      // 静止時：0.75秒間は狙った位置をしっかり保持し、その後ゆっくり中央へ戻す
       prevMicroActive = false;
-      var decay = Math.max(0, 1 - dt * 3.8);
-      smoothX *= decay;
-      smoothY *= decay;
-      smoothZ *= decay;
+      prevActiveRatio *= Math.max(0, 1 - dt * 6.0);
+      if (holdTimer > 0) {
+        holdTimer = Math.max(0, holdTimer - dt);
+      } else {
+        var decay = Math.max(0, 1 - dt * 1.15);
+        smoothX *= decay;
+        smoothY *= decay;
+      }
+      smoothZ *= Math.max(0, 1 - dt * 3.0);
       return {
         provider: 'hand_micro0',
-        active: false,
+        active: holdTimer > 0,
         x: Math.abs(smoothX) < 0.01 ? 0 : smoothX,
         y: Math.abs(smoothY) < 0.01 ? 0 : smoothY,
         z: Math.abs(smoothZ) < 0.01 ? 0 : smoothZ,
         depthZ: Math.abs(smoothZ) < 0.01 ? 0 : smoothZ,
-        roll: 0,
+        roll: clamp(smoothX * 0.4, -1, 1),
         pinch: 0,
         openness: 0,
         charge: 0,
@@ -395,7 +414,7 @@
         swipeX: 0,
         swipeY: 0,
         actionPulse: false,
-        confidence: 0
+        confidence: holdTimer > 0 ? 0.45 : 0
       };
     }
 

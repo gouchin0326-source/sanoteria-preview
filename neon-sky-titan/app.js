@@ -203,7 +203,14 @@
     var rs = combat.getRenderState();
     if (fx) fx.spawnFromEvents(evs, rs);
     if (renderer) renderer.render(rs, dt);
-    if (fx) fx.render(rs, dt);
+    if (fx) fx.render(rs, dt, {
+      on: handCamActive,
+      videoEl: camVideo,
+      x: inp.steerX,
+      y: inp.steerY,
+      conf: inp.confidence,
+      depthZ: inp.depthZ
+    });
   }
 
   requestAnimationFrame(loop);

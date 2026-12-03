@@ -1,7 +1,7 @@
 {
   "app": "neon-sky-titan",
   "title": "NEON SKY: TITAN (12-Stage 1v1 Aerial Boss Shooter)",
-  "totalBytes": 152497,
+  "totalBytes": 156656,
   "files": [
     {
       "path": "index.html",
@@ -10,13 +10,13 @@
     },
     {
       "path": "app.js",
-      "bytes": 8430,
-      "sha256": "c7a9d8a118f937fbb774b1a9b4a43e4ea5aa0bb5e1f687adbfdd725f9ede5873"
+      "bytes": 8584,
+      "sha256": "4e67302dc68070e7866ee6e8a2b2919cbd6050d3942e89bfedb1e011997c14fb"
     },
     {
       "path": "core/control_profiles.js",
-      "bytes": 3169,
-      "sha256": "6e429cd0f5b6e91a4673d4d8f940a5aa783ae0b7647bc5a0ec44524d3ced2359"
+      "bytes": 3217,
+      "sha256": "d97f20fc6f6805452c25847c1830c05389772f46fc2962e3bed12bf1a90ad5ee"
     },
     {
       "path": "core/face_muscle.js",
@@ -30,8 +30,8 @@
     },
     {
       "path": "core/hand_hybrid.js",
-      "bytes": 16973,
-      "sha256": "d4b0941e514c176a9dea28e89f27fc9b5a788fe0566e83cc38221d6178f79b31"
+      "bytes": 17912,
+      "sha256": "bf3e0e46be2c79e3fb04cb882b2ff3d155ce220e3152c3527d8d1cea40e3aeb3"
     },
     {
       "path": "core/spatial_input.js",
@@ -55,8 +55,8 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 12853,
-      "sha256": "8286ef8821a8a02cd5be1eb7e91fdac03a3bf86470a41a5fa702bc8950ecba4d"
+      "bytes": 15851,
+      "sha256": "6067e13c6d1216f284130dc65c24c1920dcfe8f3e3bfeebb1e122e33a9d0bcee"
     },
     {
       "path": "game/stages.js",
@@ -65,8 +65,8 @@
     },
     {
       "path": "game/combat_engine.js",
-      "bytes": 28165,
-      "sha256": "8ec6986bb022f8d9d1cfb96be1fcd2c7867dce21be7e53d0fc769a896a96542c"
+      "bytes": 28185,
+      "sha256": "76207a8ccd037ba51914fe76bfa769b70bf5eb0f898f47f5b8bad35dbeb8a4c7"
     }
   ]
 }
