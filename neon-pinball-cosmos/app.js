@@ -204,7 +204,9 @@
       else if (ev.type === 'bumper') { audio.playBumper(ev.combo); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'slingshot') { audio.playSlingshot(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'target') { audio.playTarget(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'vortex_in') audio.playVortex();
+      else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
+      else if (ev.type === 'hyper_rail' || ev.type === 'post_save') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
       else if (ev.type === 'jackpot' || ev.type === 'bank_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'multiball') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'nudge') { audio.playNudge(); haptic('bumper'); }
@@ -239,21 +241,26 @@
       else rightOn = true;
     });
 
-    // FACE 顔カメラ入力（瞬きで220msしっかり両フリッパー＆発射！ウインク／顔傾きで左右フリッパー！）
+    // FACE 顔カメラ入力（瞬き220msフリッパー＋左右傾きで重力偏向＆フリッパー＋上向きで中央セーブポスト＋下うなずきでNUDGE！）
     if (blinkLatchL > 0) blinkLatchL = Math.max(0, blinkLatchL - dt);
     if (blinkLatchR > 0) blinkLatchR = Math.max(0, blinkLatchR - dt);
     if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.8);
 
     var faceTilt = 0;
+    var facePitch = 0;
     var faceLeft = blinkLatchL > 0;
     var faceRight = blinkLatchR > 0;
+    var faceSavePost = false;
     if (faceCamActive) {
       var frame = captureLuma();
       if (frame) {
         var fo = faceEngine.step(frame, camVideo, dt, now);
         faceTilt = fo.tilt || 0;
+        facePitch = fo.pitch || 0;
         if (faceTilt < -0.15) faceLeft = true;
         if (faceTilt >  0.15) faceRight = true;
+        if (facePitch > 0.22) faceSavePost = true;
+        if (facePitch < -0.38) pendingNudgeX = faceTilt >= 0 ? 0.6 : -0.6;
         if (fo.anyBlink) {
           blinkFlash = 1.0;
           if (pinball.state.balls.some(function (b) { return b.inLane; })) {
@@ -279,7 +286,9 @@
       right: rightOn || faceRight,
       plungerHold: plungerHold,
       launchPulse: pendingLaunch,
-      nudgeX: pendingNudgeX
+      nudgeX: pendingNudgeX,
+      gravTilt: faceCamActive ? faceTilt : 0,
+      savePost: faceSavePost
     });
     pendingLaunch = false;
     pendingNudgeX = 0;
@@ -297,7 +306,8 @@
         tilt: faceTilt,
         left: faceLeft,
         right: faceRight,
-        blinkFlash: blinkFlash
+        blinkFlash: blinkFlash,
+        savePost: faceSavePost
       });
     }
   }

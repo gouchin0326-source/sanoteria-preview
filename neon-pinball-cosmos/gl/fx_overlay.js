@@ -97,8 +97,27 @@
           spawnRing(sx, sy, 110, '#c864ff', 0.42);
           spawnPop(sx, sy - 14, 'WARP LOCK ' + (ev.nextLock || 1) + '/2!', '#df94ff', true);
         } else if (ev.type === 'flipper_up') {
-          var fp = projectTable(ev.side === 'left' ? -4.9 : 3.3, 0.5, 13.6, cam);
-          if (fp) spawnRing(fp.x, fp.y, 46, '#62f8ff', 0.24);
+          var fp = projectTable(ev.side === 'left' ? -5.3 : 3.5, 0.5, 15.2, cam);
+          if (fp) spawnRing(fp.x, fp.y, 48, '#62f8ff', 0.24);
+        } else if (ev.type === 'hyper_rail') {
+          spawnBurst(sx, sy, 28, '#58f8ff', 360, 0.52);
+          spawnRing(sx, sy, 120, '#ffe052', 0.42);
+          spawnPop(sx, sy - 16, 'HYPER RAIL +' + ev.pts + '!', '#7af8ff', true);
+        } else if (ev.type === 'spin_tick') {
+          spawnBurst(sx, sy, 6, '#58f4ff', 150, 0.24);
+          spawnPop(sx, sy - 10, 'SPIN +' + ev.pts, '#8cfaff', false);
+        } else if (ev.type === 'warp_portal') {
+          var tp = projectTable(ev.tx, 0.8, ev.tz, cam);
+          spawnRing(sx, sy, 110, '#62f8ff', 0.45);
+          if (tp) {
+            arcs.push({ x0: sx, y0: sy, x1: tp.x, y1: tp.y, age: 0, dur: 0.35, col: '#d870ff' });
+            spawnRing(tp.x, tp.y, 130, '#d870ff', 0.48);
+            spawnPop(tp.x, tp.y - 16, 'WARP PORTAL!!', '#e69aff', true);
+          }
+        } else if (ev.type === 'post_save') {
+          spawnBurst(sx, sy, 26, '#ffe052', 320, 0.48);
+          spawnRing(sx, sy, 100, '#ffe052', 0.4);
+          spawnPop(sx, sy - 16, 'SAVE POST!!', '#ffe052', true);
         } else if (ev.type === 'bank_clear') {
           spawnBurst(sx, sy, 48, '#ffe052', 420, 0.78);
           spawnRing(sx, sy, 210, '#ffe052', 0.65);
@@ -226,7 +245,7 @@
 
       // 6) ボール待機時のさりげないプランジャー発射ヒント光（右下レーン）
       if (rs.ballInLane) {
-        var lp = projectTable(9.18, 0.8, 15.2, cam);
+        var lp = projectTable(10.62, 0.8, 17.0, cam);
         if (lp) {
           var pulse = 0.55 + 0.45 * Math.sin(rs.time * 7.0);
           ctx.globalAlpha = pulse;
@@ -238,7 +257,7 @@
         }
       }
 
-      // 7) FACEカメラON時のみ：左下に極小ミラー顔レーダー＆左右傾きフリッパーゲージ表示
+      // 7) FACEカメラON時のみ：左下に極小ミラー顔レーダー＆左右傾き・上下ギミック表示
       if (faceVis && faceVis.on) {
         var pipR = 34;
         var pipX = 16 + pipR;
@@ -258,26 +277,24 @@
         }
         ctx.restore();
 
-        // 傾きゲージ＋瞬き発光フィードバック（何が反応したか一目で分かる！）
         var tilt = faceVis.tilt || 0;
         var blinkGlow = faceVis.blinkFlash || 0;
         ctx.globalAlpha = 0.94;
-        ctx.strokeStyle = blinkGlow > 0.1 ? '#ffe052' : (faceVis.left || faceVis.right ? '#62f8ff' : 'rgba(120,235,255,0.6)');
+        ctx.strokeStyle = blinkGlow > 0.1 || faceVis.savePost ? '#ffe052' : (faceVis.left || faceVis.right ? '#62f8ff' : 'rgba(120,235,255,0.6)');
         ctx.lineWidth = blinkGlow > 0.1 ? 4.0 : 2.4;
         ctx.beginPath();
         ctx.arc(pipX, pipY, pipR + blinkGlow * 4, 0, Math.PI * 2);
         ctx.stroke();
 
-        // 反応ラベル（BLINK! / LEFT! / RIGHT!）
-        var badge = blinkGlow > 0.1 ? 'BLINK!' : (faceVis.left && faceVis.right ? 'BOTH!' : (faceVis.left ? 'LEFT!' : (faceVis.right ? 'RIGHT!' : '')));
+        // 反応ラベル（BLINK! / SAVE POST! / GRAV ◀ / GRAV ▶）
+        var badge = blinkGlow > 0.1 ? 'BLINK!' : (faceVis.savePost ? 'SAVE POST!' : (tilt < -0.15 ? 'GRAV ◀' : (tilt > 0.15 ? 'GRAV ▶' : '')));
         if (badge) {
-          ctx.fillStyle = blinkGlow > 0.1 ? '#ffe052' : '#7ef8ff';
+          ctx.fillStyle = (blinkGlow > 0.1 || faceVis.savePost) ? '#ffe052' : '#7ef8ff';
           ctx.font = '900 12px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(badge, pipX, pipY - pipR - 7);
         }
 
-        // 下部に左右バー
         var barY = pipY + pipR + 9;
         ctx.fillStyle = 'rgba(255,255,255,0.22)';
         ctx.fillRect(pipX - 32, barY - 2, 64, 4);

@@ -21,13 +21,14 @@
 
     var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     var scale = 0.72, fps = 60, tuneAcc = 0, outW = 640, outH = 480;
+    var smoothFocusZ = 2.0;
     var vao = gl.createVertexArray();
     var tScene = null, tA = null, tB = null;
     var ballBuf = new Float32Array(6 * 4);
-    var bumperBuf = new Float32Array(5 * 4);
-    var bumperColBuf = new Float32Array(5 * 3);
-    var targetBuf = new Float32Array(4 * 4);
-    var flipperBuf = new Float32Array(2 * 4);
+    var bumperBuf = new Float32Array(8 * 4);
+    var bumperColBuf = new Float32Array(8 * 3);
+    var targetBuf = new Float32Array(6 * 4);
+    var flipperBuf = new Float32Array(3 * 4);
 
     function compile(type, src) {
       var s = gl.createShader(type);
@@ -55,7 +56,8 @@
       uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
       uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
       uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uTargets: gl.getUniformLocation(pS, 'uTargets[0]'),
-      uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'), uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash')
+      uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'), uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'),
+      uGimmicks: gl.getUniformLocation(pS, 'uGimmicks'), uSavePost: gl.getUniformLocation(pS, 'uSavePost')
     };
     var uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
     var uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -90,22 +92,26 @@
       canvas.width = outW; canvas.height = outH; rebuild();
     }
 
-    // 縦長スマホでも盤面全体(-10.4..+10.4)が美しく収まる3Dチルトカメラ計算
-    function computeCamera(rs) {
+    // 巨大52m級テーブルをボールに追従してダイナミックに滑空パンする3Dカメラ！
+    function computeCamera(rs, dt) {
       var aspect = outW / Math.max(1, outH);
-      var sh = (rs.camShake || 0) * 0.42;
+      var tgtF = typeof rs.focusZ === 'number' ? rs.focusZ : 2.0;
+      smoothFocusZ += (tgtF - smoothFocusZ) * Math.min(1, (dt || 0.016) * 4.5);
+
+      var sh = (rs.camShake || 0) * 0.48;
       var shX = sh * Math.sin((rs.time || 0) * 67.0);
       var shZ = sh * Math.cos((rs.time || 0) * 53.0);
-      var fz = (rs.focusZ || 0) * 0.08;
-      var camX = shX;
-      var camY = aspect < 0.75 ? 30.5 : 27.5;
-      var camZ = (aspect < 0.75 ? 20.5 : 19.5) + fz + shZ;
-      var tgtX = 0.0, tgtY = 0.0, tgtZ = 0.8 + fz * 0.6;
+      var panZ = smoothFocusZ * 0.42;
+
+      var camX = shX + (rs.gravTilt || 0) * 1.4;
+      var camY = aspect < 0.75 ? 32.5 : 29.0;
+      var camZ = (aspect < 0.75 ? 20.0 : 18.5) + panZ + shZ;
+      var tgtX = 0.0, tgtY = 0.0, tgtZ = -4.5 + panZ * 0.85;
       var fwd = normalize(tgtX - camX, tgtY - camY, tgtZ - camZ);
       var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
       var up = normalize.apply(null, cross(right, fwd));
       var dist = Math.hypot(tgtX - camX, tgtY - camY, tgtZ - camZ);
-      var fov = Math.min(1.06, (0.5 * aspect * dist) / 11.4);
+      var fov = Math.min(1.04, (0.5 * aspect * dist) / 12.8);
       return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
     }
 
@@ -116,7 +122,7 @@
         if (tuneAcc > 1.2) {
           tuneAcc = 0;
           if (fps < 44 && scale > 0.50) { scale = Math.max(0.50, scale - 0.06); rebuild(); }
-          else if (fps > 57 && scale < 0.90) { scale = Math.min(0.90, scale + 0.04); rebuild(); }
+          else if (fps > 57 && scale < 0.88) { scale = Math.min(0.88, scale + 0.04); rebuild(); }
         }
       }
 
@@ -126,21 +132,22 @@
         ballBuf[i * 4] = bs[i].x; ballBuf[i * 4 + 1] = bs[i].z; ballBuf[i * 4 + 2] = 1.0; ballBuf[i * 4 + 3] = bs[i].hue || 0;
       }
       var bmps = rs.bumpers || [];
-      for (var b = 0; b < Math.min(5, bmps.length); b++) {
+      for (var b = 0; b < Math.min(8, bmps.length); b++) {
         bumperBuf[b * 4] = bmps[b].x; bumperBuf[b * 4 + 1] = bmps[b].z; bumperBuf[b * 4 + 2] = bmps[b].r; bumperBuf[b * 4 + 3] = bmps[b].flash || 0;
         bumperColBuf[b * 3] = bmps[b].col[0]; bumperColBuf[b * 3 + 1] = bmps[b].col[1]; bumperColBuf[b * 3 + 2] = bmps[b].col[2];
       }
       var tgs = rs.targets || [];
-      for (var t = 0; t < Math.min(4, tgs.length); t++) {
+      for (var t = 0; t < Math.min(6, tgs.length); t++) {
         targetBuf[t * 4] = tgs[t].x; targetBuf[t * 4 + 1] = tgs[t].z; targetBuf[t * 4 + 2] = tgs[t].up ? 1.0 : 0.0; targetBuf[t * 4 + 3] = tgs[t].flash || 0;
       }
       var fl = rs.flippers;
       if (fl) {
         flipperBuf[0] = fl.left.px; flipperBuf[1] = fl.left.pz; flipperBuf[2] = fl.left.ang; flipperBuf[3] = fl.left.len;
         flipperBuf[4] = fl.right.px; flipperBuf[5] = fl.right.pz; flipperBuf[6] = fl.right.ang; flipperBuf[7] = fl.right.len;
+        flipperBuf[8] = fl.upper.px; flipperBuf[9] = fl.upper.pz; flipperBuf[10] = fl.upper.ang; flipperBuf[11] = fl.upper.len;
       }
 
-      var cam = computeCamera(rs);
+      var cam = computeCamera(rs, dt);
 
       gl.bindVertexArray(vao);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tScene.fbo); gl.viewport(0, 0, tScene.w, tScene.h);
@@ -163,6 +170,9 @@
       var sgs = rs.slingshots || [{ flash: 0 }, { flash: 0 }];
       var vx = rs.vortex || { flash: 0, spin: 0 };
       gl.uniform4f(uS.uSlingFlash, sgs[0].flash || 0, sgs[1].flash || 0, vx.flash || 0, vx.spin || 0);
+      gl.uniform4f(uS.uGimmicks, rs.gravTilt || 0, rs.railFlash || 0, (rs.portalA && rs.portalA.flash) || 0, (rs.spinner && rs.spinner.flash) || 0);
+      var sp = rs.savePost || { x: -0.9, z: 17.0, active: false, flash: 0 };
+      gl.uniform4f(uS.uSavePost, sp.x, sp.z, sp.active ? 1.0 : 0.0, sp.flash || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);
