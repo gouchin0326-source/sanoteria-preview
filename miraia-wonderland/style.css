@@ -23,7 +23,10 @@ html, body {
   touch-action: none; user-select: none;
 }
 
-#mirrorCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+#glCanvas,
+#hudCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#glCanvas { z-index: 1; }
+#hudCanvas { z-index: 2; pointer-events: none; }
 .sr-only-video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; top: -10px; left: -10px; }
 .hidden { display: none !important; }
 
@@ -121,17 +124,30 @@ html, body {
 }
 .world-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .world-tag {
-  padding: 6px 12px; border-radius: 999px; background: rgba(8, 12, 30, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);
-  font-size: 12px; font-weight: 800; color: rgba(248, 250, 252, 0.85);
+  pointer-events: auto; cursor: pointer;
+  padding: 7px 13px; border-radius: 999px; background: rgba(8, 12, 30, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.2); backdrop-filter: blur(10px);
+  font-size: 12px; font-weight: 800; color: rgba(248, 250, 252, 0.92);
 }
 .world-top-right { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
 .fps-whisper { font-size: 10.5px; padding: 5px 8px; border-radius: 999px; background: rgba(8, 12, 30, 0.45); color: #6ee7b7; }
+.whisper-pill {
+  min-height: 40px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.35); background: rgba(8, 12, 30, 0.42);
+  color: #fef3c7; font-size: 12px; font-weight: 800; cursor: pointer; backdrop-filter: blur(8px);
+}
 .whisper-btn {
   min-width: 40px; min-height: 40px; border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(8, 12, 30, 0.34);
-  color: rgba(248, 250, 252, 0.82); font-size: 15px; font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(8, 12, 30, 0.38);
+  color: rgba(248, 250, 252, 0.88); font-size: 15px; font-weight: 800;
   cursor: pointer; backdrop-filter: blur(8px);
+}
+.live-lupi-toast {
+  position: fixed; right: 82px; bottom: calc(74px + var(--sab)); z-index: 16;
+  max-width: 240px; padding: 8px 12px; border-radius: 16px;
+  background: rgba(10, 14, 34, 0.78); border: 1px solid rgba(253, 230, 138, 0.45);
+  color: #f8fafc; font-size: 12.5px; line-height: 1.45; backdrop-filter: blur(10px);
+  pointer-events: none;
 }
 
 .whisper-drawer {

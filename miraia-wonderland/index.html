@@ -9,14 +9,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>MIRAIA 不思議の鏡 — 1分だけ、鏡の向こうへ</title>
+  <title>MIRAIA 不思議の鏡 — WebGL2 絶景×1分間のハンズフリー旅</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas id="mirrorCanvas" aria-label="MIRAIA 不思議の鏡 3D空間"></canvas>
+  <canvas id="glCanvas" aria-label="MIRAIA WebGL2 3D絶景キャンバス"></canvas>
+  <canvas id="hudCanvas" aria-label="ルピ＆光の演出オーバーレイ"></canvas>
   <video id="hiddenCam" autoplay playsinline muted class="sr-only-video" aria-hidden="true"></video>
 
-  <!-- 1. OPENING MIRROR (鏡の入り口) -->
+  <!-- 1. OPENING MIRROR (WebGL2絶景が背景で滑空する鏡の入り口) -->
   <section id="viewOpening" class="view-opening" aria-label="鏡の入り口">
     <header class="quiet-top">
       <div class="brand-pill">
@@ -33,16 +34,16 @@
 
     <div class="opening-bottom">
       <div class="lupi-bubble" id="lupiOpeningBubble">
-        <span class="lupi-name">ルピ</span>
-        <p id="lupiOpeningText">やあ、やっと鏡をのぞいてくれたね。そのままの顔で、1分だけお散歩しよう？</p>
+        <span class="lupi-name">🐇 ルピ（鏡の案内役）</span>
+        <p id="lupiOpeningText">やあ、やっと鏡をのぞいてくれたね。そのままの顔で、1分だけ絶景の向こうへお散歩しよう？</p>
       </div>
 
       <div id="openingNotice" class="gentle-notice hidden" role="status"></div>
 
       <div class="opening-actions">
         <button id="btnEnterCamera" class="btn-magic" type="button">
-          <span>✨ 鏡をのぞく（1分間のハンズフリー旅）</span>
-          <small>動画を見るようにスマホを持つだけ · 映像は保存しません</small>
+          <span>✨ 鏡をのぞく（1分間のハンズフリー絶景旅）</span>
+          <small>動画を見るようにスマホを持つだけ · 映像は一切保存しません</small>
         </button>
         <button id="btnEnterTouch" class="btn-soft-link" type="button">
           🖐 カメラを使わず、指でそっと旅する
@@ -54,74 +55,77 @@
   <!-- 2. SCANNING / WARP OVERLAY (ルピの3秒対面・扉ひらき) -->
   <section id="viewTransition" class="view-transition hidden" aria-live="polite">
     <div class="transition-bubble">
-      <span class="lupi-name" id="transKicker">ルピが表情を感じています…</span>
-      <p id="transText">そのまま楽にしていてね。</p>
+      <span class="lupi-name" id="transKicker">✨ ルピが表情を感じています…</span>
+      <p id="transText">動画を見るように、そのまま楽にしていてね。</p>
       <div class="scan-aura-bar"><div id="scanAuraFill" class="scan-aura-fill"></div></div>
     </div>
   </section>
 
-  <!-- 3. WORLD EXPERIENCE OVERLAY (1分間：画面の邪魔をしない極小UI) -->
-  <section id="viewWorld" class="view-world hidden" aria-label="不思議のワールド体験中">
+  <!-- 3. WORLD EXPERIENCE OVERLAY (WebGL2絶景を邪魔しない極小ウィスパーUI) -->
+  <section id="viewWorld" class="view-world hidden" aria-label="不思議の絶景体験中">
     <header class="world-top">
-      <div class="world-tag" id="worldTag">🌊 深海ゆらぎ鏡</div>
+      <button id="btnQuickWorld" class="world-tag" type="button" title="別の絶景へワープ">🌸 鏡湖と桜雲の不思議渓谷 ↻</button>
       <div class="world-top-right">
         <span id="worldFps" class="fps-whisper hidden">60fps</span>
-        <button id="btnWorldGuide" class="whisper-btn" type="button" aria-label="操作のヒント">?</button>
-        <button id="btnWorldExit" class="whisper-btn" type="button" aria-label="鏡の部屋へ戻る">✕</button>
+        <button id="btnToggleGlide" class="whisper-pill" type="button" title="オート滑空と自由飛行を切替">✈️ オート</button>
+        <button id="btnWorldGuide" class="whisper-btn" type="button" aria-label="やさしい操作ガイド">?</button>
+        <button id="btnWorldExit" class="whisper-btn" type="button" aria-label="鏡の入り口へ戻る">✕</button>
       </div>
     </header>
 
-    <!-- 非ブロッキングの極小ガイドカード（? を押した時だけ表示） -->
+    <!-- 邪魔しない極小引き出し（? を押した時だけ開く） -->
     <aside id="worldGuideDrawer" class="whisper-drawer hidden" aria-label="やさしいジェスチャー案内">
       <div class="drawer-head">
-        <strong>🌿 顔や手のやさしい反応</strong>
+        <strong>🌿 動画視聴姿勢のまま楽しむヒント</strong>
         <button id="btnCloseWorldGuide" class="mini-x" type="button" aria-label="閉じる">✕</button>
       </div>
       <ul>
-        <li><strong>首をそっと傾ける / 動かす</strong>：水流・星空・万華鏡がゆらぐ</li>
-        <li><strong>ふっとほほえむ</strong>：光の花が咲き、蝶が舞う</li>
-        <li><strong>やさしくまばたき / ウインク</strong>：波紋・流れ星・時計が動く</li>
-        <li><strong>ふーっと口をあける</strong>：虹のシャボン玉が浮かぶ</li>
-        <li><strong>すこし顔に近づける</strong>：鏡の奥へふわりと寄る</li>
+        <li><strong>なにもせず眺めるだけ</strong>：オート滑空で絶景の門をくぐります</li>
+        <li><strong>首を数ミリ傾ける</strong>：視界がやわらかく旋回し立体感がうねる</li>
+        <li><strong>ふっとほほえむ</strong>：空と水面が黄金・桜色に温かく輝く</li>
+        <li><strong>やさしくまばたき</strong>：光の門が和音で響き、時計が逆回転</li>
+        <li><strong>すこし顔に近づける</strong>：遠近感FOVが広がり超音速ワープ</li>
       </ul>
       <div class="drawer-foot">
-        <button id="btnRezeroFace" class="mini-soft-btn hidden" type="button">🎯 今の顔を基準にリセット</button>
-        <span class="drawer-sub">※ なにもしなくても、そのまま眺めるだけで楽しめます</span>
+        <button id="btnRezeroFace" class="mini-soft-btn hidden" type="button">🎯 今の顔を正面基準にリセット</button>
+        <span class="drawer-sub">※ 左上の世界名をタップすると5つの絶景をいつでも切替できます</span>
       </div>
     </aside>
 
+    <!-- 飛行中のルピのささやき吹き出し（右下のミニルピの横にふんわり出る） -->
+    <div id="liveLupiToast" class="live-lupi-toast hidden"></div>
+
     <footer class="world-bottom">
-      <p id="worldWhisper" class="world-whisper">そっと首を傾けて水流 · まばたきで波紋</p>
-      <!-- カメラOFFの時だけ表示される控えめな感情タッチボタン -->
+      <p id="worldWhisper" class="world-whisper">そのまま眺めるだけで滑空 · ほほえみで黄金の光</p>
       <div id="touchPills" class="touch-pills hidden">
         <button type="button" data-gesture="smile" class="touch-pill">😊 ほほえみ</button>
         <button type="button" data-gesture="blink" class="touch-pill">✨ まばたき</button>
-        <button type="button" data-gesture="breath" class="touch-pill">🫧 ため息</button>
+        <button type="button" data-gesture="breath" class="touch-pill">🫧 ひと息ワープ</button>
       </div>
     </footer>
   </section>
 
-  <!-- 4. RETURN KEEPSAKE CARD (1分後の帰還・Before/After ほっこり共鳴) -->
+  <!-- 4. RETURN KEEPSAKE CARD (1分後の帰還・光のしずく) -->
   <section id="viewReturn" class="view-return hidden" aria-label="旅のおみやげ">
     <div class="keepsake-card">
       <div class="keepsake-drop-badge" id="retDropBadge">💧 光のしずくを獲得</div>
       <div class="lupi-bubble compact-bubble">
-        <span class="lupi-name">ルピ</span>
+        <span class="lupi-name">🐇 ルピ</span>
         <p id="retLupiLine">ほら、さっきより目元がやわらかくなったよ。</p>
       </div>
 
       <div class="keepsake-metrics">
         <div class="k-metric">
           <span>ほっこり変化</span>
-          <strong id="retWarmth">+24%</strong>
+          <strong id="retWarmth">+28%</strong>
         </div>
         <div class="k-metric">
-          <span>光の波紋</span>
-          <strong id="retRipples">0</strong>
+          <span>くぐった門</span>
+          <strong id="retPassed">0</strong>
         </div>
         <div class="k-metric">
-          <span>咲いた光</span>
-          <strong id="retBlooms">0</strong>
+          <span>表情の共鳴</span>
+          <strong id="retResonance">0</strong>
         </div>
       </div>
 
@@ -130,7 +134,7 @@
       </div>
 
       <div class="keepsake-actions">
-        <button id="btnReturnAgain" class="btn-magic btn-magic-sm" type="button">✨ もう1分、別の扉へ</button>
+        <button id="btnReturnAgain" class="btn-magic btn-magic-sm" type="button">✨ もう1分、別の絶景へ</button>
         <div class="two-col">
           <button id="btnReturnBook" class="btn-soft" type="button">📖 標本瓶と図鑑</button>
           <button id="btnReturnHome" class="btn-soft" type="button">🌙 またね</button>
@@ -139,11 +143,11 @@
     </div>
   </section>
 
-  <!-- 5. WORLD ENCYCLOPEDIA & SPECIMEN JAR MODAL (図鑑と標本瓶) -->
-  <section id="modalBook" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="不思議のワールド図鑑と標本瓶">
+  <!-- 5. WORLD ENCYCLOPEDIA & SPECIMEN JAR MODAL -->
+  <section id="modalBook" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="不思議の絶景図鑑と標本瓶">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>📖 不思議の図鑑 &amp; 標本瓶</h2>
+        <h2>📖 不思議の絶景図鑑 &amp; 標本瓶</h2>
         <button id="btnCloseBook" class="soft-icon-btn" type="button" aria-label="閉じる">✕</button>
       </div>
 
@@ -151,38 +155,37 @@
         <div class="jar-visual" id="jarVisual" aria-label="集めた光のしずく標本瓶"></div>
         <div class="jar-meta">
           <strong id="jarCountLabel">光のしずく 0 粒</strong>
-          <small>1分間の旅をするたびに、その時の気分のしずくが瓶に溜まっていきます。</small>
+          <small>1分間の旅を終えるたび、その空の光のしずくが瓶にチャリンと溜まります。</small>
         </div>
       </div>
 
       <div class="sub-head">🐇 ルピの小物（しずくを集めて解放）</div>
       <div id="accessoryRow" class="acc-row"></div>
 
-      <div class="sub-head">🚪 不思議のワールド図鑑（発見した扉はいつでも再訪OK）</div>
+      <div class="sub-head">🚪 5つの WebGL2 絶景ワールド（いつでも直接ワープOK）</div>
       <div id="worldBookList" class="world-book-list"></div>
     </div>
   </section>
 
-  <!-- 6. GENTLE GUIDE MODAL (やさしい使い方) -->
+  <!-- 6. GENTLE GUIDE MODAL -->
   <section id="modalGuide" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="やさしい使い方">
     <div class="modal-card">
       <div class="modal-head">
         <h2>✨ MIRAIA の楽しみ方</h2>
         <button id="btnCloseGuide" class="soft-icon-btn" type="button" aria-label="閉じる">✕</button>
       </div>
-      <p class="guide-lead">何かを「がんばって操作する」必要はありません。スマホで動画を見るように、楽な姿勢で1分間眺めるだけです。</p>
+      <p class="guide-lead">何かを「がんばって操作する」必要はありません。スマホで動画を見るように楽な姿勢で1分間眺めるだけで、WebGL2 の絶景とルピがあなたの表情にそっと呼応します。</p>
       <div class="guide-grid">
-        <div class="guide-item"><span>🙂</span><div><strong>動画を見るような微かな動き</strong><small>数ミリの首かしげや前傾を自動探知</small></div></div>
-        <div class="guide-item"><span>😊</span><div><strong>ふっとほほえむ</strong><small>頬のわずかな動きで光の花が咲きます</small></div></div>
-        <div class="guide-item"><span>👁</span><div><strong>まばたき・ウインク</strong><small>波紋や流れ星、蝶がふわりと生まれます</small></div></div>
-        <div class="guide-item"><span>🫧</span><div><strong>ふーっと息を吐く</strong><small>口を少し開けると虹の泡が浮かびます</small></div></div>
+        <div class="guide-item"><span>✈️</span><div><strong>基本はオート滑空</strong><small>眺めるだけで絶景の渓谷を滑らかに飛べます（自由飛行へも切替可）</small></div></div>
+        <div class="guide-item"><span>😊</span><div><strong>ふっとほほえむ</strong><small>頬のわずかな動きで空と水面が黄金・桜色に温かく輝きます</small></div></div>
+        <div class="guide-item"><span>👁</span><div><strong>まばたき・ウインク</strong><small>光の門が和音で響き、時計や氷晶がキラキラと共鳴します</small></div></div>
+        <div class="guide-item"><span>🫧</span><div><strong>近づく・ひと息</strong><small>少し顔を近づけると遠近感が広がり超音速ワープします</small></div></div>
       </div>
-      <p class="guide-note">※ カメラを使わない場合も、画面を指でそっとなぞるだけで同じ世界を体験できます。</p>
       <button id="btnGuideOk" class="btn-magic btn-magic-sm" type="button">鏡にもどる</button>
     </div>
   </section>
 
-  <!-- 7. SETTINGS & PRIVACY MODAL (設定とプライバシー) -->
+  <!-- 7. SETTINGS & PRIVACY MODAL -->
   <section id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="設定とプライバシー">
     <div class="modal-card">
       <div class="modal-head">
@@ -202,14 +205,14 @@
 
         <div class="setting-group">
           <div class="row-between">
-            <label for="rngVolume" class="setting-label">オルゴール＆音の大きさ</label>
-            <code id="valVolume">72%</code>
+            <label for="rngVolume" class="setting-label">風音＆和音の大きさ</label>
+            <code id="valVolume">74%</code>
           </div>
-          <input id="rngVolume" type="range" min="0" max="100" step="5" value="72" class="range-input">
+          <input id="rngVolume" type="range" min="0" max="100" step="5" value="74" class="range-input">
         </div>
 
         <div class="setting-group row-between">
-          <label for="chkShowFps" class="setting-label">FPS / DPR モニター（開発用）</label>
+          <label for="chkShowFps" class="setting-label">FPS / 描画スケール表示</label>
           <input id="chkShowFps" type="checkbox" class="toggle-chk">
         </div>
 
@@ -233,6 +236,8 @@
   <script src="./core/wonder_audio.js"></script>
   <script src="./core/memory_jar.js"></script>
   <script src="./core/lupi_guide.js"></script>
+  <script src="./worlds/wonder_shaders.js"></script>
+  <script src="./worlds/gl_renderer.js"></script>
   <script src="./worlds/wonder_worlds.js"></script>
   <script src="./ui/app.js"></script>
 </body>

@@ -1,11 +1,12 @@
 (function () {
   'use strict';
 
-  var FpsMod = window.NeonFpsScaler;
   var FaceMod = window.MiraiaFaceMuscle;
   var AudioMod = window.MiraiaWonderAudio;
   var MemMod = window.MiraiaMemoryJar;
   var LupiMod = window.MiraiaLupiGuide;
+  var ShadersMod = window.MiraiaWonderShaders;
+  var GlMod = window.MiraiaGlRenderer;
   var WorldsMod = window.MiraiaWonderWorlds;
 
   var SENS_PRESETS = {
@@ -19,15 +20,18 @@
   var lupi = LupiMod.createLupi();
   var runner = WorldsMod.createRunner();
   var faceEngine = FaceMod.createEngine(SENS_PRESETS.video);
-  var scaler = FpsMod.createScaler({
-    maxDpr: Math.min(2, window.devicePixelRatio || 1.5),
-    minDpr: 0.65,
-    initialDpr: Math.min(1.5, window.devicePixelRatio || 1.25)
-  });
 
-  var canvas = document.getElementById('mirrorCanvas');
-  var ctx = canvas.getContext('2d', { alpha: false });
+  var glCanvas = document.getElementById('glCanvas');
+  var hudCanvas = document.getElementById('hudCanvas');
+  var hudCtx = hudCanvas.getContext('2d');
   var hiddenCam = document.getElementById('hiddenCam');
+
+  var glRenderer = null;
+  try {
+    glRenderer = GlMod.createRenderer(glCanvas, ShadersMod);
+  } catch (_) {
+    glRenderer = null;
+  }
 
   var viewOpening = document.getElementById('viewOpening');
   var viewTransition = document.getElementById('viewTransition');
@@ -42,18 +46,20 @@
   var transText = document.getElementById('transText');
   var scanAuraFill = document.getElementById('scanAuraFill');
 
-  var worldTag = document.getElementById('worldTag');
+  var btnQuickWorld = document.getElementById('btnQuickWorld');
+  var btnToggleGlide = document.getElementById('btnToggleGlide');
   var worldFps = document.getElementById('worldFps');
   var worldWhisper = document.getElementById('worldWhisper');
   var worldGuideDrawer = document.getElementById('worldGuideDrawer');
   var btnRezeroFace = document.getElementById('btnRezeroFace');
   var touchPills = document.getElementById('touchPills');
+  var liveLupiToast = document.getElementById('liveLupiToast');
 
   var retDropBadge = document.getElementById('retDropBadge');
   var retLupiLine = document.getElementById('retLupiLine');
   var retWarmth = document.getElementById('retWarmth');
-  var retRipples = document.getElementById('retRipples');
-  var retBlooms = document.getElementById('retBlooms');
+  var retPassed = document.getElementById('retPassed');
+  var retResonance = document.getElementById('retResonance');
   var retAccessoryBanner = document.getElementById('retAccessoryBanner');
   var retAccessoryName = document.getElementById('retAccessoryName');
 
@@ -71,16 +77,17 @@
   var chkShowFps = document.getElementById('chkShowFps');
   var btnWipeAll = document.getElementById('btnWipeAll');
 
-  // Phases: 'opening' | 'scanning' | 'warping' | 'world' | 'returning' | 'keepsake'
+  // Phases: 'opening' | 'scanning' | 'world' | 'returning' | 'keepsake'
   var phase = 'opening';
   var phaseTimer = 0;
   var selectedWorld = WorldsMod.WORLDS[0];
   var beforeWarmth = 0.25;
   var viewBounds = { w: 375, h: 667 };
   var whisperTimer = null;
+  var lupiToastTimer = null;
   var wipeConfirmTimer = null;
 
-  // Offscreen luminance capture (video never displayed or saved)
+  // Ephemeral offscreen 128x80 luminance capture (raw video never shown or persisted)
   var camStream = null;
   var camActive = false;
   var pendingAutoLock = false;
@@ -90,7 +97,6 @@
   var capCtx = capCanvas.getContext('2d', { willReadFrequently: true });
   var lumBuf = new Uint8Array(128 * 80);
 
-  // Unified cozy face state (camera OR touch fallback)
   var liveFace = {
     dx: 0, dy: 0, dz: 0, roll: 0,
     smile: 0, browUp: 0, frown: 0, jawOpen: 0,
@@ -102,14 +108,15 @@
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-  function resizeCanvas() {
-    var dpr = scaler.getDpr();
+  function resizeAll() {
     var w = Math.max(320, window.innerWidth || 375);
     var h = Math.max(320, window.innerHeight || 667);
     viewBounds.w = w; viewBounds.h = h;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (glRenderer) glRenderer.resize(w, h);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    hudCanvas.width = Math.round(w * dpr);
+    hudCanvas.height = Math.round(h * dpr);
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function applySettings() {
@@ -126,6 +133,15 @@
     chkShowFps.checked = !!s.showFps;
   }
 
+  function sayLiveLupi(msg) {
+    liveLupiToast.textContent = msg;
+    liveLupiToast.classList.remove('hidden');
+    if (lupiToastTimer) clearTimeout(lupiToastTimer);
+    lupiToastTimer = setTimeout(function () {
+      liveLupiToast.classList.add('hidden');
+    }, 3600);
+  }
+
   function showOpeningNotice(msg) {
     openingNotice.textContent = msg;
     openingNotice.classList.toggle('hidden', !msg);
@@ -134,7 +150,7 @@
   async function startCamera() {
     showOpeningNotice('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showOpeningNotice('このブラウザはカメラ非対応のため、指でそっと楽しむモードで旅へ出発します。');
+      showOpeningNotice('このブラウザはカメラ非対応のため、指でそっと楽しむモードで開けます。');
       return false;
     }
     var attempts = [
@@ -147,7 +163,7 @@
       try { stream = await navigator.mediaDevices.getUserMedia(attempts[i]); break; } catch (_) {}
     }
     if (!stream) {
-      showOpeningNotice('カメラが許可されなかったか見つからないため、指でそっと楽しむモードで開けます。');
+      showOpeningNotice('カメラ許可がないため、指でそっと楽しむモードで絶景の旅へ出発できます。');
       return false;
     }
     stopCamera();
@@ -185,7 +201,7 @@
 
   function setView(name) {
     viewOpening.classList.toggle('hidden', name !== 'opening');
-    viewTransition.classList.toggle('hidden', name !== 'scanning' && name !== 'warping' && name !== 'returning');
+    viewTransition.classList.toggle('hidden', name !== 'scanning' && name !== 'returning');
     viewWorld.classList.toggle('hidden', name !== 'world');
     viewReturn.classList.toggle('hidden', name !== 'keepsake');
   }
@@ -205,12 +221,12 @@
     phaseTimer = 0;
     beforeWarmth = liveFace.warmth;
     setView('scanning');
-    transKicker.textContent = camActive ? '✨ ルピがあなたの空気を感じています…' : '✨ 鏡の扉をひらいています…';
+    transKicker.textContent = camActive ? '✨ ルピがあなたの表情を感じています…' : '✨ 不思議の扉をひらいています…';
     transText.textContent = camActive
-      ? '動画を見るように、そのまま楽にしていてね。今の顔にぴったりの扉を探すよ。'
-      : '1分間、指先と音でゆったりお散歩しようね。';
-    scanAuraFill.style.width = '10%';
-    audio.playLupiChirp('gentle', 4);
+      ? '動画を見るように、そのまま楽にしていてね。今の気分にぴったりの絶景へ連れていくよ。'
+      : '1分間、美しい空と音をゆったり味わおうね。';
+    scanAuraFill.style.width = '12%';
+    audio.playLupiChirp('gentle', 3);
   }
 
   function beginWorld(worldObj) {
@@ -219,12 +235,16 @@
     phase = 'world';
     phaseTimer = 0;
     setView('world');
-    worldTag.textContent = worldObj.icon + ' ' + worldObj.title;
-    worldWhisper.textContent = camActive ? worldObj.gestureHint : '指でそっとなぞってゆらぎ · 下のボタンでほほえみ/まばたき';
+    btnQuickWorld.textContent = worldObj.icon + ' ' + worldObj.title + ' ↻';
+    btnToggleGlide.textContent = runner.isAutoGlide() ? '✈️ オート' : '🧭 自由';
+    worldWhisper.textContent = camActive ? worldObj.gestureHint : '指でそっとなぞって旋回 · 下のボタンでほほえみ/まばたき';
     worldWhisper.classList.remove('faded');
     worldGuideDrawer.classList.add('hidden');
     btnRezeroFace.classList.toggle('hidden', !camActive);
     touchPills.classList.toggle('hidden', camActive);
+
+    audio.playWarpHole();
+    sayLiveLupi(worldObj.lupiHint);
 
     if (whisperTimer) clearTimeout(whisperTimer);
     whisperTimer = setTimeout(function () {
@@ -248,13 +268,13 @@
     phaseTimer = 0;
     setView('keepsake');
     var sum = runner.getSummary();
-    var rec = memory.recordJourney(sum.world, beforeWarmth, liveFace.warmth, sum.blooms, sum.ripples);
+    var rec = memory.recordJourney(sum.world, beforeWarmth, liveFace.warmth, sum.blooms + sum.passed, sum.ripples);
 
     retDropBadge.textContent = sum.world.icon + ' 『' + sum.world.title + '』の光のしずく' + (rec.isFirstDiscovery ? '（初発見！）' : '');
     retLupiLine.textContent = rec.lupiLine;
     retWarmth.textContent = '+' + rec.warmthGainPct + '%';
-    retRipples.textContent = String(sum.ripples);
-    retBlooms.textContent = String(sum.blooms + sum.butterflies);
+    retPassed.textContent = String(sum.passed);
+    retResonance.textContent = String(sum.blooms + sum.ripples + sum.bubbles);
 
     if (rec.newlyUnlocked.length > 0) {
       retAccessoryName.textContent = rec.newlyUnlocked.map(function (a) { return a.icon + ' ' + a.name; }).join(' / ');
@@ -299,22 +319,15 @@
       var item = document.createElement('button');
       item.type = 'button';
       item.className = 'book-item';
-      item.disabled = !disc;
-      if (disc) {
-        item.innerHTML =
-          '<span class="book-ico">' + w.icon + '</span>' +
-          '<span class="book-meta"><strong>' + w.title + '</strong><small>' + w.desc + '（訪問 ' + disc.visits + '回）</small></span>' +
-          '<span class="book-go">この扉へ ▶</span>';
-        item.addEventListener('click', function () {
-          modalBook.classList.add('hidden');
-          beginJourney(w);
-        });
-      } else {
-        item.innerHTML =
-          '<span class="book-ico">❓</span>' +
-          '<span class="book-meta"><strong>まだ見ぬ扉（' + w.moodTag + '）</strong><small>ちがう表情や気分の日に鏡をのぞくとひらくかも…</small></span>' +
-          '<span class="book-go">未発見</span>';
-      }
+      item.innerHTML =
+        '<span class="book-ico">' + w.icon + '</span>' +
+        '<span class="book-meta"><strong>' + w.title + (disc ? '（訪問 ' + disc.visits + '回）' : '') + '</strong><small>' + w.desc + '</small></span>' +
+        '<span class="book-go">飛ぶ ▶</span>';
+      item.addEventListener('click', function () {
+        modalBook.classList.add('hidden');
+        audio.init();
+        beginWorld(w);
+      });
       worldBookList.appendChild(item);
     });
   }
@@ -331,15 +344,25 @@
     beginJourney(null);
   });
 
+  btnQuickWorld.addEventListener('click', function () {
+    var nextIdx = (selectedWorld.idx + 1) % WorldsMod.WORLDS.length;
+    beginWorld(WorldsMod.WORLDS[nextIdx]);
+  });
+
+  btnToggleGlide.addEventListener('click', function () {
+    var next = !runner.isAutoGlide();
+    runner.setAutoGlide(next);
+    btnToggleGlide.textContent = next ? '✈️ オート' : '🧭 自由';
+    sayLiveLupi(next ? 'オート滑空！動画を見るように眺めるだけでいいよ' : '自由飛行！わずかな顔の傾きで空を旋回できるよ');
+  });
+
   document.getElementById('btnOpenBook').addEventListener('click', function () {
     audio.init(); renderBookModal(); modalBook.classList.remove('hidden');
   });
   document.getElementById('btnCloseBook').addEventListener('click', function () { modalBook.classList.add('hidden'); });
-
   document.getElementById('btnOpenGuide').addEventListener('click', function () { modalGuide.classList.remove('hidden'); });
   document.getElementById('btnCloseGuide').addEventListener('click', function () { modalGuide.classList.add('hidden'); });
   document.getElementById('btnGuideOk').addEventListener('click', function () { modalGuide.classList.add('hidden'); });
-
   document.getElementById('btnOpenSettings').addEventListener('click', function () { applySettings(); modalSettings.classList.remove('hidden'); });
   document.getElementById('btnCloseSettings').addEventListener('click', function () { modalSettings.classList.add('hidden'); });
 
@@ -360,7 +383,7 @@
     if (camActive && captureLuminance()) {
       faceEngine.lock({ w: 128, h: 80, lum: lumBuf });
       worldGuideDrawer.classList.add('hidden');
-      audio.playRipple(4);
+      sayLiveLupi('今の顔を正面基準にリセットしたよ！');
     }
   });
   document.getElementById('btnWorldExit').addEventListener('click', enterOpening);
@@ -370,7 +393,8 @@
     if (!b || phase !== 'world') return;
     audio.init();
     var g = b.getAttribute('data-gesture');
-    if (g === 'smile') { liveFace.smile = 0.85; liveFace.warmth = Math.min(1, liveFace.warmth + 0.12); }
+    if (g === 'smile') { liveFace.smile = 0.85; liveFace.warmth = Math.min(1, liveFace.warmth + 0.14); sayLiveLupi('わあ、今のほほえみで空が温かく光ったよ！'); }
+    if (g === 'breath') { runner.triggerBoost(audio); sayLiveLupi('ふわっと超音速ワープ！'); }
     runner.onGentleGesture(g, liveFace, viewBounds, audio);
   });
 
@@ -415,7 +439,7 @@
     pointer.x = clamp((clientX / Math.max(1, viewBounds.w) - 0.5) * 2, -1, 1);
     pointer.y = clamp((clientY / Math.max(1, viewBounds.h) - 0.5) * 2, -1, 1);
   }
-  canvas.addEventListener('pointerdown', function (e) {
+  glCanvas.addEventListener('pointerdown', function (e) {
     if (camActive) return;
     audio.init();
     pointer.active = true; pointer.holdTime = 0;
@@ -429,7 +453,6 @@
   window.addEventListener('pointerup', function () { pointer.active = false; pointer.holdTime = 0; });
   window.addEventListener('pointercancel', function () { pointer.active = false; pointer.holdTime = 0; });
 
-  // Lifecycle safety: immediately release camera & silence audio on backgrounding
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
       audio.silence();
@@ -437,30 +460,7 @@
     }
   });
   window.addEventListener('pagehide', function () { audio.silence(); stopCamera(); });
-  window.addEventListener('resize', resizeCanvas);
-
-  // Mirror room background renderer (for opening / scanning / returning / keepsake)
-  function renderMirrorRoom(t) {
-    var w = viewBounds.w, h = viewBounds.h, cx = w * 0.5, cy = h * 0.42;
-    var bg = ctx.createRadialGradient(cx, cy, 24, cx, cy, Math.max(w, h) * 0.82);
-    bg.addColorStop(0, '#1c1846');
-    bg.addColorStop(0.55, '#0c0f2c');
-    bg.addColorStop(1, '#040612');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle mirror oval frame
-    ctx.save();
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.24)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.min(w * 0.38, 165), Math.min(h * 0.28, 195), 0, 0, 6.28318);
-    ctx.stroke();
-    ctx.restore();
-
-    var accId = memory.getState().equippedAccessory || 'none';
-    lupi.render(ctx, cx, cy, Math.min(w, h) < 420 ? 0.96 : 1.15, t, liveFace, accId);
-  }
+  window.addEventListener('resize', resizeAll);
 
   // Main 60fps loop
   var lastTime = performance.now();
@@ -468,13 +468,14 @@
     var dt = clamp((now - lastTime) / 1000, 0.001, 0.06);
     lastTime = now;
 
-    var scInfo = scaler.tick(dt);
-    if (scInfo.changed) resizeCanvas();
-    if (!worldFps.classList.contains('hidden')) {
-      worldFps.textContent = scInfo.fps + 'fps · ' + scInfo.dpr.toFixed(2) + 'x';
+    if (glRenderer) {
+      glRenderer.updateAutoScale(dt, viewBounds.w, viewBounds.h);
+      if (!worldFps.classList.contains('hidden')) {
+        var stGl = glRenderer.getStats();
+        worldFps.textContent = stGl.fps + 'fps · ' + stGl.scale.toFixed(2) + 'x';
+      }
     }
 
-    // Update face muscle input
     if (camActive && captureLuminance()) {
       var fObj = { w: 128, h: 80, lum: lumBuf };
       if (pendingAutoLock) {
@@ -496,7 +497,7 @@
       liveFace.roll += (tx * 0.7 - liveFace.roll) * Math.min(1, dt * 5);
       if (pointer.active) {
         pointer.holdTime += dt;
-        if (pointer.holdTime > 0.6) {
+        if (pointer.holdTime > 0.55) {
           liveFace.smile = Math.min(1, liveFace.smile + dt * 1.4);
           liveFace.warmth = Math.min(1, liveFace.warmth + dt * 0.25);
         }
@@ -508,43 +509,48 @@
     var tSec = now * 0.001;
     lupi.update(dt, liveFace, tSec);
 
-    if (phase === 'opening' || phase === 'keepsake') {
-      renderMirrorRoom(tSec);
-    } else if (phase === 'scanning') {
-      phaseTimer += dt;
-      scanAuraFill.style.width = Math.min(100, (phaseTimer / 2.6) * 100).toFixed(1) + '%';
-      renderMirrorRoom(tSec);
-      if (phaseTimer >= 2.6) {
-        var chosen = selectedWorld || WorldsMod.pickWorldForMood(liveFace, memory.getState().discovered);
-        selectedWorld = chosen;
-        beforeWarmth = liveFace.warmth;
-        phase = 'warping';
-        phaseTimer = 0;
-        transKicker.textContent = chosen.icon + ' 扉がひらきました';
-        transText.textContent = 'よし、今日は『' + chosen.title + '』へ落ちよう！';
-        scanAuraFill.style.width = '100%';
-        audio.playWarpHole();
-      }
-    } else if (phase === 'warping') {
-      phaseTimer += dt;
-      runner.renderWarp(ctx, viewBounds, clamp(phaseTimer / 1.7, 0, 1), selectedWorld.dropColor);
-      if (phaseTimer >= 1.7) beginWorld(selectedWorld);
+    var isPreview = phase !== 'world';
+    var done = runner.update(dt, liveFace, viewBounds, audio, isPreview);
+
+    // 1. Render cinema-grade WebGL2 HDR raymarched Wonderland scenery (live even behind the mirror!)
+    if (glRenderer) {
+      glRenderer.render(runner.getGlState());
+      hudCtx.clearRect(0, 0, viewBounds.w, viewBounds.h);
+    } else {
+      runner.renderFallback2D(hudCtx, viewBounds);
+    }
+
+    // 2. Render Lupi & subtle 3px timeline on transparent HUD overlay
+    var accId = memory.getState().equippedAccessory || 'none';
+    if (phase === 'opening' || phase === 'keepsake' || phase === 'scanning' || phase === 'returning') {
+      lupi.render(hudCtx, viewBounds.w * 0.5, viewBounds.h * 0.35, Math.min(viewBounds.w, viewBounds.h) < 420 ? 0.92 : 1.12, tSec, liveFace, accId);
     } else if (phase === 'world') {
-      var done = runner.update(dt, liveFace, viewBounds, audio);
-      runner.render(ctx, viewBounds, tSec, liveFace);
-      if (done) beginReturn();
+      runner.renderHudTimeline(hudCtx, viewBounds);
+      // Mini Lupi riding gently in bottom-right corner reacting to your expressions!
+      lupi.render(hudCtx, viewBounds.w - 44, viewBounds.h - 54, 0.34, tSec, liveFace, accId);
+    }
+
+    if (phase === 'scanning') {
+      phaseTimer += dt;
+      scanAuraFill.style.width = Math.min(100, (phaseTimer / 2.4) * 100).toFixed(1) + '%';
+      if (phaseTimer >= 2.4) {
+        var chosen = selectedWorld || WorldsMod.pickWorldForMood(liveFace, memory.getState().discovered);
+        beforeWarmth = liveFace.warmth;
+        beginWorld(chosen);
+      }
+    } else if (phase === 'world' && done) {
+      beginReturn();
     } else if (phase === 'returning') {
       phaseTimer += dt;
-      scanAuraFill.style.width = Math.min(100, (phaseTimer / 1.5) * 100).toFixed(1) + '%';
-      renderMirrorRoom(tSec);
-      if (phaseTimer >= 1.5) showKeepsake();
+      scanAuraFill.style.width = Math.min(100, (phaseTimer / 1.4) * 100).toFixed(1) + '%';
+      if (phaseTimer >= 1.4) showKeepsake();
     }
 
     requestAnimationFrame(frame);
   }
 
   applySettings();
-  resizeCanvas();
+  resizeAll();
   enterOpening();
   requestAnimationFrame(frame);
 })();
