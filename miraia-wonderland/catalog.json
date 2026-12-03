@@ -1,0 +1,86 @@
+{
+  "app": "miraia-wonderland",
+  "title": "MIRAIA 不思議の鏡 — WebGL2 絶景×1分間のハンズフリー旅",
+  "renderer": "WebGL2 92-step Raymarching + HDR Multi-Pass Bloom + ACES Filmic",
+  "offlineOnly": true,
+  "biometricStorage": false,
+  "nonMedicalEntertainment": true,
+  "totalBytes": 188313,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 14034,
+      "sha256": "f62a0da3fd30a675ec515496ffc87a1dd132289f5e4afb9c4ca2bf58d7596d58"
+    },
+    {
+      "path": "style.css",
+      "bytes": 14735,
+      "sha256": "cc78b2ae42a8c7c33663de33d163c426f7621032aa88c0b790922fd4d14e4430"
+    },
+    {
+      "path": "core/fps_scaler.js",
+      "bytes": 1556,
+      "sha256": "5049e6039457ac3908b66778a8d2b7f74071ef696ace8865a53fbb818a7603af"
+    },
+    {
+      "path": "core/control_profiles.js",
+      "bytes": 3169,
+      "sha256": "6e429cd0f5b6e91a4673d4d8f940a5aa783ae0b7647bc5a0ec44524d3ced2359"
+    },
+    {
+      "path": "core/face_muscle.js",
+      "bytes": 22760,
+      "sha256": "088f05579dfe9294b8598b7078d9f90bd932433aec2dece286d4385a4ce4f0e1"
+    },
+    {
+      "path": "core/face_hybrid.js",
+      "bytes": 5094,
+      "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
+    },
+    {
+      "path": "core/hand_hybrid.js",
+      "bytes": 16537,
+      "sha256": "3eaaabb75bbf16bbc21acad0b1bd6a0d19e667d4eea55dd4f832ba2be8716cea"
+    },
+    {
+      "path": "core/spatial_input.js",
+      "bytes": 15968,
+      "sha256": "e1a6a50b9ee1bcbc9458b2a2ee44bd7b17dd845cbf41bf6185ac1e88e3487abf"
+    },
+    {
+      "path": "core/wonder_audio.js",
+      "bytes": 6587,
+      "sha256": "0e5984fcc4de7f26032a510469852cc3b8e3e033a366001dde262c4b2c5e187b"
+    },
+    {
+      "path": "core/memory_jar.js",
+      "bytes": 7310,
+      "sha256": "9fda8ee44cfd9bff593e3129a6f25124ac9cb394f5ffeaf886595c181116316a"
+    },
+    {
+      "path": "core/lupi_guide.js",
+      "bytes": 9648,
+      "sha256": "138f304669570c3fbefb28e2cd9e9fd7fe57df8c7d1df81b6a6dcdb428710ea4"
+    },
+    {
+      "path": "worlds/wonder_shaders.js",
+      "bytes": 22796,
+      "sha256": "90d31047fc695a088e44a6e57d2e2435c7867e99e8c3a483f4d0bdb89cf5197c"
+    },
+    {
+      "path": "worlds/gl_renderer.js",
+      "bytes": 9855,
+      "sha256": "a63e02390cf0af8417738a56a95b91464373dfbbaf858fc0c5aa0f368e01020d"
+    },
+    {
+      "path": "worlds/wonder_worlds.js",
+      "bytes": 13956,
+      "sha256": "674c7cbf2e2a60239336f62ed0384c03b8b45c5ac8c8a4033073158d5e1dd739"
+    },
+    {
+      "path": "ui/app.js",
+      "bytes": 24308,
+      "sha256": "aebb0000d763185af5fa6d94cb6b1337eb58be944f3edbace7ae0309e526e8f2"
+    }
+  ]
+}

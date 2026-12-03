@@ -2,6 +2,9 @@
   'use strict';
 
   var FaceMod = window.MiraiaFaceMuscle;
+  var HybridFaceMod = window.NeonHybridFace;
+  var HybridHandMod = window.NeonHybridHand;
+  var SpatialMod = window.NeonSpatialInput;
   var AudioMod = window.MiraiaWonderAudio;
   var MemMod = window.MiraiaMemoryJar;
   var LupiMod = window.MiraiaLupiGuide;
@@ -19,12 +22,17 @@
   var audio = AudioMod.createAudio();
   var lupi = LupiMod.createLupi();
   var runner = WorldsMod.createRunner();
-  var faceEngine = FaceMod.createEngine(SENS_PRESETS.video);
+  // 共通ハイブリッド顔エンジン（APK同梱MediaPipe 52表情があれば自動昇格・なければ0モデル10軸顔筋）
+  var faceEngine = HybridFaceMod ? HybridFaceMod.createHybrid(SENS_PRESETS.video) : FaceMod.createEngine(SENS_PRESETS.video);
+  // APK同梱MediaPipe Hands 21関節が注入された場合のみ同時手ジェスチャー（グー溜め・パー開花・押し出し・指くるくる）を自動連動
+  var handEngine = HybridHandMod ? HybridHandMod.createHybridHand({}) : null;
+  var spatialHub = SpatialMod ? SpatialMod.createSpatialInput({ modality: 'touch' }) : null;
 
   var glCanvas = document.getElementById('glCanvas');
   var hudCanvas = document.getElementById('hudCanvas');
   var hudCtx = hudCanvas.getContext('2d');
   var hiddenCam = document.getElementById('hiddenCam');
+  if (spatialHub) spatialHub.bindDOM(glCanvas);
 
   var glRenderer = null;
   try {
@@ -482,19 +490,42 @@
         faceEngine.lock(fObj);
         pendingAutoLock = false;
       }
-      var out = faceEngine.step(fObj, now);
+      var out = HybridFaceMod ? faceEngine.step(fObj, hiddenCam, now) : faceEngine.step(fObj, now);
       if (out.locked && !out.lost) {
         liveFace = out;
       } else {
         liveFace.blinkPulse = false; liveFace.winkL = false; liveFace.winkR = false;
       }
+      // ネイティブ MediaPipe Hands 21関節が注入されている場合のみ、顔滑空＋手魔法を同時連動（0モデル時は干渉ゼロ）
+      if (handEngine && window.NeonLocalHandAdapter) {
+        var ho = handEngine.step(null, hiddenCam, now);
+        if (ho && ho.active) {
+          if (ho.charge > 0.2) liveFace.warmth = Math.min(1, liveFace.warmth + ho.charge * dt * 0.45);
+          if ((ho.burstPulse || ho.pushPulse) && phase === 'world') {
+            runner.onGentleGesture('smile', liveFace, viewBounds, audio);
+            if (spatialHub) spatialHub.haptic('chain');
+          }
+          if (ho.spinDir !== 0 && phase === 'world') {
+            runner.onGentleGesture('blink', liveFace, viewBounds, audio);
+          }
+        }
+      }
     } else {
       liveFace.blinkPulse = false; liveFace.winkL = false; liveFace.winkR = false;
+      var spOut = spatialHub ? spatialHub.step(dt, { nowMs: now }) : null;
       var tx = pointer.active ? pointer.x : Math.sin(now * 0.0005) * 0.14;
       var ty = pointer.active ? pointer.y : Math.cos(now * 0.0004) * 0.1;
       liveFace.dx += (tx - liveFace.dx) * Math.min(1, dt * 6);
       liveFace.dy += (ty - liveFace.dy) * Math.min(1, dt * 6);
       liveFace.roll += (tx * 0.7 - liveFace.roll) * Math.min(1, dt * 5);
+      if (spOut) {
+        liveFace.dz = spOut.pinch * 0.7;
+        if (spOut.swipeX !== 0 && phase === 'world') {
+          liveFace.winkL = spOut.swipeX < 0;
+          liveFace.winkR = spOut.swipeX > 0;
+          runner.onGentleGesture('blink', liveFace, viewBounds, audio);
+        }
+      }
       if (pointer.active) {
         pointer.holdTime += dt;
         if (pointer.holdTime > 0.55) {
