@@ -1,0 +1,73 @@
+{
+  "app": "neon-word-field",
+  "title": "NEON WORD FIELD — やわらかな3Dことば空間",
+  "version": "1.0.0",
+  "totalBytes": 144105,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 9177,
+      "sha256": "6e6717a0f4d4c5e55b9e283de6d0ab0461c271fc439d184e90844be75462d093"
+    },
+    {
+      "path": "style.css",
+      "bytes": 10367,
+      "sha256": "165d4b025a9291a3e0f30e3804c945962f61a3051e5f17c77af389664511a1aa"
+    },
+    {
+      "path": "core/control_profiles.js",
+      "bytes": 3169,
+      "sha256": "6e429cd0f5b6e91a4673d4d8f940a5aa783ae0b7647bc5a0ec44524d3ced2359"
+    },
+    {
+      "path": "core/face_muscle.js",
+      "bytes": 22760,
+      "sha256": "088f05579dfe9294b8598b7078d9f90bd932433aec2dece286d4385a4ce4f0e1"
+    },
+    {
+      "path": "core/face_hybrid.js",
+      "bytes": 5094,
+      "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
+    },
+    {
+      "path": "core/hand_hybrid.js",
+      "bytes": 16537,
+      "sha256": "3eaaabb75bbf16bbc21acad0b1bd6a0d19e667d4eea55dd4f832ba2be8716cea"
+    },
+    {
+      "path": "core/spatial_input.js",
+      "bytes": 15968,
+      "sha256": "e1a6a50b9ee1bcbc9458b2a2ee44bd7b17dd845cbf41bf6185ac1e88e3487abf"
+    },
+    {
+      "path": "core/soft_audio.js",
+      "bytes": 3430,
+      "sha256": "6001956a0590106419be7479117e096fee6d83dcbbf520dd8faebb105ece9a98"
+    },
+    {
+      "path": "gl/field_shader.js",
+      "bytes": 8242,
+      "sha256": "bc3582edb4eb4f7c9b483720f313cc8cbea84e4a7387790898bb9b565e520bdb"
+    },
+    {
+      "path": "gl/field_renderer.js",
+      "bytes": 7143,
+      "sha256": "3617d86bdf28464563c7607b9db34522b4b2c6c4629c5034ee0a1e62d2cb1b8c"
+    },
+    {
+      "path": "field/word_universe.js",
+      "bytes": 20833,
+      "sha256": "954ea300c46b9d7a9b95e942a98f63b957e60a2e6288af07d4e6c5b85d21fd0d"
+    },
+    {
+      "path": "ui/app.js",
+      "bytes": 19233,
+      "sha256": "d4195a01871080412ca43059746f117fd45f3cbeeed1cf18a1d0fb32adbd021d"
+    },
+    {
+      "path": "HANDOFF_PLAY.md",
+      "bytes": 2152,
+      "sha256": "0a4748cc044017c1f1ff2e8d9968b6224ba34550918f06804577b752a78b20b7"
+    }
+  ]
+}
