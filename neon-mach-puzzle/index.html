@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' mediastream: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>NEON PRISM MACH — 超音速・空間パズルアトラクション</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="glCanvas" class="stage-canvas" aria-label="超音速3D空間"></canvas>
+  <canvas id="hudCanvas" class="stage-canvas hud-canvas" aria-hidden="true"></canvas>
+
+  <!-- カメラ映像は画面非表示・端末内メモリのみ解析（保存・送信ゼロ） -->
+  <video id="camVideo" class="sr-only-video" playsinline muted autoplay></video>
+  <canvas id="camCanvas" class="sr-only-video" width="128" height="80"></canvas>
+
+  <!-- 飛行中ミニマルHUD -->
+  <header id="flightHud" class="flight-hud hidden">
+    <div class="hud-top">
+      <div class="mach-pill">
+        <span class="mach-label">MACH</span>
+        <span id="machVal" class="mach-num">1.05</span>
+        <span id="odBadge" class="od-badge hidden">OVERDRIVE</span>
+      </div>
+
+      <div class="center-meta">
+        <div id="sectorName" class="sector-name">⚡ シアン渓谷・マッハ回廊</div>
+        <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+      </div>
+
+      <div class="score-pill">
+        <div id="scoreVal" class="score-num">0</div>
+        <div id="chainVal" class="chain-sub">CHAIN ×0</div>
+      </div>
+
+      <button id="btnPause" class="icon-btn" type="button" aria-label="一時停止">❚❚</button>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="dock-wrap" aria-label="3連プリズム・ドック">
+        <div class="dock-slots">
+          <div id="slot0" class="dock-slot"></div>
+          <div id="slot1" class="dock-slot"></div>
+          <div id="slot2" class="dock-slot"></div>
+        </div>
+        <div id="dockHint" class="dock-hint">同色3つで音速爆発！</div>
+      </div>
+
+      <button id="btnResonance" class="res-orb ready" type="button" aria-label="共鳴シフト発射">
+        <span class="res-ring"></span>
+        <span class="res-title">共鳴シフト</span>
+        <span id="resSub" class="res-sub">瞬き / タップ</span>
+      </button>
+    </div>
+
+    <div id="statusToast" class="status-toast hidden"></div>
+    <div id="providerPill" class="provider-pill">TOUCH</div>
+  </header>
+
+  <!-- タイトル・ランチャー（背景でWebGL2超音速空間がリアルタイム滑空！） -->
+  <main id="titleOverlay" class="overlay-screen">
+    <section class="glass-card hero-card">
+      <div class="eyebrow">WEBGL2 SUPERSONIC SPATIAL PUZZLE</div>
+      <h1 class="hero-title">NEON PRISM MACH</h1>
+      <p class="hero-sub">超音速の空間を飛びながら、同色3つのクリスタル＆巨大ゲートを連鎖粉砕する空間型パズルアトラクション</p>
+
+      <div class="rule-strip">
+        <div class="rule-chip"><strong>① わずかな顔の動き</strong><span>左・中・右の3レーンへ滑空</span></div>
+        <div class="rule-chip"><strong>② 同色3連鎖</strong><span>音速衝撃波＆マッハ急加速</span></div>
+        <div class="rule-chip"><strong>③ 瞬き／タップ</strong><span>前方クリスタルを同色へ共鳴変換</span></div>
+      </div>
+
+      <div class="mode-row" role="group" aria-label="モード選択">
+        <button id="modeRide60" class="seg-btn active" type="button">⚡ 60秒・4空間ライド</button>
+        <button id="modeEndless" class="seg-btn" type="button">∞ エンドレス・ゾーン</button>
+      </div>
+
+      <div id="worldPicker" class="world-picker hidden">
+        <button class="world-chip active" data-world="0" type="button">⚡ 渓谷</button>
+        <button class="world-chip" data-world="1" type="button">🌌 オーロラ</button>
+        <button class="world-chip" data-world="2" type="button">🌇 紅鏡海</button>
+        <button class="world-chip" data-world="3" type="button">❄️ 氷晶回廊</button>
+      </div>
+
+      <div class="cta-stack">
+        <button id="btnStartCam" class="btn-primary" type="button">📷 顔カメラで超音速発進</button>
+        <button id="btnStartTouch" class="btn-secondary" type="button">👆 カメラなし・タッチで発進</button>
+      </div>
+
+      <div class="best-bar">
+        <span>BEST <strong id="bestScore">0</strong></span>
+        <span>MAX <strong id="bestMach">MACH 1.05</strong></span>
+        <span>CHAIN <strong id="bestChain">×0</strong></span>
+      </div>
+
+      <div class="footer-links">
+        <button id="btnOpenSettings" class="link-btn" type="button">⚙ 感度・オーラ設定</button>
+        <button id="btnOpenPrivacy" class="link-btn" type="button">🛡 プライバシー・安心設計</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 一時停止モーダル -->
+  <section id="pauseOverlay" class="overlay-screen hidden">
+    <div class="glass-card modal-card">
+      <h2>PAUSE</h2>
+      <p class="modal-desc">いつでもカメラ基準リセットやモード切替ができます。</p>
+      <div class="cta-stack">
+        <button id="btnResume" class="btn-primary" type="button">▶ フライト再開</button>
+        <button id="btnRecalibrate" class="btn-secondary" type="button">🎯 正面基準をいまの姿勢に合わせる</button>
+        <button id="btnToggleInput" class="btn-secondary" type="button">🔄 顔カメラ ⇄ タッチ切替</button>
+        <button id="btnQuitTitle" class="btn-ghost" type="button">タイトルへ戻る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- リザルトモーダル -->
+  <section id="resultOverlay" class="overlay-screen hidden">
+    <div class="glass-card result-card">
+      <div class="eyebrow">SUPERSONIC RIDE COMPLETE</div>
+      <div id="resGrade" class="grade-badge">S</div>
+      <h2 id="resScore" class="res-score">0</h2>
+      <div class="res-grid">
+        <div class="res-cell"><span>MAX MACH</span><strong id="resMach">1.05</strong></div>
+        <div class="res-cell"><span>MAX CHAIN</span><strong id="resChain">×0</strong></div>
+        <div class="res-cell"><span>GATE SHATTER</span><strong id="resGates">0</strong></div>
+        <div class="res-cell"><span>PRISMS</span><strong id="resPrisms">0</strong></div>
+      </div>
+      <div class="cta-stack">
+        <button id="btnRetry" class="btn-primary" type="button">⚡ もう1ライド飛ぶ</button>
+        <button id="btnResultTitle" class="btn-secondary" type="button">タイトルへ戻る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定＆オーラ解放モーダル -->
+  <section id="settingsOverlay" class="overlay-screen hidden">
+    <div class="glass-card modal-card">
+      <h2>設定・プリズムオーラ</h2>
+      <label class="setting-row">
+        <span>顔・傾き感度 <strong id="sensVal">1.0×</strong></span>
+        <input id="sensRange" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
+      </label>
+      <label class="setting-row toggle-row">
+        <span>サウンド（超音速シンセ＆風切り音）</span>
+        <input id="soundToggle" type="checkbox" checked>
+      </label>
+      <div class="aura-section">
+        <div class="aura-title">解放プリズム・オーラ</div>
+        <div id="auraList" class="aura-list"></div>
+      </div>
+      <div class="cta-stack">
+        <button id="btnCloseSettings" class="btn-primary" type="button">とじる</button>
+        <button id="btnWipeData" class="btn-danger" type="button">ローカル記録を初期化</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- プライバシー＆非医療エンターテインメント開示モーダル -->
+  <section id="privacyOverlay" class="overlay-screen hidden">
+    <div class="glass-card modal-card">
+      <h2>プライバシーと安心設計</h2>
+      <ul class="privacy-list">
+        <li><strong>通信ゼロ・完全オフライン：</strong>カメラ映像や解析値は端末内メモリのみで処理され、外部サーバーへ一切送信されません（<code>connect-src 'none'</code>）。</li>
+        <li><strong>生体情報の保存ゼロ：</strong>顔画像・特徴量・生体データは一切保存されません。記録されるのはスコアと設定のみです。</li>
+        <li><strong>画面に顔を映さない設計：</strong>カメラ映像は非表示のまま微細な動きのみを読み取り、バックグラウンド移行時は即座に停止します。</li>
+        <li><strong>エンターテインメント専用：</strong>本アプリは空間パズル体験を楽しむ娯楽アプリであり、医療・診断・視力矯正を目的としたものではありません。</li>
+      </ul>
+      <button id="btnClosePrivacy" class="btn-primary" type="button">確認してとじる</button>
+    </div>
+  </section>
+
+  <script src="core/face_muscle.js"></script>
+  <script src="core/face_hybrid.js"></script>
+  <script src="core/storage.js"></script>
+  <script src="core/audio_fx.js"></script>
+  <script src="gl/mach_shader.js"></script>
+  <script src="gl/mach_renderer.js"></script>
+  <script src="game/puzzle_engine.js"></script>
+  <script src="ui/app.js"></script>
+</body>
+</html>
