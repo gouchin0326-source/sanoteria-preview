@@ -12,8 +12,11 @@ const CHECK_MODE = process.argv.includes('--check');
 const FILES = [
   'index.html',
   'style.css',
+  'core/control_profiles.js',
   'core/face_muscle.js',
   'core/face_hybrid.js',
+  'core/hand_hybrid.js',
+  'core/spatial_input.js',
   'core/storage.js',
   'core/audio_fx.js',
   'gl/mach_shader.js',

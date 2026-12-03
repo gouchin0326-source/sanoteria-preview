@@ -2,17 +2,22 @@
   "app": "neon-mach-puzzle",
   "title": "NEON PRISM MACH — 超音速・空間パズルアトラクション",
   "version": "1.0.0",
-  "totalBytes": 136440,
+  "totalBytes": 166849,
   "files": [
     {
       "path": "index.html",
-      "bytes": 9561,
-      "sha256": "d9973ab53cd42b4d8c7f7b22c809a4ae27c8e9133cd272b7451205cc17b8738a"
+      "bytes": 10683,
+      "sha256": "30c71d670c403f22101663a34d9e93b9fce826cc3349e55426ac3b987ca1f836"
     },
     {
       "path": "style.css",
-      "bytes": 11555,
-      "sha256": "3b12642eb5a861ccc3e3ab34c46601b33947f0bea1deaa24db15fbc77ea2752a"
+      "bytes": 12387,
+      "sha256": "8d399fe673d9627d2e05cee7a0f4679231d78b255c46647f8960b650e6cbdec4"
+    },
+    {
+      "path": "core/control_profiles.js",
+      "bytes": 2546,
+      "sha256": "59a89965eaa7cb0ea1fe7e70c8304210cc3d9f3eb520287dd8d8f39e14ae482a"
     },
     {
       "path": "core/face_muscle.js",
@@ -25,14 +30,24 @@
       "sha256": "f3cb67187a61f3f01e3c31fe34ae42097cbfc1676fa4c528f7c6758a7b508934"
     },
     {
+      "path": "core/hand_hybrid.js",
+      "bytes": 9543,
+      "sha256": "b6d1d369da7890423458abb31fda650cec71f7a0774a6aac96f0a3cf35ba37a8"
+    },
+    {
+      "path": "core/spatial_input.js",
+      "bytes": 14718,
+      "sha256": "307360219075f1e5259f11436e4c0a6c7795a72155697dfcd358b35cc5ba8091"
+    },
+    {
       "path": "core/storage.js",
       "bytes": 2792,
       "sha256": "ad687e67fcb98cdf5434a8d133fbc695b11b5854c5947cef85c56b8f03fc68a3"
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 5350,
-      "sha256": "ff5e4fb24768f32f0fa02d7d8a6e3cd59cff1549f7836724de250a0c58b8ff52"
+      "bytes": 5525,
+      "sha256": "d3a9974e3903f5e94e234f85f87732735cb56724bdacabaa292111070777fda2"
     },
     {
       "path": "gl/mach_shader.js",
@@ -46,18 +61,18 @@
     },
     {
       "path": "game/puzzle_engine.js",
-      "bytes": 20616,
-      "sha256": "0c523976159558bc297c17545428815e87fabda85d9068b8f62d768718f797dd"
+      "bytes": 22190,
+      "sha256": "790b0ac6ece43f1a3ee215b30b4c2ecf221f0be709addba8c754b034e89689bf"
     },
     {
       "path": "ui/app.js",
-      "bytes": 23915,
-      "sha256": "90be7d4ca0d459b5bc92baa2a39a913caf06e2bcaee066e121b786950d905979"
+      "bytes": 22353,
+      "sha256": "cef436108084dc42abc9cd06d571ce968e96ffdb8649854408209cb395bba9f0"
     },
     {
       "path": "HANDOFF_PLAY.md",
-      "bytes": 2724,
-      "sha256": "44ff3ac516c4e7f0a261528191ff9a493d895762efdb20d2718abb824a59103f"
+      "bytes": 4185,
+      "sha256": "84b2b724b17bbddf83a1afe3f6dbdd7bd0c301ba04cb3cd69a598c839c22beb9"
     }
   ]
 }

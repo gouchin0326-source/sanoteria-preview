@@ -1,30 +1,49 @@
-# NEON PRISM MACH — Google Play 市場投入ハンドオフ資料
+# NEON PRISM MACH — 3AI協働（Neon × Claude Code × Codex）市場投入ハンドオフ資料
 
-## 1. コンセプト（超音速 × 空間パズルアトラクション）
-`NEON SKY STREAM` の **WebGL2 92ステップ系 HDR レイマーチング＆マルチパス・ガウシアンブルーム** のスピード感に、直感3秒で理解できる **「3連カラーチェーン＋巨大シャッターゲート＋瞬き共鳴シフト」** を融合した空間型アトラクション基盤です。
+## 1. アーキテクチャ概要（WebGL2 HDR × 統一空間インプット土台）
+本サンプルは **WebGL2 HDR 4空間レイマーチング＋音速衝撃波コンポジット** と、全ジャンルへそのまま横展開できる **統一空間インプット・ハブ（`core/spatial_input.js`）** を備えた Google Play 市場投入の基準土台です。
 
-- **4空間ワールド（60秒ライドで15秒ごとにシームレス展開）**
-  1. `⚡ シアン渓谷・マッハ回廊`（鏡面リバー＋ネオン地層脈）
-  2. `🌌 オーロラ雲海・ハイパードライブ`（発光雲海＋3Dオーロラカーテン）
-  3. `🌇 紅鏡の夕焼け海峡`（黄金・紅のサンセット＋鏡面海）
-  4. `❄️ 氷晶オービタル・トンネル`（ファセット氷晶渓谷＋プリズム光柱）
-- **空間パズル・コア**
-  - **わずかな顔の傾き / タッチスライド**：左・中・右の3レーンへ磁気アシスト滑空。
-  - **同色3連鎖（MACH CHAIN BLAST）**：音速衝撃波リング歪み＋マッハ急加速（最大 Mach 4.8）＋和音爆発＋スコア倍率アップ。
-  - **巨大カラーロック・ゲート（GATE SHATTER）**：ドック同色（または OVERDRIVE 中）で突破すると巨大ゲートが大粉砕。
-  - **共鳴シフト（RESONANCE WAVE）**：瞬き／笑顔／画面タップで前方クリスタル群を自分のドック色（空なら虹ワイルド）へ強制変換。
+```
+[4入力モダリティ]                         [統一出力 60fps]               [WebGL2 空間ゲーム]
+  📷 顔   (core/face_hybrid.js)  ──┐                                 ┌─ NEON PRISM MACH
+  ✋ 手   (core/hand_hybrid.js)  ──┼─► core/spatial_input.js ────────┼─ MIRAIA 不思議の鏡
+  👆 指   (Rich Touch + Flick)   ──┤   { steerX/Y/Z, roll, swipeX/Y, └─ NEON MIRROR MARBLE
+  📱 傾き (Gyro Tilt)            ──┘     pinch, actionPulse, holdCharge, expression }
+                 ▲
+                 └─ core/control_profiles.js（Codex 数値チューニング専用データ層）
+```
 
-## 2. ハイブリッド顔エンジン契約（Claude Code / Codex 接続口）
-- `core/face_hybrid.js`（全ジャンル共通コア）を搭載済み。
-- Android APK 側でローカル完結 MediaPipe WASM を `window.NeonLocalMediaPipeAdapter` として注入すると自動で **52ブレンドシェイプモード (`HYBRID · MP52`)** に切り替わります。
-- 未注入・非対応時は通信ゼロの 10軸マイクロ顔筋数式エンジン (`FACE · MICRO10`) → カメラ拒否時はタッチ操作 (`TOUCH`) へ無停止自動フォールバックします。
+---
 
-## 3. Android APK / AAB 化（PR #45 `WebViewAssetLoader` 方式）
-- 外部通信ゼロ（`connect-src 'none'`）、`INTERNET` 権限不要、`CAMERA` 権限のみ任意要求。
-- 生体情報・カメラ画像の保存ゼロ（`localStorage` にはスコア・感度・解放オーラのみ保存）。
-- `visibilitychange` / `pagehide` でカメラトラックと Web Audio を即時停止。
+## 2. 3AIの強み分担＆そのまま使える接続契約
 
-## 4. 検証コマンド
+### A. Neon（実装済み土台）
+- **WebGL2 4空間レイマーチング＆HDRブルーム＆音速衝撃波**（`gl/mach_shader.js`, `gl/mach_renderer.js`・自動解像度スケール `0.46〜0.86`）
+- **空間パズル・コア**（`game/puzzle_engine.js`）：同色3連鎖 `MACH CHAIN BLAST`、巨大ゲート大粉砕 `GATE SHATTER`、瞬き/タップ `RESONANCE SHIFT`、フリック/空中スワイプ `360° SONIC BARREL ROLL`、2本指ピンチ/長押し `HYPER-WARP FOV`
+- **統一空間インプット・ハブ**（`core/spatial_input.js`, `core/hand_hybrid.js`, `core/face_hybrid.js`, `core/control_profiles.js`）
+
+### B. Claude Code 向け接続口（Android APK / AAB・ネイティブ統合）
+PR #45（`android/sky-stream-lite`）の `WebViewAssetLoader`（`INTERNET` 権限ゼロ・完全オフライン）でラップする際、以下の3つのグローバルフックを注入するだけで全機能がネイティブ最高精度へ自動昇格します（未注入時は自動で0モデル／Webフォールバック）：
+
+1. **`window.NeonLocalMediaPipeAdapter`**（ローカル MediaPipe Face 52ブレンドシェイプ）
+   - `lock(frameObj)`, `detect(videoEl, tMs) -> { pose: { yaw, pitch, dz, roll }, blendshapes: { eyeBlinkLeft, eyeBlinkRight, mouthSmileLeft, ... } }`
+2. **`window.NeonLocalHandAdapter`**（ローカル MediaPipe Hands 21関節）
+   - `detect(videoEl, tMs) -> { x, y, z, roll, pinch, openness, confidence }`
+   - ※ `core/hand_hybrid.js` 側で自動的に **18fps 間引き解析 → 60fps スプリング補間** するため、WebGL2 HDR 60fps を落とさず安全に統合可能。
+3. **`window.NeonNativeHaptics`**（Android `Vibrator` / `VibrationEffect`）
+   - `trigger(kind)`（`kind`: `'prism' | 'chain' | 'shatter' | 'resonance' | 'roll'`）
+
+### C. Codex 向けチューニング＆量産領域（映像コード非接触）
+- **`core/control_profiles.js`**: `face / hand / touch / gyro` ごとの `deadzone`, `expo`, `gainX/Y`, `smoothHz`, `throttleFps`, `swipeVelThresh`, `flickMinPx` を純粋データで分離済み。自動テストを回しながら感度カーブや誤爆防止閾値を安全に最適化可能。
+- **`game/puzzle_engine.js`**: パズル波フォーメーション（現在8種）の拡張、難易度カーブ、60秒ライドのスコアバランス・自動クリア検証の拡充。
+
+---
+
+## 3. Google Play コンプライアンス＆検証コマンド
+- **完全オフライン**：`connect-src 'none'`、`INTERNET` 権限不要、外部CDN・外部音声ゼロ。
+- **生体情報保存ゼロ**：カメラ映像（顔・手）は非表示メモリ解析のみで保存・送信ゼロ。`visibilitychange` / `pagehide` で即時停止。
+- **非医療エンターテインメント開示**をアプリ内プライバシー画面へ明記済み。
+
 ```bash
 node samples/neon-mach-puzzle/test_neon_mach_puzzle.cjs
 node samples/neon-mach-puzzle/build_catalog.cjs --check

@@ -362,6 +362,53 @@ html, body {
   color: #fff;
 }
 
+.input-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+  margin: 8px 0 6px;
+}
+
+.modality-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.pause-mod-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.mod-chip {
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.mod-chip span {
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.mod-chip.active {
+  border-color: var(--cyan);
+  background: rgba(0, 245, 255, 0.2);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(0, 245, 255, 0.25);
+}
+
 .cta-stack {
   display: flex;
   flex-direction: column;

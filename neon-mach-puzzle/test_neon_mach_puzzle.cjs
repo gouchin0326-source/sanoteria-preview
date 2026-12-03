@@ -154,4 +154,94 @@ test('Storage unlock/wipe and Google Play offline privacy compliance', () => {
   assert(appJs.includes('visibilitychange') && appJs.includes('pagehide'), 'missing lifecycle camera cleanup');
 });
 
+// 5) 共通ハイブリッド空中ハンドエンジン（MP21 18fps間引き→60fps補間＆0モデルフォールバック＋静止ネガティブ）
+test('Hybrid Air-Hand engine (MP21 18fps throttle -> 60fps interp, fallback, air-swipe, static negative)', () => {
+  const HandMod = require('./core/hand_hybrid.js');
+  let calls = 0;
+  let shouldFail = false;
+  const mockHandMp = {
+    detect(_v, tMs) {
+      if (shouldFail) throw new Error('no local hand wasm');
+      calls++;
+      return { x: tMs > 120 ? 0.8 : -0.4, y: 0.1, z: 0.2, roll: 0.1, pinch: tMs > 120 ? 0.85 : 0.1, openness: 0.8, confidence: 0.95 };
+    }
+  };
+
+  const hh = HandMod.createHybridHand({ handAdapter: mockHandMp, throttleFps: 18 });
+  // 16ms間隔で5フレーム回しても18fps(約55ms)間引きにより detect 呼び出しは2回以内に抑えられる
+  let out = null;
+  for (let t = 0; t <= 64; t += 16) out = hh.step(null, {}, 1000 + t);
+  assert.strictEqual(out.provider, 'mp_hand21');
+  assert(calls <= 2, `expected throttled MP detect calls <= 2, got ${calls}`);
+
+  // フォールバック＆0モデル静止ネガティブコントロール
+  shouldFail = true;
+  const makeBlob = (cx, cy, r) => {
+    const w = 128, h = 80;
+    const lum = new Uint8Array(w * h);
+    lum.fill(40);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) lum[y * w + x] = 220;
+      }
+    }
+    return { w, h, lum };
+  };
+  const fStatic = makeBlob(64, 40, 14);
+  hh.step(fStatic, {}, 2000);
+  const outStatic = hh.step(fStatic, {}, 2016);
+  assert.strictEqual(outStatic.provider, 'hand_micro0');
+  assert.strictEqual(outStatic.active, false, 'static frame must not trigger hand motion');
+
+  // 開始位置(x=92)で一度静止してから素早く右へ振る（自撮りミラーなので画像上は左移動 → +X スワイプ発火）
+  const fStart = makeBlob(92, 40, 16);
+  hh.step(fStart, {}, 2600);
+  hh.step(fStart, {}, 3100);
+  const outMove1 = hh.step(makeBlob(60, 40, 16), {}, 3132);
+  const outMove2 = hh.step(makeBlob(26, 40, 16), {}, 3164);
+  assert(outMove1.active || outMove2.active, 'moving hand must be detected');
+  assert(outMove1.swipeX === 1 || outMove2.swipeX === 1, `expected right air-swipe (+1), got ${outMove1.swipeX}/${outMove2.swipeX}`);
+});
+
+// 6) 統一空間インプット・ハブ（リッチタッチ：フリック→バレルロール・タップ→共鳴・2本指ピンチ・ジャイロ）
+test('Unified Spatial Input Hub (Rich Touch flick/tap/pinch, Gyro tilt, Barrel Roll engine snap)', () => {
+  const SpatialMod = require('./core/spatial_input.js');
+  const sp = SpatialMod.createSpatialInput({ modality: 'touch', sensitivity: 1.0 });
+
+  // クイックタップ → actionPulse
+  sp.onPointerDown(1, 200, 300, 400, 800, 100);
+  sp.onPointerUp(1, 204, 302, 190);
+  const tapOut = sp.step(0.016, { nowMs: 200 });
+  assert.strictEqual(tapOut.actionPulse, true, 'quick tap should trigger actionPulse');
+
+  // 右フリック → swipeX=+1 → パズルエンジンで SONIC BARREL ROLL 発火！
+  sp.onPointerDown(2, 120, 400, 400, 800, 300);
+  sp.onPointerMove(2, 230, 405, 400, 800);
+  sp.onPointerUp(2, 240, 405, 420);
+  const flickOut = sp.step(0.016, { nowMs: 430 });
+  assert.strictEqual(flickOut.swipeX, 1, 'right flick should emit swipeX=+1');
+
+  const eng = EngineMod.createEngine({ duration: 60.0 });
+  eng.reset('ride60', 0);
+  const evs = eng.step(0.016, { steerX: 0, steerY: 0, swipeX: flickOut.swipeX, pinch: 0.8 });
+  assert(evs.some((e) => e.type === 'barrel_roll'), 'swipeX must trigger barrel_roll event');
+  assert.strictEqual(eng.state.targetLane, 2, 'right barrel roll from center lane must snap to lane 2');
+
+  // 2本指ピンチ → pinch > 0
+  sp.onPointerDown(3, 150, 400, 400, 800, 500);
+  sp.onPointerDown(4, 250, 400, 400, 800, 505);
+  sp.onPointerMove(4, 360, 400, 400, 800);
+  const pinchOut = sp.step(0.016, { nowMs: 540 });
+  assert(pinchOut.pinch > 0.5, `expected 2-finger pinch > 0.5, got ${pinchOut.pinch}`);
+
+  // ジャイロ切替＆キャリブレーション
+  sp.setModality('gyro');
+  sp.onGyroEvent(0, 45);
+  sp.recalibrateGyro();
+  sp.onGyroEvent(18, 45);
+  const gyroOut = sp.step(0.016, { nowMs: 600 });
+  assert.strictEqual(gyroOut.provider, 'gyro_tilt');
+  assert(gyroOut.steerX > 0.05, `expected positive gyro steerX, got ${gyroOut.steerX}`);
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

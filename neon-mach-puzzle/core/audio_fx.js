@@ -122,6 +122,11 @@
       tone(587.33, 0.45, 'sine', 0.18, 0.08, 1174.66);
     }
 
+    function playBarrelRoll() {
+      tone(280, 0.22, 'triangle', 0.22, 0, 880);
+      tone(560, 0.18, 'sine', 0.14, 0.03, 1240);
+    }
+
     function setMuted(m) {
       muted = !!m;
       if (muted && windGain && ctx) windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
@@ -142,6 +147,7 @@
       playResonanceWave: playResonanceWave,
       playGateDamp: playGateDamp,
       playSectorShift: playSectorShift,
+      playBarrelRoll: playBarrelRoll,
       setMuted: setMuted,
       stopAll: stopAll,
       isRunning: function () { return running; }

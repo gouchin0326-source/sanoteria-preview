@@ -355,35 +355,60 @@
       // 共鳴トリガー（瞬き / 頷き / タップ / スペース）
       if (input.resonance) triggerResonance(events);
 
-      // 操舵（顔マイクロ傾き or タッチドラッグを3レーン空間へ磁気アシスト滑空）
+      // 空中スワイプ／指フリック → 360°音速バレルロール＆瞬間レーンダッシュ！
+      if (input.swipeX && (state.barrelRollTimer || 0) <= 0.05) {
+        var dir = input.swipeX > 0 ? 1 : -1;
+        state.targetLane = clamp((state.targetLane || 1) + dir, 0, 2);
+        state.swipeLockTimer = 0.42;
+        state.barrelRollTimer = 0.36;
+        state.barrelRollDir = dir;
+        state.mach = clamp(state.mach + 0.16, 1.0, 4.8);
+        if (state.mach > state.maxMach) state.maxMach = state.mach;
+        state.flash = Math.max(state.flash, 0.22);
+        events.push({ type: 'barrel_roll', dir: dir, lane: state.targetLane });
+      }
+      if ((state.swipeLockTimer || 0) > 0) state.swipeLockTimer = Math.max(0, state.swipeLockTimer - dt);
+      if ((state.barrelRollTimer || 0) > 0) state.barrelRollTimer = Math.max(0, state.barrelRollTimer - dt);
+
+      // 操舵（顔 / 空中ハンド / リッチタッチ / ジャイロを統一入力で3レーン滑空）
       var rawX = clamp(input.steerX || 0, -1, 1);
       var rawY = clamp(input.steerY || 0, -1, 1);
+      var warp = clamp(Math.max(input.pinch || 0, input.holdCharge || 0), 0, 1);
       state.steerX += (rawX - state.steerX) * Math.min(1, dt * 14);
       state.steerY += (rawY - state.steerY) * Math.min(1, dt * 10);
 
-      // 磁気レーン判定（わずかな首・目の動きでピタッと左/中/右へ吸い付く！）
-      var laneIdx = state.steerX < -0.26 ? 0 : (state.steerX > 0.26 ? 2 : 1);
+      // 磁気レーン判定（バレルロール直後はスワイプ先レーンへ即ロック）
+      var laneIdx = (state.swipeLockTimer || 0) > 0
+        ? state.targetLane
+        : (state.steerX < -0.26 ? 0 : (state.steerX > 0.26 ? 2 : 1));
       state.targetLane = laneIdx;
-      var targetX = LANE_X[laneIdx] * 0.78 + state.steerX * 1.15;
+      var targetX = (state.swipeLockTimer || 0) > 0
+        ? LANE_X[laneIdx]
+        : (LANE_X[laneIdx] * 0.78 + state.steerX * 1.15);
       var prevX = state.camX;
-      state.camX += (targetX - state.camX) * Math.min(1, dt * 11.5);
+      var snapSpeed = (state.swipeLockTimer || 0) > 0 ? 19.0 : 11.5;
+      state.camX += (targetX - state.camX) * Math.min(1, dt * snapSpeed);
       var vx = (state.camX - prevX) / dt;
       state.camY = 1.45 + clamp(state.steerY, -0.8, 0.8) * 0.55;
-      state.camRoll = clamp(-vx * 0.024, -0.34, 0.34);
+      var rollSpin = (state.barrelRollTimer || 0) > 0
+        ? (state.barrelRollDir || 1) * (1.0 - state.barrelRollTimer / 0.36) * Math.PI * 2.0
+        : 0;
+      state.camRoll = clamp(-vx * 0.024, -0.34, 0.34) + rollSpin;
       state.camYaw = clamp(vx * 0.008, -0.14, 0.14);
       state.camPitch = -0.02 + state.steerY * 0.06;
 
-      // マッハ速度＆オーバードライブ減衰
-      state.mach = Math.max(1.05, state.mach - dt * 0.032);
+      // マッハ速度＆ピンチ／長押しハイパーワープ加速
+      state.mach = clamp(state.mach - dt * 0.032 + warp * dt * 0.18, 1.05, 4.8);
+      if (state.mach > state.maxMach) state.maxMach = state.mach;
       state.speedNorm = clamp((state.mach - 1.0) / 3.2, 0.08, 1.0);
       var targetOD = state.mach >= 2.2 ? clamp((state.mach - 2.0) / 1.4, 0, 1) : 0;
       state.overdrive += (targetOD - state.overdrive) * Math.min(1, dt * 4.5);
-      state.fov = 1.15 - state.speedNorm * 0.24 - state.overdrive * 0.08;
+      state.fov = 1.15 - state.speedNorm * 0.24 - state.overdrive * 0.08 - warp * 0.13;
 
-      var forwardSpeed = 24.0 + (state.mach - 1.0) * 14.5;
+      var forwardSpeed = 24.0 + (state.mach - 1.0) * 14.5 + warp * 5.0;
       var prevZ = state.camZ;
       state.camZ += forwardSpeed * dt;
-      state.score += forwardSpeed * dt * (0.45 + state.overdrive * 0.85);
+      state.score += forwardSpeed * dt * (0.45 + state.overdrive * 0.85 + warp * 0.25);
 
       // 演出タイマー減衰
       state.shockwave = Math.max(0, state.shockwave - dt * 1.55);
@@ -391,15 +416,16 @@
       state.flash = Math.max(0, state.flash - dt * 2.5);
       state.resonanceCharge = clamp(state.resonanceCharge + dt * 0.045, 0, 1);
 
-      // プリズム＆ゲート当たり判定（通過スイープ判定で超音速でも100%取りこぼさない！）
+      // プリズム＆ゲート当たり判定（通過スイープ判定＋バレルロール中はマグネット拡大！）
       var dockColor = state.dock.length > 0 ? state.dock[0] : -1;
+      var rollBonus = (state.barrelRollTimer || 0) > 0 ? 0.72 : 0;
       for (var i = 0; i < state.prisms.length; i++) {
         var p = state.prisms[i];
         if (p.collected) continue;
         // 次に揃う色をハイライト発光させる（視覚だけでパズルが瞬時に読める！）
         p.highlight = (dockColor >= 0 && (p.color === dockColor || p.color === 3)) ? 1.0 : Math.max(0, (p.highlight || 0) - dt * 2.0);
         if (p.z <= state.camZ + 1.6 && p.z >= prevZ - 2.2) {
-          var hitRadius = p.kind === 'gate' ? 2.45 : 2.15;
+          var hitRadius = (p.kind === 'gate' ? 2.45 : 2.15) + rollBonus;
           if (Math.abs(state.camX - p.x) <= hitRadius) {
             applyCollect(p, events);
           }

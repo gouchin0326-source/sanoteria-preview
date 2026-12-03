@@ -83,9 +83,16 @@
         <button class="world-chip" data-world="3" type="button">❄️ 氷晶回廊</button>
       </div>
 
+      <div class="input-label">操作方式を選択（飛行中いつでも切替OK）</div>
+      <div class="modality-grid" role="group" aria-label="操作方式選択">
+        <button class="mod-chip active" data-mod="face" type="button">📷 顔カメラ<span>傾き・瞬き</span></button>
+        <button class="mod-chip" data-mod="hand" type="button">✋ 空中ハンド<span>手移動・スワイプ</span></button>
+        <button class="mod-chip" data-mod="touch" type="button">👆 リッチタッチ<span>指・フリック・2本指</span></button>
+        <button class="mod-chip" data-mod="gyro" type="button">📱 ジャイロ<span>本体傾き・タップ</span></button>
+      </div>
+
       <div class="cta-stack">
-        <button id="btnStartCam" class="btn-primary" type="button">📷 顔カメラで超音速発進</button>
-        <button id="btnStartTouch" class="btn-secondary" type="button">👆 カメラなし・タッチで発進</button>
+        <button id="btnStartMain" class="btn-primary" type="button">⚡ 超音速アトラクション発進</button>
       </div>
 
       <div class="best-bar">
@@ -105,11 +112,16 @@
   <section id="pauseOverlay" class="overlay-screen hidden">
     <div class="glass-card modal-card">
       <h2>PAUSE</h2>
-      <p class="modal-desc">いつでもカメラ基準リセットやモード切替ができます。</p>
+      <p class="modal-desc">操作方式の切替や正面基準リセットがいつでもできます。</p>
+      <div class="modality-grid pause-mod-grid" role="group" aria-label="飛行中操作方式切替">
+        <button class="mod-chip" data-pause-mod="face" type="button">📷 顔</button>
+        <button class="mod-chip" data-pause-mod="hand" type="button">✋ 空中手</button>
+        <button class="mod-chip" data-pause-mod="touch" type="button">👆 タッチ</button>
+        <button class="mod-chip" data-pause-mod="gyro" type="button">📱 ジャイロ</button>
+      </div>
       <div class="cta-stack">
         <button id="btnResume" class="btn-primary" type="button">▶ フライト再開</button>
-        <button id="btnRecalibrate" class="btn-secondary" type="button">🎯 正面基準をいまの姿勢に合わせる</button>
-        <button id="btnToggleInput" class="btn-secondary" type="button">🔄 顔カメラ ⇄ タッチ切替</button>
+        <button id="btnRecalibrate" class="btn-secondary" type="button">🎯 正面・傾き基準をいまの姿勢に合わせる</button>
         <button id="btnQuitTitle" class="btn-ghost" type="button">タイトルへ戻る</button>
       </div>
     </div>
@@ -139,7 +151,7 @@
     <div class="glass-card modal-card">
       <h2>設定・プリズムオーラ</h2>
       <label class="setting-row">
-        <span>顔・傾き感度 <strong id="sensVal">1.0×</strong></span>
+        <span>操作感度 <strong id="sensVal">1.0×</strong></span>
         <input id="sensRange" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
       </label>
       <label class="setting-row toggle-row">
@@ -163,16 +175,19 @@
       <h2>プライバシーと安心設計</h2>
       <ul class="privacy-list">
         <li><strong>通信ゼロ・完全オフライン：</strong>カメラ映像や解析値は端末内メモリのみで処理され、外部サーバーへ一切送信されません（<code>connect-src 'none'</code>）。</li>
-        <li><strong>生体情報の保存ゼロ：</strong>顔画像・特徴量・生体データは一切保存されません。記録されるのはスコアと設定のみです。</li>
-        <li><strong>画面に顔を映さない設計：</strong>カメラ映像は非表示のまま微細な動きのみを読み取り、バックグラウンド移行時は即座に停止します。</li>
+        <li><strong>生体情報の保存ゼロ：</strong>顔画像・手画像・特徴量・生体データは一切保存されません。記録されるのはスコアと設定のみです。</li>
+        <li><strong>画面にカメラ映像を映さない設計：</strong>カメラ映像は非表示のまま動きのみを読み取り、バックグラウンド移行時は即座に停止します。</li>
         <li><strong>エンターテインメント専用：</strong>本アプリは空間パズル体験を楽しむ娯楽アプリであり、医療・診断・視力矯正を目的としたものではありません。</li>
       </ul>
       <button id="btnClosePrivacy" class="btn-primary" type="button">確認してとじる</button>
     </div>
   </section>
 
+  <script src="core/control_profiles.js"></script>
   <script src="core/face_muscle.js"></script>
   <script src="core/face_hybrid.js"></script>
+  <script src="core/hand_hybrid.js"></script>
+  <script src="core/spatial_input.js"></script>
   <script src="core/storage.js"></script>
   <script src="core/audio_fx.js"></script>
   <script src="gl/mach_shader.js"></script>

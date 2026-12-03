@@ -30,7 +30,16 @@
 
   var engine = window.NeonMachEngine.createEngine({ duration: 60.0 });
   var audio = window.NeonMachAudio.createAudio();
-  var hybridFace = window.NeonHybridFace.createHybrid({});
+  var saveData = window.NeonMachStorage.load();
+  audio.setMuted(!saveData.soundOn);
+
+  // 統一空間インプット・ハブ（顔 / 空中ハンド / リッチタッチ / ジャイロを1系統で処理）
+  var spatial = window.NeonSpatialInput.createSpatialInput({
+    modality: 'face',
+    sensitivity: saveData.sensitivity || 1.0
+  });
+  spatial.bindDOM(glCanvas);
+
   var renderer = null;
   try {
     renderer = window.NeonMachRenderer.createRenderer(glCanvas, window.NeonMachShaders);
@@ -38,41 +47,35 @@
     renderer = null;
   }
 
-  var saveData = window.NeonMachStorage.load();
-  audio.setMuted(!saveData.soundOn);
-
   var selectedMode = 'ride60';
   var selectedWorld = saveData.selectedWorld || 0;
-  var inputMode = 'touch'; // 'camera' | 'touch'
+  var selectedModality = 'face'; // 'face' | 'hand' | 'touch' | 'gyro'
   var mediaStream = null;
   var cameraActive = false;
   var paused = false;
   var lumBuf = new Uint8Array(128 * 80);
 
-  // タッチ／キーボード操作状態
-  var touchSteerX = 0;
-  var touchSteerY = 0;
-  var pointerDown = false;
-  var pointerStartX = 0;
-  var pointerStartTime = 0;
-  var queuedResonance = false;
-  var keys = { left: false, right: false, up: false, down: false };
-  var smileCooldown = 0;
-
-  // 爽快感MAX HUD演出（クリスタル粉砕破片・音速フローティングテキスト）
   var shards = [];
   var popups = [];
   var toastTimer = 0;
 
+  var PROVIDER_LABELS = {
+    mp_face52: 'FACE · MP52',
+    face_micro10: 'FACE · MICRO10',
+    mp_hand21: 'HAND · MP21',
+    hand_micro0: 'HAND · AIR0',
+    touch_rich: 'TOUCH · RICH',
+    gyro_tilt: 'GYRO · TILT'
+  };
+
   function showToast(msg, sec) {
     statusToast.textContent = msg;
     statusToast.classList.remove('hidden');
-    toastTimer = sec || 2.2;
+    toastTimer = sec || 2.4;
   }
 
   function spawnShatter(laneIdx, colorHex, count) {
-    var w = hudCanvas.width;
-    var h = hudCanvas.height;
+    var w = hudCanvas.width, h = hudCanvas.height;
     var cx = w * (0.28 + laneIdx * 0.22);
     var cy = h * 0.48;
     for (var i = 0; i < count; i++) {
@@ -80,13 +83,10 @@
       var spd = 160 + Math.random() * 520;
       shards.push({
         x: cx, y: cy,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 60,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60,
         size: 5 + Math.random() * 11,
-        rot: Math.random() * 6.28,
-        vrot: (Math.random() - 0.5) * 14,
-        life: 0.55 + Math.random() * 0.35,
-        maxLife: 0.9,
+        rot: Math.random() * 6.28, vrot: (Math.random() - 0.5) * 14,
+        life: 0.55 + Math.random() * 0.35, maxLife: 0.9,
         color: colorHex
       });
     }
@@ -94,12 +94,8 @@
 
   function spawnPopup(text, colorHex, big) {
     popups.push({
-      text: text,
-      color: colorHex || '#ffffff',
-      big: !!big,
-      life: 0.95,
-      maxLife: 0.95,
-      y: hudCanvas.height * 0.36
+      text: text, color: colorHex || '#ffffff', big: !!big,
+      life: 0.95, maxLife: 0.95, y: hudCanvas.height * 0.36
     });
   }
 
@@ -108,15 +104,21 @@
     var h = window.innerHeight || 480;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (renderer) renderer.resize(w, h, dpr);
-    else {
-      glCanvas.width = Math.round(w * dpr);
-      glCanvas.height = Math.round(h * dpr);
-    }
+    else { glCanvas.width = Math.round(w * dpr); glCanvas.height = Math.round(h * dpr); }
     hudCanvas.width = Math.round(w * dpr);
     hudCanvas.height = Math.round(h * dpr);
   }
   window.addEventListener('resize', resize);
   resize();
+
+  function syncModalityButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mod]'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-mod') === selectedModality);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pause-mod]'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-pause-mod') === selectedModality);
+    });
+  }
 
   function refreshBestUI() {
     document.getElementById('bestScore').textContent = String(saveData.bestScore || 0);
@@ -166,14 +168,10 @@
     return { w: 128, h: 80, lum: lumBuf };
   }
 
-  async function startCamera() {
+  async function ensureCamera() {
+    if (cameraActive && mediaStream) return true;
     stopCamera();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('カメラ非対応のためタッチ操作で発進します', 2.8);
-      inputMode = 'touch';
-      providerPill.textContent = 'TOUCH';
-      return false;
-    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
@@ -182,44 +180,67 @@
       camVideo.srcObject = mediaStream;
       await camVideo.play();
       cameraActive = true;
-      inputMode = 'camera';
-      hybridFace.reset();
-      setTimeout(function () {
-        var f = captureLuma();
-        if (f) hybridFace.lock(f);
-      }, 220);
-      providerPill.textContent = hybridFace.getProvider() === 'mediapipe' ? 'HYBRID · MP52' : 'FACE · MICRO10';
-      showToast('顔センサー起動：わずかな傾きで3レーン滑空・瞬きで共鳴シフト！', 2.8);
       return true;
     } catch (_) {
-      inputMode = 'touch';
-      providerPill.textContent = 'TOUCH';
-      showToast('カメラ未許可のためタッチ操作で発進します', 2.6);
       return false;
     }
   }
 
-  async function startRide(useCam) {
+  async function activateModality(mod) {
+    selectedModality = mod;
+    syncModalityButtons();
+    spatial.resetAll();
+
+    if (mod === 'face' || mod === 'hand') {
+      var ok = await ensureCamera();
+      if (!ok) {
+        selectedModality = 'touch';
+        syncModalityButtons();
+        spatial.setModality('touch');
+        showToast('カメラ未許可のためリッチタッチで起動しました', 2.6);
+        return;
+      }
+      spatial.setModality(mod);
+      if (mod === 'face') {
+        setTimeout(function () {
+          var f = captureLuma();
+          if (f) spatial.lockFace(f);
+        }, 220);
+        showToast('顔センサー：わずかな傾きで3レーン滑空・瞬きで共鳴シフト！', 2.8);
+      } else {
+        showToast('空中ハンド：手の動きで滑空・素早い振りでバレルロール！', 2.8);
+      }
+    } else if (mod === 'gyro') {
+      stopCamera();
+      var gOk = await spatial.enableGyro();
+      if (!gOk) {
+        selectedModality = 'touch';
+        syncModalityButtons();
+        spatial.setModality('touch');
+        showToast('ジャイロ非対応のためリッチタッチへ切替ました', 2.5);
+        return;
+      }
+      spatial.setModality('gyro');
+      showToast('ジャイロ起動：端末の傾きで滑空・タップで共鳴シフト！', 2.6);
+    } else {
+      stopCamera();
+      spatial.setModality('touch');
+      showToast('リッチタッチ：スライド滑空・フリックでバレルロール・タップで共鳴！', 2.8);
+    }
+  }
+
+  async function startRide() {
     audio.ensure();
     paused = false;
     shards = [];
     popups = [];
-    touchSteerX = 0;
-    touchSteerY = 0;
     titleOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     resultOverlay.classList.add('hidden');
     flightHud.classList.remove('hidden');
 
     engine.reset(selectedMode, selectedWorld);
-    if (useCam) {
-      await startCamera();
-    } else {
-      stopCamera();
-      inputMode = 'touch';
-      providerPill.textContent = 'TOUCH';
-      showToast('左右スライドで3レーン滑空・タップで共鳴シフト！', 2.4);
-    }
+    await activateModality(selectedModality);
   }
 
   function finishRide(summary) {
@@ -236,7 +257,7 @@
     resultOverlay.classList.remove('hidden');
   }
 
-  // UIボタン結線
+  // モード・ワールド・操作方式ボタン
   document.getElementById('modeRide60').addEventListener('click', function () {
     selectedMode = 'ride60';
     this.classList.add('active');
@@ -262,9 +283,24 @@
     });
   });
 
-  document.getElementById('btnStartCam').addEventListener('click', function () { startRide(true); });
-  document.getElementById('btnStartTouch').addEventListener('click', function () { startRide(false); });
-  document.getElementById('btnRetry').addEventListener('click', function () { startRide(inputMode === 'camera'); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mod]'), function (btn) {
+    btn.addEventListener('click', function () {
+      selectedModality = btn.getAttribute('data-mod');
+      syncModalityButtons();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pause-mod]'), function (btn) {
+    btn.addEventListener('click', async function () {
+      var m = btn.getAttribute('data-pause-mod');
+      paused = false;
+      pauseOverlay.classList.add('hidden');
+      await activateModality(m);
+    });
+  });
+
+  document.getElementById('btnStartMain').addEventListener('click', startRide);
+  document.getElementById('btnRetry').addEventListener('click', startRide);
   document.getElementById('btnResultTitle').addEventListener('click', function () {
     stopCamera();
     resultOverlay.classList.add('hidden');
@@ -275,6 +311,7 @@
   document.getElementById('btnPause').addEventListener('click', function () {
     paused = true;
     audio.updateWind(0, 0, false);
+    syncModalityButtons();
     pauseOverlay.classList.remove('hidden');
   });
 
@@ -285,29 +322,19 @@
   });
 
   document.getElementById('btnRecalibrate').addEventListener('click', function () {
-    var f = captureLuma();
-    if (f) {
-      hybridFace.lock(f);
+    if (selectedModality === 'face') {
+      var f = captureLuma();
+      if (f) spatial.lockFace(f);
       showToast('現在の姿勢を正面基準にロックしました', 2.0);
+    } else if (selectedModality === 'gyro') {
+      spatial.recalibrateGyro();
+      showToast('現在の傾きをジャイロ基準にリセットしました', 2.0);
     } else {
-      touchSteerX = 0; touchSteerY = 0;
-      showToast('センター位置をリセットしました', 1.8);
+      spatial.resetAll();
+      showToast('操作センターをリセットしました', 1.8);
     }
     paused = false;
     pauseOverlay.classList.add('hidden');
-  });
-
-  document.getElementById('btnToggleInput').addEventListener('click', async function () {
-    paused = false;
-    pauseOverlay.classList.add('hidden');
-    if (inputMode === 'camera') {
-      stopCamera();
-      inputMode = 'touch';
-      providerPill.textContent = 'TOUCH';
-      showToast('タッチ操作へ切り替えました', 2.0);
-    } else {
-      await startCamera();
-    }
   });
 
   document.getElementById('btnQuitTitle').addEventListener('click', function () {
@@ -322,7 +349,7 @@
 
   btnResonance.addEventListener('click', function (e) {
     e.stopPropagation();
-    queuedResonance = true;
+    spatial.queueAction();
   });
 
   document.getElementById('btnOpenSettings').addEventListener('click', function () { settingsOverlay.classList.remove('hidden'); });
@@ -333,6 +360,7 @@
   document.getElementById('sensRange').addEventListener('input', function () {
     saveData.sensitivity = parseFloat(this.value) || 1.0;
     document.getElementById('sensVal').textContent = saveData.sensitivity.toFixed(1) + '×';
+    spatial.setSensitivity(saveData.sensitivity);
     window.NeonMachStorage.save(saveData);
   });
 
@@ -344,51 +372,9 @@
 
   document.getElementById('btnWipeData').addEventListener('click', function () {
     saveData = window.NeonMachStorage.wipe();
+    spatial.setSensitivity(saveData.sensitivity);
     refreshBestUI();
     showToast('ローカル記録を初期化しました', 2.0);
-  });
-
-  // ポインタ（タッチスライド＆クイックタップ共鳴）
-  glCanvas.addEventListener('pointerdown', function (e) {
-    if (!engine.state.running || paused) return;
-    pointerDown = true;
-    pointerStartX = e.clientX;
-    pointerStartTime = performance.now();
-    var normX = ((e.clientX / (window.innerWidth || 1)) - 0.5) * 2.2;
-    touchSteerX = Math.max(-1, Math.min(1, normX));
-  });
-
-  window.addEventListener('pointermove', function (e) {
-    if (!pointerDown || !engine.state.running || paused) return;
-    var normX = ((e.clientX / (window.innerWidth || 1)) - 0.5) * 2.2;
-    var normY = -((e.clientY / (window.innerHeight || 1)) - 0.5) * 1.4;
-    touchSteerX = Math.max(-1, Math.min(1, normX));
-    touchSteerY = Math.max(-1, Math.min(1, normY));
-  });
-
-  window.addEventListener('pointerup', function (e) {
-    if (!pointerDown) return;
-    pointerDown = false;
-    var dtTap = performance.now() - pointerStartTime;
-    var moved = Math.abs(e.clientX - pointerStartX);
-    if (dtTap < 210 && moved < 18 && engine.state.running && !paused) {
-      queuedResonance = true;
-    }
-  });
-
-  window.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
-    if (e.key === ' ') { e.preventDefault(); queuedResonance = true; }
-  });
-
-  window.addEventListener('keyup', function (e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
   });
 
   // Google Play 必須ライフサイクル：バックグラウンド移行・離脱で即カメラ＆音声停止
@@ -403,51 +389,35 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) emergencyCleanup(); });
   window.addEventListener('pagehide', emergencyCleanup);
 
-  // WebGL2 非対応端末向け Canvas2D フォールバック
   function renderFallback2D(rs) {
     var ctx = glCanvas.getContext('2d');
     if (!ctx) return;
     var w = glCanvas.width, h = glCanvas.height;
     var grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#040a1e');
-    grad.addColorStop(0.55, '#0b2a4a');
-    grad.addColorStop(1, '#030b18');
+    grad.addColorStop(0, '#040a1e'); grad.addColorStop(0.55, '#0b2a4a'); grad.addColorStop(1, '#030b18');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-
     var cx = w * 0.5, cy = h * 0.48;
-    ctx.strokeStyle = 'rgba(0,245,255,0.28)';
-    ctx.lineWidth = 2;
-    [-1, 0, 1].forEach(function (lane) {
-      ctx.beginPath();
-      ctx.moveTo(cx + lane * w * 0.05, cy);
-      ctx.lineTo(cx + lane * w * 0.32 - rs.camX * 22, h);
-      ctx.stroke();
-    });
     rs.prisms.forEach(function (p) {
       var dz = Math.max(1, p.z - rs.camZ);
       var sc = (w * 0.65) / dz;
-      var sx = cx + (p.x - rs.camX) * sc;
-      var sy = cy + (1.5 - p.y) * sc + sc * 0.35;
       ctx.fillStyle = window.NeonMachEngine.COLOR_HEX[p.color] || '#00f5ff';
       ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(4, sc * (p.kind === 'gate' ? 1.5 : 0.75)), 0, Math.PI * 2);
+      ctx.arc(cx + (p.x - rs.camX) * sc, cy + (1.5 - p.y) * sc + sc * 0.35, Math.max(4, sc * (p.kind === 'gate' ? 1.5 : 0.75)), 0, Math.PI * 2);
       ctx.fill();
     });
   }
 
-  // HUDオーバーレイ（3レーン照準レティクル・クリスタル粉砕破片・音速ポップアップ）
   function renderHudFX(dt) {
     var w = hudCanvas.width, h = hudCanvas.height;
     hudCtx.clearRect(0, 0, w, h);
     var st = engine.state;
 
-    // 飛行中：超ミニマル機体レティクル（自分の選択レーンとオーラ色が瞬時にわかる）
     if (st.running) {
       var auraObj = window.NeonMachStorage.AURAS.find(function (a) { return a.id === saveData.selectedAura; }) || window.NeonMachStorage.AURAS[0];
       var dockCol = st.dock.length > 0 ? window.NeonMachEngine.COLOR_HEX[st.dock[0]] : auraObj.color;
       var rx = w * (0.5 + (st.camX / 11.5) * 0.42);
-      var ry = h * 0.68 - st.camRoll * 18;
+      var ry = h * 0.68 - Math.sin(st.camRoll) * 16;
       hudCtx.save();
       hudCtx.translate(rx, ry);
       hudCtx.rotate(st.camRoll * 0.9);
@@ -456,9 +426,7 @@
       hudCtx.shadowColor = dockCol;
       hudCtx.shadowBlur = 14;
       hudCtx.beginPath();
-      hudCtx.moveTo(-26, 8);
-      hudCtx.lineTo(0, -10);
-      hudCtx.lineTo(26, 8);
+      hudCtx.moveTo(-26, 8); hudCtx.lineTo(0, -10); hudCtx.lineTo(26, 8);
       hudCtx.stroke();
       hudCtx.beginPath();
       hudCtx.arc(0, 0, 5 + st.overdrive * 3, 0, Math.PI * 2);
@@ -467,43 +435,33 @@
       hudCtx.restore();
     }
 
-    // 粉砕シャード描画
     for (var i = shards.length - 1; i >= 0; i--) {
       var s = shards[i];
       s.life -= dt;
       if (s.life <= 0) { shards.splice(i, 1); continue; }
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.vy += 420 * dt;
-      s.rot += s.vrot * dt;
-      var a = Math.max(0, s.life / s.maxLife);
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; s.rot += s.vrot * dt;
       hudCtx.save();
-      hudCtx.globalAlpha = a;
+      hudCtx.globalAlpha = Math.max(0, s.life / s.maxLife);
       hudCtx.translate(s.x, s.y);
       hudCtx.rotate(s.rot);
       hudCtx.fillStyle = s.color;
       hudCtx.shadowColor = s.color;
       hudCtx.shadowBlur = 10;
       hudCtx.beginPath();
-      hudCtx.moveTo(0, -s.size);
-      hudCtx.lineTo(s.size * 0.6, 0);
-      hudCtx.lineTo(0, s.size);
-      hudCtx.lineTo(-s.size * 0.6, 0);
+      hudCtx.moveTo(0, -s.size); hudCtx.lineTo(s.size * 0.6, 0); hudCtx.lineTo(0, s.size); hudCtx.lineTo(-s.size * 0.6, 0);
       hudCtx.closePath();
       hudCtx.fill();
       hudCtx.restore();
     }
 
-    // フローティング爆発テキスト
     for (var j = popups.length - 1; j >= 0; j--) {
       var p = popups[j];
       p.life -= dt;
       if (p.life <= 0) { popups.splice(j, 1); continue; }
       p.y -= 65 * dt;
-      var pa = Math.min(1, p.life / 0.35);
       hudCtx.save();
-      hudCtx.globalAlpha = pa;
-      hudCtx.font = (p.big ? '900 34px ' : '800 22px ') + 'system-ui, sans-serif';
+      hudCtx.globalAlpha = Math.min(1, p.life / 0.35);
+      hudCtx.font = (p.big ? '900 32px ' : '800 21px ') + 'system-ui, sans-serif';
       hudCtx.textAlign = 'center';
       hudCtx.fillStyle = p.color;
       hudCtx.shadowColor = p.color;
@@ -513,7 +471,7 @@
     }
   }
 
-  function updateHudDOM() {
+  function updateHudDOM(inp) {
     var st = engine.state;
     machVal.textContent = st.mach.toFixed(2);
     odBadge.classList.toggle('hidden', st.overdrive < 0.35);
@@ -523,21 +481,19 @@
     timerFill.style.width = pct.toFixed(1) + '%';
     scoreVal.textContent = Math.round(st.score).toLocaleString();
     chainVal.textContent = 'CHAIN ×' + st.chainCount;
+    providerPill.textContent = PROVIDER_LABELS[inp.provider] || inp.provider.toUpperCase();
 
     for (var i = 0; i < 3; i++) {
       dockSlots[i].className = 'dock-slot' + (i < st.dock.length ? (' c' + st.dock[i]) : '');
     }
-    if (st.dock.length === 2) {
-      dockHint.textContent = 'あと1個「' + window.NeonMachEngine.COLOR_NAMES[st.dock[0]] + '」で音速爆発！';
-    } else if (st.dock.length === 1) {
-      dockHint.textContent = window.NeonMachEngine.COLOR_NAMES[st.dock[0]] + ' 連鎖チャージ中…';
-    } else {
-      dockHint.textContent = '同色3つで音速爆発！';
-    }
+    if (st.dock.length === 2) dockHint.textContent = 'あと1個「' + window.NeonMachEngine.COLOR_NAMES[st.dock[0]] + '」で音速爆発！';
+    else if (st.dock.length === 1) dockHint.textContent = window.NeonMachEngine.COLOR_NAMES[st.dock[0]] + ' 連鎖チャージ中…';
+    else dockHint.textContent = '同色3つで音速爆発！';
 
     var ready = st.resonanceCharge >= 0.99;
     btnResonance.classList.toggle('ready', ready);
-    resSub.textContent = ready ? (inputMode === 'camera' ? '瞬き / タップOK' : 'タップで共鳴！') : Math.round(st.resonanceCharge * 100) + '%';
+    var hintByMod = selectedModality === 'face' ? '瞬き / タップOK' : (selectedModality === 'hand' ? 'パー / タップOK' : 'タップで共鳴！');
+    resSub.textContent = ready ? hintByMod : Math.round(st.resonanceCharge * 100) + '%';
   }
 
   function handleEvents(events) {
@@ -546,13 +502,16 @@
       var hex = window.NeonMachEngine.COLOR_HEX[ev.color] || '#00f5ff';
       if (ev.type === 'prism') {
         audio.playPrism(ev.slot, ev.color);
+        spatial.haptic('prism');
         spawnShatter(ev.lane, hex, 12);
       } else if (ev.type === 'chain') {
         audio.playChainBlast(ev.chain);
+        spatial.haptic('chain');
         spawnShatter(ev.lane, hex, 34);
         spawnPopup('MACH CHAIN ×' + ev.chain + '!', hex, true);
       } else if (ev.type === 'gate_shatter') {
         audio.playGateShatter(ev.chain);
+        spatial.haptic('shatter');
         spawnShatter(ev.lane, hex, 48);
         spawnPopup('GATE SHATTER!! +' + ev.points, '#ffd038', true);
       } else if (ev.type === 'gate_damp') {
@@ -560,7 +519,12 @@
         spawnPopup('COLOR SHIFT', hex, false);
       } else if (ev.type === 'resonance') {
         audio.playResonanceWave();
+        spatial.haptic('resonance');
         spawnPopup('RESONANCE WAVE! (' + ev.converted + ')', hex, false);
+      } else if (ev.type === 'barrel_roll') {
+        audio.playBarrelRoll();
+        spatial.haptic('roll');
+        spawnPopup('SONIC ROLL!', '#00f5ff', false);
       } else if (ev.type === 'sector_shift') {
         audio.playSectorShift();
         showToast(ev.world.badge + ' ' + ev.world.name + ' 突入！', 2.4);
@@ -571,6 +535,7 @@
   }
 
   refreshBestUI();
+  syncModalityButtons();
   var lastTs = performance.now();
 
   function loop(now) {
@@ -582,36 +547,22 @@
       toastTimer -= dt;
       if (toastTimer <= 0) statusToast.classList.add('hidden');
     }
-    if (smileCooldown > 0) smileCooldown -= dt;
 
-    var steerX = touchSteerX;
-    var steerY = touchSteerY;
-    var resonance = queuedResonance;
-    queuedResonance = false;
-
-    if (keys.left) steerX = -0.85;
-    else if (keys.right) steerX = 0.85;
-    if (keys.up) steerY = 0.6;
-    else if (keys.down) steerY = -0.6;
-
-    if (inputMode === 'camera' && cameraActive && !paused && engine.state.running) {
-      var frame = captureLuma();
-      if (frame) {
-        var face = hybridFace.step(frame, camVideo, now);
-        var sens = saveData.sensitivity || 1.0;
-        // わずかな顔の横移動＋ロール傾きの自然な融合（動画を見る姿勢のままで3レーンにスッと反応）
-        steerX = Math.max(-1, Math.min(1, (face.dx * 1.45 + face.roll * 0.85) * sens));
-        steerY = Math.max(-1, Math.min(1, face.dy * 1.1 * sens));
-        if (face.blinkPulse || (face.smile > 0.72 && smileCooldown <= 0)) {
-          resonance = true;
-          smileCooldown = 1.6;
-        }
-        providerPill.textContent = face.provider === 'mediapipe' ? 'HYBRID · MP52' : 'FACE · MICRO10';
-      }
-    }
-
+    var inp = spatial.last();
     if (!paused) {
-      var events = engine.step(dt, { steerX: steerX, steerY: steerY, resonance: resonance });
+      var frame = (selectedModality === 'face' || selectedModality === 'hand') && cameraActive && engine.state.running
+        ? captureLuma()
+        : null;
+      inp = spatial.step(dt, { frame: frame, videoEl: camVideo, nowMs: now });
+      var events = engine.step(dt, {
+        steerX: inp.steerX,
+        steerY: inp.steerY,
+        swipeX: inp.swipeX,
+        swipeY: inp.swipeY,
+        pinch: inp.pinch,
+        holdCharge: inp.holdCharge,
+        resonance: inp.actionPulse
+      });
       handleEvents(events);
       audio.updateWind(engine.state.speedNorm, engine.state.overdrive, engine.state.running);
     }
@@ -621,7 +572,7 @@
     else renderFallback2D(rs);
 
     renderHudFX(dt);
-    if (engine.state.running) updateHudDOM();
+    if (engine.state.running) updateHudDOM(inp);
   }
 
   requestAnimationFrame(loop);
