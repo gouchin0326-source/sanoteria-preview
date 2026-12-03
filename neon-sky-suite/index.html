@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; media-src 'self' mediastream: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>NEON SKY SUITE — 3D顔カメラ（X/Y/Z）全ジャンル体験</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="face_tracker.js" defer></script>
+  <script src="audio_synth.js" defer></script>
+  <script src="worlds_all.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main class="stage-shell">
+  <canvas id="stage" class="stage-canvas" aria-label="NEON SKY SUITE 3Dキャンバス"></canvas>
+
+  <!-- 上部ガラスHUD -->
+  <header class="hud-top">
+    <div class="bar-row">
+      <div class="brand">
+        <span class="badge">NEON SKY SUITE</span>
+        <span id="world-stat" class="stat-pill">読み込み中…</span>
+      </div>
+      <div class="bar-actions">
+        <button id="btn-stealth" type="button" class="pill on" aria-pressed="true">🚆 電車ステルス</button>
+        <button id="btn-cam" type="button" class="pill">📷 3D顔カメラ</button>
+        <button id="btn-mute" type="button" class="pill" aria-label="音声切替">🔊</button>
+      </div>
+    </div>
+
+    <nav id="genre-tabs" class="genre-tabs" aria-label="ジャンル切替"></nav>
+
+    <section id="cam-hud" class="cam-hud hidden" aria-label="3D顔カメラ状態">
+      <div class="cam-box">
+        <video id="cam-video" class="cam-mini" playsinline muted autoplay></video>
+        <canvas id="cam-overlay" class="cam-overlay" width="128" height="80" aria-hidden="true"></canvas>
+      </div>
+      <div class="cam-meta">
+        <span id="cam-status">3D顔カメラ準備中…</span>
+        <div class="xyz-line">
+          <span id="xyz-text">X:0.0 Y:0.0 Z:1.00×</span>
+          <div class="gauge"><i id="blink-bar"></i></div>
+        </div>
+      </div>
+      <div class="bar-actions">
+        <button id="btn-recal" type="button" class="btn accent">🎯 基準</button>
+        <button id="btn-cam-stop" type="button" class="btn danger">停止</button>
+      </div>
+    </section>
+  </header>
+
+  <!-- 下部フローティング操作帯 -->
+  <footer class="hud-bottom">
+    <div id="ctrl-chips" class="chips"></div>
+    <div class="bottom-row">
+      <label class="z-wrap">
+        <span>引く</span>
+        <input id="z-slider" type="range" min="-100" max="100" value="0">
+        <span>Z前進</span>
+      </label>
+      <button id="btn-pulse" type="button" class="btn accent">⚡ パルス / 瞬き</button>
+    </div>
+    <p class="privacy-note">🔒 AIモデル 0・通信 0・データ完全非保存（映像は端末メモリ内のみで即時処理・離脱時カメラ即停止）</p>
+  </footer>
+</main>
+</body>
+</html>
