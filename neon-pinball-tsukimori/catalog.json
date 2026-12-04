@@ -1,17 +1,17 @@
 {
   "app": "neon-pinball-tsukimori",
-  "title": "TSUKIMORI PINBALL (8-World 4-Mode 3D Moon Glass & Comical Rabbit Pinball)",
-  "totalBytes": 186834,
+  "title": "TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)",
+  "totalBytes": 214257,
   "files": [
     {
       "path": "index.html",
-      "bytes": 6207,
-      "sha256": "a671fcdce8a5bb4d1ac23d65987426c132f72ae603cd262b223db02281cd1dd7"
+      "bytes": 11811,
+      "sha256": "c3856cf48644b8de3f627cd24001da6069c435fe9f130741b93ef0ea17587102"
     },
     {
       "path": "app.js",
-      "bytes": 14819,
-      "sha256": "33193a9be95373eb6c776e8566314976d16118384d65a0d8e592c75637e6fa72"
+      "bytes": 27462,
+      "sha256": "e4e1673f369bd25613835adbdb29c05f76d24e9d6b1191041a577ffe49d492f3"
     },
     {
       "path": "core/face_pinball.js",
@@ -22,6 +22,11 @@
       "path": "core/audio_fx.js",
       "bytes": 6093,
       "sha256": "432b10fc750c2e301aa6b14ed92df8ea30af5e511331b7938b5326bb5a6f1605"
+    },
+    {
+      "path": "core/save_story.js",
+      "bytes": 8702,
+      "sha256": "fe3a6f9a7154ab8fbf735e4c7e21e64c76cf2894c87dfa753c873f07efd0acd2"
     },
     {
       "path": "game/worlds.js",
@@ -50,8 +55,8 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 24827,
-      "sha256": "ac2f175ba5c716bf4421b83a35c709a4fa1789c2b069ef23d160b7a573fc2ffd"
+      "bytes": 25301,
+      "sha256": "76d4b50ab72bcbb0e5a3bef039569d11d71b02d496f6c57cc4896b78a3bb070f"
     }
   ]
 }

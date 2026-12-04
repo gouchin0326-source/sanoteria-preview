@@ -148,7 +148,7 @@
       }
     }
 
-    function render(rs, cam, dt, faceVis) {
+    function render(rs, cam, dt, faceVis, cutsceneState, saveData) {
       if (!ctx) return;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -482,6 +482,13 @@
         ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(pipX - 24, barY - 2, 48, 4);
         ctx.fillStyle = (faceVis.left || faceVis.right) ? '#ffe052' : '#68f8ff';
         ctx.beginPath(); ctx.arc(pipX + Math.max(-1, Math.min(1, tilt)) * 22, barY, 4.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 7) OP・幕間・グランドエンディング演出（コードキャラ直接描画）
+      if (cutsceneState && cutsceneState.beat && typeof window !== 'undefined' && window.NeonTsukimoriStory && window.NeonTsukimoriStory.renderCutscene) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        window.NeonTsukimoriStory.renderCutscene(ctx, w, h, cutsceneState, RabbitMod, nowT, saveData);
       }
 
       ctx.restore();

@@ -10,7 +10,7 @@ const OUT = path.join(ROOT, 'catalog.json');
 const CHECK = process.argv.includes('--check');
 const FILES = [
   'index.html', 'app.js',
-  'core/face_pinball.js', 'core/audio_fx.js',
+  'core/face_pinball.js', 'core/audio_fx.js', 'core/save_story.js',
   'game/worlds.js', 'game/pinball_physics.js',
   'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js'
 ];
@@ -22,7 +22,7 @@ function build() {
     totalBytes += buf.length;
     return { path: rel, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
   });
-  return { app: 'neon-pinball-tsukimori', title: 'TSUKIMORI PINBALL (8-World 4-Mode 3D Moon Glass & Comical Rabbit Pinball)', totalBytes, files };
+  return { app: 'neon-pinball-tsukimori', title: 'TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)', totalBytes, files };
 }
 
 if (CHECK) {

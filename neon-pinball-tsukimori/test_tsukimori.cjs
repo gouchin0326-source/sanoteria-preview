@@ -18,20 +18,20 @@ function test(name, fn) {
   console.log(`PASS [${passed}] ${name}`);
 }
 
-// 1) 引き算の憲法・8種盤面美術シェーダー・Play1行開示・camSessionId競合防止検証
-test('Subtraction Constitution, 8-World board art shader, Play 1-line disclosure & camSessionId guard', () => {
+// 1) フル版UI・8種盤面美術シェーダー・Play1行開示・camSessionId競合防止検証
+test('Full Edition Title/Modes, 16-pattern board art shader, Play 1-line disclosure & camSessionId guard', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  const buttons = html.match(/<button\b/g) || [];
-  assert(buttons.length <= 2, `expected <=2 buttons, got ${buttons.length}`);
   assert(html.includes("connect-src 'none'"));
   assert(!/https?:\/\//i.test(html));
   assert(html.includes('保存・送信されません'), 'Play 1-line camera privacy disclosure must be present');
+  assert(html.includes('つづきから') && html.includes('ストーリー') && html.includes('たいせん') && html.includes('とらいある') && html.includes('せってい'), 'Full Edition 5 menu items must be present');
+  assert(html.includes('core/save_story.js'), 'save_story.js must be loaded');
+  assert(html.includes('min-height: 48px'), 'All menu and settings buttons must be >= 48dp');
   assert(app.includes('camSessionId'), 'camera session race guard must be present');
-  assert(Shaders.FRAG_SCENE.includes('evalBoardArt('), '8-pattern procedural board etching must be present');
+  assert(Shaders.FRAG_SCENE.includes('evalBoardArt('), '16-pattern procedural board etching must be present');
   assert(Shaders.FRAG_SCENE.includes('uCoreMeta'), 'Lunar Core petal shield ring must be present');
   assert(Shaders.FRAG_SCENE.includes('uModeMeta'), 'WebGL2 glass floor mode reflection uniform must be present');
-  assert(!/localStorage|sessionStorage|indexedDB/i.test(app), 'zero-storage constitution must be strictly enforced');
   assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.22, 2.25, l)'), 'bloom threshold must prevent white blowout');
 });
 
@@ -307,6 +307,51 @@ test('CODEX tsukimori.cast.v1: 4-state cycle, Luno Crescent Ring & Yakumo open w
   b2.inLane = false; b2.x = pb.state.vs.paddleX; b2.z = pb.state.vs.paddleZ; b2.vx = 0; b2.vz = -8;
   const evY = pb.step(0.016, {});
   assert(evY.some((e) => e.type === 'yakumo_weak'), 'hitting open Yakumo weakpoint must emit yakumo_weak');
+});
+
+// 12) フル版オートセーブ＆OP〜幕間〜グランドエンディング演出テスト
+test('Full Edition: on-device auto-save round-trip & Opening/Chapter/Ending cutscene player', () => {
+  const StoryMod = require('./core/save_story.js');
+  const map = new Map();
+  const mockStorage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+  const store = StoryMod.createSaveStore(mockStorage);
+  assert.strictEqual(store.hasContinue(), false, 'fresh save must not show Continue');
+
+  store.save({ storyStage: 8, clearedCount: 8, highScore: 24500, vsWins: 3, trialBest: 18900, settings: { sound: false, nodFlip: true, haptics: false, sensitivity: 1.35 } });
+  const loaded = store.load();
+  assert.strictEqual(store.hasContinue(loaded), true, 'saved progress must enable Continue');
+  assert.strictEqual(loaded.storyStage, 8);
+  assert.strictEqual(loaded.vsWins, 3);
+  assert.strictEqual(loaded.trialBest, 18900);
+  assert.strictEqual(loaded.settings.sound, false);
+  assert.strictEqual(loaded.settings.sensitivity, 1.35);
+
+  store.clear();
+  assert.strictEqual(store.hasContinue(), false, 'cleared save must hide Continue');
+
+  // カットシーン遷移（OP -> 幕間 -> エンディング）
+  assert.strictEqual(StoryMod.getSceneForStage(0), 'prologue');
+  assert.strictEqual(StoryMod.getSceneForStage(8), 'ch1');
+  assert.strictEqual(StoryMod.getSceneForStage(18), 'ch2');
+  const cs = StoryMod.createCutscenePlayer();
+  let finished = false;
+  cs.start('prologue', () => { finished = true; });
+  assert.strictEqual(cs.isPlaying(), true);
+  assert.strictEqual(cs.getState().idx, 0);
+  cs.advance();
+  assert.strictEqual(cs.getState().idx, 1);
+  cs.advance();
+  assert.strictEqual(finished, true, 'advancing past last beat must invoke onDone callback');
+  assert.strictEqual(cs.isPlaying(), false);
+
+  let endDone = false;
+  cs.start('ending', () => { endDone = true; });
+  cs.skip();
+  assert.strictEqual(endDone, true, 'skip() must complete ending cleanly');
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

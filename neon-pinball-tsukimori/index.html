@@ -61,6 +61,70 @@
     .cam-notice.show { display: flex; flex-wrap: wrap; justify-content: center; }
     .cn-act { padding: 6px 12px; border-radius: 999px; font-weight: 800; cursor: pointer; background: rgba(40, 150, 195, 0.78); }
     .cn-no { padding: 6px 10px; border-radius: 999px; opacity: 0.72; cursor: pointer; }
+    .trial-timer {
+      display: none; margin-top: 4px; font-size: 15px; font-weight: 900; letter-spacing: 0.1em;
+      color: #ffe27a; font-variant-numeric: tabular-nums;
+    }
+    .trial-timer.show { display: block; }
+    body.in-title .hud-whisper, body.in-cutscene .hud-whisper,
+    body.in-title #btnMenu, body.in-cutscene #btnMenu { opacity: 0; pointer-events: none; }
+    .title-overlay {
+      position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px 20px;
+      background: radial-gradient(circle at 50% 34%, rgba(16, 36, 78, 0.42), rgba(3, 6, 18, 0.78) 72%);
+      transition: opacity 0.28s ease;
+    }
+    .title-overlay.hidden { opacity: 0; pointer-events: none; }
+    .title-moon {
+      width: 58px; height: 58px; border-radius: 50%; margin-bottom: 10px;
+      background: radial-gradient(circle at 36% 32%, #fff8d6, #ffd76a 55%, rgba(255, 190, 64, 0.12) 100%);
+      box-shadow: 0 0 36px rgba(255, 224, 118, 0.65);
+    }
+    .title-logo {
+      margin: 0; font-size: clamp(28px, 8.5vw, 44px); font-weight: 900; letter-spacing: 0.2em;
+      color: #eefaff; text-shadow: 0 4px 24px rgba(96, 225, 255, 0.55);
+    }
+    .title-sub {
+      margin: 4px 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.24em;
+      color: rgba(255, 228, 130, 0.88);
+    }
+    .title-meta {
+      min-height: 18px; margin-bottom: 14px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.08em; color: rgba(190, 240, 255, 0.84); font-variant-numeric: tabular-nums;
+    }
+    .menu-stack { display: flex; flex-direction: column; gap: 10px; width: min(260px, 82vw); }
+    .menu-btn {
+      min-height: 48px; width: 100%; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(150, 232, 255, 0.42); background: rgba(8, 18, 42, 0.68);
+      color: #eefaff; font: 800 15px/1 -apple-system, "Hiragino Sans", system-ui, sans-serif;
+      letter-spacing: 0.14em; backdrop-filter: blur(10px); transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .menu-btn:active { transform: scale(0.97); }
+    .menu-btn.primary {
+      border-color: rgba(255, 228, 120, 0.92);
+      background: linear-gradient(135deg, rgba(168, 120, 28, 0.78), rgba(44, 92, 148, 0.78));
+      color: #fffbe6; box-shadow: 0 4px 20px rgba(255, 214, 90, 0.28);
+    }
+    .menu-btn.hidden { display: none; }
+    .settings-modal {
+      position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(2, 6, 18, 0.78); backdrop-filter: blur(10px);
+    }
+    .settings-modal.show { display: flex; }
+    .settings-card {
+      width: min(300px, 88vw); padding: 18px; border-radius: 20px;
+      background: rgba(8, 16, 38, 0.94); border: 1px solid rgba(130, 225, 255, 0.38);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .settings-title { margin: 0 0 4px; text-align: center; font-size: 14px; font-weight: 900; letter-spacing: 0.18em; color: #ffe27a; }
+    .set-btn {
+      min-height: 48px; width: 100%; padding: 0 14px; border-radius: 14px; cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(18, 32, 62, 0.72);
+      color: #eefaff; font: 700 13px/1 -apple-system, "Hiragino Sans", system-ui, sans-serif;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .set-btn.danger { border-color: rgba(255, 110, 140, 0.45); color: #ffb4c4; justify-content: center; }
+    .set-btn.close { border-color: rgba(255, 226, 122, 0.65); color: #ffe896; justify-content: center; font-weight: 800; }
   </style>
 </head>
 <body>
@@ -69,17 +133,47 @@
   <video id="camVideo" class="sr" playsinline muted autoplay></video>
   <canvas id="camCanvas" class="sr" width="128" height="80"></canvas>
 
-  <!-- 引き算の憲法：画面98%は純粋な3D月光ガラス盤面＆コミカル月うさぎ。隅に極小スコア・盤面切替と2粒のスイッチのみ -->
+  <!-- プレイ中HUD：盤面主役の極小スコア・残玉・トライアル時計・世界切替 -->
   <div class="hud-whisper">
     <div id="scoreVal" class="score">000,000</div>
     <div id="bestVal" class="best"></div>
+    <div id="trialVal" class="trial-timer">01:30</div>
     <div id="ballDots" class="ball-dots"></div>
     <div id="worldTag" class="world-tag" role="button" tabindex="0">満月神殿 ▸</div>
   </div>
 
   <div class="corner">
+    <button id="btnMenu" class="pill" type="button" aria-label="メニュー">≡</button>
     <button id="btnFace" class="pill" type="button">FACE</button>
     <button id="btnAudio" class="pill" type="button">SOUND</button>
+  </div>
+
+  <!-- フル版オープニング画面（ライブ3D月光盤面の上に重ねる透明ガラスUI） -->
+  <div id="titleOverlay" class="title-overlay">
+    <div class="title-moon" aria-hidden="true"></div>
+    <h1 class="title-logo">TSUKIMORI</h1>
+    <div class="title-sub">PINBALL · 24 MOON WORLDS</div>
+    <div id="titleMeta" class="title-meta"></div>
+    <div class="menu-stack">
+      <button id="btnContinue" class="menu-btn primary hidden" type="button">つづきから</button>
+      <button id="btnStory" class="menu-btn primary" type="button">ストーリー</button>
+      <button id="btnVs" class="menu-btn" type="button">たいせん</button>
+      <button id="btnTrial" class="menu-btn" type="button">とらいある</button>
+      <button id="btnSettings" class="menu-btn" type="button">せってい</button>
+    </div>
+  </div>
+
+  <!-- せっていモーダル（端末内オートセーブ管理・すべて48dp以上） -->
+  <div id="settingsModal" class="settings-modal" role="dialog" aria-label="せってい">
+    <div class="settings-card">
+      <div class="settings-title">せってい</div>
+      <button id="setSound" class="set-btn" type="button"><span>サウンド</span><span id="setSoundVal">ON</span></button>
+      <button id="setNod" class="set-btn" type="button"><span>うなずきフリップ</span><span id="setNodVal">ON</span></button>
+      <button id="setHaptics" class="set-btn" type="button"><span>バイブレーション</span><span id="setHapticsVal">ON</span></button>
+      <button id="setSens" class="set-btn" type="button"><span>顔操作感度</span><span id="setSensVal">中</span></button>
+      <button id="setReset" class="set-btn danger" type="button">セーブデータ初期化</button>
+      <button id="setClose" class="set-btn close" type="button">とじる</button>
+    </div>
   </div>
 
   <div id="banner" class="banner">
@@ -96,6 +190,7 @@
 
   <script src="core/face_pinball.js"></script>
   <script src="core/audio_fx.js"></script>
+  <script src="core/save_story.js"></script>
   <script src="game/worlds.js"></script>
   <script src="game/pinball_physics.js"></script>
   <script src="gl/rabbit_mascot.js"></script>

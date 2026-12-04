@@ -8,8 +8,10 @@
   var camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
   var scoreVal = document.getElementById('scoreVal');
   var bestVal = document.getElementById('bestVal');
+  var trialVal = document.getElementById('trialVal');
   var ballDots = document.getElementById('ballDots');
   var worldTag = document.getElementById('worldTag');
+  var btnMenu = document.getElementById('btnMenu');
   var btnFace = document.getElementById('btnFace');
   var btnAudio = document.getElementById('btnAudio');
   var banner = document.getElementById('banner');
@@ -19,12 +21,42 @@
   var camAgree = document.getElementById('camAgree');
   var camCancel = document.getElementById('camCancel');
 
+  var titleOverlay = document.getElementById('titleOverlay');
+  var titleMeta = document.getElementById('titleMeta');
+  var btnContinue = document.getElementById('btnContinue');
+  var btnStory = document.getElementById('btnStory');
+  var btnVs = document.getElementById('btnVs');
+  var btnTrial = document.getElementById('btnTrial');
+  var btnSettings = document.getElementById('btnSettings');
+  var settingsModal = document.getElementById('settingsModal');
+  var setSound = document.getElementById('setSound');
+  var setSoundVal = document.getElementById('setSoundVal');
+  var setNod = document.getElementById('setNod');
+  var setNodVal = document.getElementById('setNodVal');
+  var setHaptics = document.getElementById('setHaptics');
+  var setHapticsVal = document.getElementById('setHapticsVal');
+  var setSens = document.getElementById('setSens');
+  var setSensVal = document.getElementById('setSensVal');
+  var setReset = document.getElementById('setReset');
+  var setClose = document.getElementById('setClose');
+
   var renderer = null;
   try { renderer = window.NeonPinballRenderer.createRenderer(canvas, window.NeonPinballShaders); } catch (_) { renderer = null; }
   var fx = window.NeonPinballFX ? window.NeonPinballFX.createFX(fxCanvas) : null;
   var pinball = window.NeonPinballPhysics.createPinball();
   var audio = window.NeonPinballAudio.createAudio();
   var faceEngine = window.NeonPinballFace.createFacePinball({});
+  var storyMod = window.NeonTsukimoriStory;
+  var saveStore = storyMod ? storyMod.createSaveStore() : null;
+  var saveData = saveStore ? saveStore.load() : { storyStage: 0, clearedCount: 0, highScore: 0, trialBest: 0, vsWins: 0, endingSeen: false, settings: { sound: true, nodFlip: true, haptics: true, sensitivity: 1.0 } };
+  var cutscene = storyMod ? storyMod.createCutscenePlayer() : null;
+
+  var VS_WORLDS = [1, 2, 10, 18];
+  var screenMode = 'title'; // 'title' | 'cutscene' | 'play'
+  var gameMode = 'story';   // 'story' | 'vs' | 'trial'
+  var vsIdx = 0;
+  var trialTimer = 0;
+  var resetConfirm = false;
 
   var mediaStream = null;
   var faceCamActive = false;
@@ -39,13 +71,29 @@
   var pendingLaunch = false;
   var pendingNudgeX = 0;
 
+  if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
+
+  function persistSave() {
+    if (pinball.state.highScore > saveData.highScore) saveData.highScore = pinball.state.highScore;
+    if (saveStore) saveData = saveStore.save(saveData);
+    syncTitleMeta();
+  }
+
   function haptic(kind) {
+    if (saveData.settings && saveData.settings.haptics === false) return;
     if (window.NeonNativeHaptics && typeof window.NeonNativeHaptics.trigger === 'function') {
       try { window.NeonNativeHaptics.trigger(kind); return; } catch (_) {}
     }
     if (navigator && typeof navigator.vibrate === 'function') {
       var pat = kind === 'jackpot' ? [20, 16, 40] : (kind === 'bumper' ? 12 : 8);
       try { navigator.vibrate(pat); } catch (_) {}
+    }
+  }
+
+  function ensureAudioFromSetting() {
+    if (saveData.settings && saveData.settings.sound !== false && !audio.isEnabled()) {
+      audio.enable();
+      btnAudio.classList.add('on');
     }
   }
 
@@ -58,14 +106,124 @@
   }
   function hideBanner() { banner.classList.remove('show', 'interactive'); bannerTimer = 0; }
 
+  function setScreenMode(mode) {
+    screenMode = mode;
+    document.body.classList.toggle('in-title', mode === 'title');
+    document.body.classList.toggle('in-cutscene', mode === 'cutscene');
+    if (titleOverlay) titleOverlay.classList.toggle('hidden', mode !== 'title');
+    if (mode === 'title') {
+      activePointers.clear();
+      keys.left = keys.right = keys.plunge = false;
+      hideBanner();
+      syncTitleMeta();
+    }
+  }
+
+  function syncTitleMeta() {
+    if (!btnContinue || !titleMeta) return;
+    var hasCont = saveStore ? saveStore.hasContinue(saveData) : false;
+    btnContinue.classList.toggle('hidden', !hasCont);
+    if (hasCont) {
+      var parts = ['STAGE ' + ((saveData.storyStage % 24) + 1) + '/24'];
+      if (saveData.highScore > 0) parts.push('★ ' + saveData.highScore.toLocaleString());
+      if (saveData.vsWins > 0) parts.push('VS ' + saveData.vsWins + '勝');
+      if (saveData.trialBest > 0) parts.push('TRIAL ' + saveData.trialBest.toLocaleString());
+      titleMeta.textContent = parts.join('  ·  ');
+    } else {
+      titleMeta.textContent = '';
+    }
+  }
+
+  function syncSettingsUI() {
+    var s = saveData.settings || {};
+    if (setSoundVal) setSoundVal.textContent = s.sound !== false ? 'ON' : 'OFF';
+    if (setNodVal) setNodVal.textContent = s.nodFlip !== false ? 'ON' : 'OFF';
+    if (setHapticsVal) setHapticsVal.textContent = s.haptics !== false ? 'ON' : 'OFF';
+    if (setSensVal) {
+      var v = s.sensitivity || 1.0;
+      setSensVal.textContent = v < 0.9 ? '低' : (v > 1.15 ? '高' : '中');
+    }
+    if (setReset) setReset.textContent = resetConfirm ? '本当にもう一度タップで初期化' : 'セーブデータ初期化';
+  }
+
+  function formatTrialTime(sec) {
+    var s = Math.max(0, Math.ceil(sec));
+    var mm = String(Math.floor(s / 60)).padStart(2, '0');
+    var ss = String(s % 60).padStart(2, '0');
+    return mm + ':' + ss;
+  }
+
   function syncHUD() {
     var st = pinball.state;
     scoreVal.textContent = String(st.score).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    if (bestVal) bestVal.textContent = st.highScore > 0 ? ('★ ' + st.highScore.toLocaleString()) : '';
-    var html = '';
-    for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
-    ballDots.innerHTML = html;
+    if (bestVal) {
+      if (gameMode === 'trial') bestVal.textContent = saveData.trialBest > 0 ? ('TRIAL ★ ' + saveData.trialBest.toLocaleString()) : '90s TRIAL';
+      else if (gameMode === 'vs') bestVal.textContent = 'VS ' + (saveData.vsWins || 0) + '勝';
+      else bestVal.textContent = st.highScore > 0 ? ('★ ' + st.highScore.toLocaleString()) : '';
+    }
+    if (trialVal) {
+      trialVal.classList.toggle('show', gameMode === 'trial');
+      if (gameMode === 'trial') trialVal.textContent = formatTrialTime(trialTimer);
+    }
+    if (gameMode === 'trial') {
+      ballDots.innerHTML = '';
+    } else {
+      var html = '';
+      for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
+      ballDots.innerHTML = html;
+    }
     worldTag.textContent = st.world.name + ' ▸';
+  }
+
+  function startMode(mode, stageOverride) {
+    gameMode = mode;
+    ensureAudioFromSetting();
+    pinball.resetGame();
+    if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
+
+    if (mode === 'story') {
+      var stg = typeof stageOverride === 'number' ? stageOverride : 0;
+      pinball.setWorld(stg);
+      saveData.storyStage = pinball.state.worldIdx;
+      persistSave();
+      var sceneKey = (typeof stageOverride !== 'number' && storyMod) ? storyMod.getSceneForStage(stg) : null;
+      if (sceneKey && cutscene) {
+        setScreenMode('cutscene');
+        cutscene.start(sceneKey, function () {
+          setScreenMode('play');
+          syncHUD();
+          showBanner(pinball.state.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 1.2, false);
+        });
+      } else {
+        setScreenMode('play');
+        syncHUD();
+        showBanner(pinball.state.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 1.2, false);
+      }
+    } else if (mode === 'vs') {
+      vsIdx = 0;
+      pinball.setWorld(VS_WORLDS[vsIdx]);
+      setScreenMode('play');
+      syncHUD();
+      showBanner('VS DUEL', pinball.state.world.name, 1.2, false);
+    } else if (mode === 'trial') {
+      trialTimer = 90.0;
+      pinball.setWorld(0);
+      setScreenMode('play');
+      syncHUD();
+      showBanner('90s TRIAL', 'SCORE ATTACK', 1.2, false);
+    }
+  }
+
+  function finishTrial() {
+    pinball.state.gameOver = true;
+    var sc = pinball.state.score;
+    var isBest = sc > (saveData.trialBest || 0);
+    if (isBest) saveData.trialBest = sc;
+    persistSave();
+    audio.playJackpot();
+    haptic('jackpot');
+    syncHUD();
+    showBanner((isBest ? '★ ' : '') + sc.toLocaleString(), 'TIME UP · ↻', 0, true);
   }
 
   function resize() {
@@ -114,7 +272,7 @@
       blinkFlash = 0;
       faceEngine.reset();
       btnFace.classList.add('on');
-      if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
+      ensureAudioFromSetting();
     } catch (_) {
       stopTracks(stream);
       if (mySession === camSessionId) stopCamera();
@@ -131,11 +289,63 @@
     return { w: 128, h: 80, lum: lumBuf };
   }
 
-  // 1タップで8つの月世界盤面をシームレス切替！
+  // Title Menu & Settings Events
+  if (btnContinue) btnContinue.addEventListener('click', function () { startMode('story', saveData.storyStage || 0); });
+  if (btnStory) btnStory.addEventListener('click', function () { startMode('story'); });
+  if (btnVs) btnVs.addEventListener('click', function () { startMode('vs'); });
+  if (btnTrial) btnTrial.addEventListener('click', function () { startMode('trial'); });
+  if (btnSettings) btnSettings.addEventListener('click', function () {
+    resetConfirm = false;
+    syncSettingsUI();
+    settingsModal.classList.add('show');
+  });
+  if (setClose) setClose.addEventListener('click', function () { settingsModal.classList.remove('show'); });
+  if (setSound) setSound.addEventListener('click', function () {
+    saveData.settings.sound = saveData.settings.sound === false ? true : false;
+    if (saveData.settings.sound) { audio.enable(); btnAudio.classList.add('on'); }
+    else { audio.disable(); btnAudio.classList.remove('on'); }
+    persistSave(); syncSettingsUI();
+  });
+  if (setNod) setNod.addEventListener('click', function () {
+    saveData.settings.nodFlip = saveData.settings.nodFlip === false ? true : false;
+    persistSave(); syncSettingsUI();
+  });
+  if (setHaptics) setHaptics.addEventListener('click', function () {
+    saveData.settings.haptics = saveData.settings.haptics === false ? true : false;
+    persistSave(); syncSettingsUI();
+  });
+  if (setSens) setSens.addEventListener('click', function () {
+    var cur = saveData.settings.sensitivity || 1.0;
+    saveData.settings.sensitivity = cur < 0.9 ? 1.0 : (cur > 1.15 ? 0.75 : 1.35);
+    persistSave(); syncSettingsUI();
+  });
+  if (setReset) setReset.addEventListener('click', function () {
+    if (!resetConfirm) { resetConfirm = true; syncSettingsUI(); return; }
+    resetConfirm = false;
+    if (saveStore) saveData = saveStore.clear();
+    pinball.state.highScore = 0;
+    syncSettingsUI(); syncTitleMeta(); syncHUD();
+  });
+
+  if (btnMenu) btnMenu.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (gameMode === 'story') saveData.storyStage = pinball.state.worldIdx;
+    persistSave();
+    if (cutscene && cutscene.isPlaying()) cutscene.skip();
+    setScreenMode('title');
+  });
+
+  // 1タップで次の月世界盤面へシームレス切替！
   worldTag.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
-    pinball.nextWorld();
+    ensureAudioFromSetting();
+    if (gameMode === 'vs') {
+      vsIdx = (vsIdx + 1) % VS_WORLDS.length;
+      pinball.setWorld(VS_WORLDS[vsIdx]);
+    } else {
+      pinball.nextWorld();
+      if (gameMode === 'story') { saveData.storyStage = pinball.state.worldIdx; persistSave(); }
+    }
     audio.playWorldShift();
     haptic('bumper');
     syncHUD();
@@ -153,21 +363,30 @@
 
   btnAudio.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (audio.isEnabled()) { audio.disable(); btnAudio.classList.remove('on'); }
-    else { audio.enable(); btnAudio.classList.add('on'); }
+    if (audio.isEnabled()) {
+      audio.disable(); btnAudio.classList.remove('on');
+      saveData.settings.sound = false;
+    } else {
+      audio.enable(); btnAudio.classList.add('on');
+      saveData.settings.sound = true;
+    }
+    persistSave(); syncSettingsUI();
   });
 
   banner.addEventListener('click', function () {
-    if (pinball.state.gameOver) {
-      pinball.resetGame();
-      hideBanner();
-      syncHUD();
+    if (screenMode === 'play' && pinball.state.gameOver) {
+      startMode(gameMode, gameMode === 'story' ? pinball.state.worldIdx : undefined);
     }
   });
 
   canvas.addEventListener('pointerdown', function (e) {
-    if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
-    if (pinball.state.gameOver) { pinball.resetGame(); hideBanner(); syncHUD(); return; }
+    if (screenMode === 'title') return;
+    if (screenMode === 'cutscene' && cutscene) { cutscene.advance(); return; }
+    ensureAudioFromSetting();
+    if (pinball.state.gameOver) {
+      startMode(gameMode, gameMode === 'story' ? pinball.state.worldIdx : undefined);
+      return;
+    }
     var vw = window.innerWidth || 640, vh = window.innerHeight || 480;
     var isPlungerZone = pinball.state.balls.some(function (b) { return b.inLane; }) && (e.clientX > vw * 0.72 && e.clientY > vh * 0.55);
     activePointers.set(e.pointerId, {
@@ -185,6 +404,7 @@
     var pt = activePointers.get(e.pointerId);
     if (!pt) return;
     activePointers.delete(e.pointerId);
+    if (screenMode !== 'play') return;
     var dtMs = performance.now() - pt.downMs;
     var dx = e.clientX - pt.startX, dy = e.clientY - pt.startY;
     if (pinball.state.balls.some(function (b) { return b.inLane; }) && dtMs < 240 && Math.hypot(dx, dy) < 28) {
@@ -197,11 +417,16 @@
   window.addEventListener('pointercancel', onPointerEnd);
 
   window.addEventListener('keydown', function (e) {
+    if (screenMode === 'cutscene' && cutscene && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault(); cutscene.advance(); return;
+    }
+    if (screenMode !== 'play') return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'z' || e.key === 'Z') keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === '/' || e.key === 'm' || e.key === 'M') keys.right = true;
     if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); keys.plunge = true; }
     if (e.key === 'w' || e.key === 'W') { pinball.nextWorld(); syncHUD(); }
-    if (e.key === 'r' || e.key === 'R') { pinball.resetGame(); hideBanner(); syncHUD(); }
+    if (e.key === 'r' || e.key === 'R') { startMode(gameMode, gameMode === 'story' ? pinball.state.worldIdx : undefined); }
+    if (e.key === 'Escape') { persistSave(); setScreenMode('title'); }
   });
   window.addEventListener('keyup', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'z' || e.key === 'Z') keys.left = false;
@@ -211,11 +436,14 @@
 
   // 画面非表示で必ず完全停止（復帰だけでは絶対に自動再開しない）
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { stopCamera(); audio.disable(); btnAudio.classList.remove('on'); }
+    if (document.hidden) { persistSave(); stopCamera(); audio.disable(); btnAudio.classList.remove('on'); }
   });
-  window.addEventListener('pagehide', function () { stopCamera(); audio.disable(); });
+  window.addEventListener('pagehide', function () { persistSave(); stopCamera(); audio.disable(); });
 
+  syncSettingsUI();
+  syncTitleMeta();
   syncHUD();
+  setScreenMode('title');
 
   function handleEvents(evs) {
     var hudDirty = false;
@@ -229,7 +457,17 @@
       else if (ev.type === 'vs_block') { audio.playSlingshot(); haptic('bumper'); }
       else if (ev.type === 'vs_goal') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vs_concede') { audio.playBallLost(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'vs_victory' || ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'vs_victory') {
+        audio.playMultiball(); haptic('jackpot'); hudDirty = true;
+        saveData.vsWins = (saveData.vsWins || 0) + 1;
+        persistSave();
+        if (gameMode === 'vs') {
+          vsIdx = (vsIdx + 1) % VS_WORLDS.length;
+          pinball.setWorld(VS_WORLDS[vsIdx]);
+          showBanner('VS VICTORY!', pinball.state.world.name, 1.4, false);
+        }
+      }
+      else if (ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
       else if (ev.type === 'luno_ring') { if (audio.playLunoRing) audio.playLunoRing(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'yakumo_weak') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
@@ -239,16 +477,56 @@
       else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'moon_counter' || ev.type === 'table_grow' || ev.type === 'lunar_break') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'clutch_slow') { haptic('bumper'); }
-      else if (ev.type === 'world_shift') { audio.playWorldShift(); hudDirty = true; showBanner(ev.world.name, '', 0.9, false); }
+      else if (ev.type === 'world_shift') {
+        audio.playWorldShift(); hudDirty = true;
+        if (gameMode === 'story') {
+          var prevStage = saveData.storyStage || 0;
+          saveData.clearedCount = Math.max(saveData.clearedCount || 0, prevStage + 1);
+          saveData.storyStage = pinball.state.worldIdx;
+          if (prevStage === 23 && pinball.state.worldIdx === 0 && cutscene) {
+            saveData.endingSeen = true;
+            persistSave();
+            setScreenMode('cutscene');
+            cutscene.start('ending', function () { setScreenMode('title'); });
+          } else {
+            persistSave();
+            var interlude = storyMod ? storyMod.getSceneForStage(pinball.state.worldIdx) : null;
+            if (interlude && interlude !== 'prologue' && cutscene) {
+              setScreenMode('cutscene');
+              cutscene.start(interlude, function () {
+                setScreenMode('play');
+                showBanner(ev.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 1.1, false);
+              });
+            } else {
+              showBanner(ev.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 0.95, false);
+            }
+          }
+        } else {
+          showBanner(ev.world.name, '', 0.9, false);
+        }
+      }
       else if (ev.type === 'jackpot' || ev.type === 'bank_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'multiball') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'nudge') { audio.playNudge(); haptic('bumper'); }
-      else if (ev.type === 'ball_lost') { audio.playBallLost(); hudDirty = true; }
+      else if (ev.type === 'ball_lost') {
+        audio.playBallLost(); hudDirty = true;
+        if (gameMode === 'trial' && trialTimer > 0) {
+          pinball.state.ballsLeft = 3;
+          pinball.state.gameOver = false;
+        }
+      }
       else if (ev.type === 'game_over') {
-        audio.playBallLost();
-        hudDirty = true;
-        var star = (ev.score > 0 && ev.score >= pinball.state.highScore) ? '★ ' : '';
-        showBanner(star + ev.score.toLocaleString(), '↻', 0, true);
+        if (gameMode === 'trial' && trialTimer > 0) {
+          pinball.state.ballsLeft = 3;
+          pinball.state.gameOver = false;
+          pinball.state.balls = [{ x: 10.62, z: 16.5, vx: 0, vz: 0, inLane: true, stuckT: 0, lastX: 10.62, lastZ: 16.5, rampT: 0, elev: 0 }];
+        } else {
+          audio.playBallLost();
+          hudDirty = true;
+          persistSave();
+          var star = (ev.score > 0 && ev.score >= pinball.state.highScore) ? '★ ' : '';
+          showBanner(star + ev.score.toLocaleString(), '↻', 0, true);
+        }
       }
     }
     if (hudDirty) syncHUD();
@@ -265,61 +543,82 @@
       if (bannerTimer <= 0) hideBanner();
     }
 
-    var leftOn = keys.left, rightOn = keys.right, plungerHold = keys.plunge;
-    activePointers.forEach(function (pt) {
-      if (pt.plunger) plungerHold = true;
-      else if (pt.side === 'left') leftOn = true;
-      else rightOn = true;
-    });
-
-    // 電車対応の微細顔操作：普通の瞬きは完全無視、わずかな左右向きで独立フリッパー、長まばたき(0.36秒)でのみ発射！
-    if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.5);
-    var faceTilt = 0, moonCharge = 0, eyeHold = 0;
-    var faceLeft = false, faceRight = false;
-    if (faceCamActive) {
-      faceRadarAge += dt;
-      var frame = captureLuma();
-      if (frame) {
-        var fo = faceEngine.step(frame, camVideo, dt, now);
-        faceTilt = fo.tilt || 0;
-        moonCharge = fo.moonCharge || 0;
-        eyeHold = fo.eyeHold || 0;
-        if (faceTilt < -0.14) faceLeft = true;
-        if (faceTilt >  0.14) faceRight = true;
-        if (fo.nodFlip) {
-          if (faceTilt < -0.08) faceLeft = true;
-          else if (faceTilt > 0.08) faceRight = true;
-          else { faceLeft = true; faceRight = true; }
-        }
-        if (fo.longBlink && pinball.state.balls.some(function (b) { return b.inLane; })) {
-          pendingLaunch = true;
-          blinkFlash = 1.0;
-        }
-      }
+    if (screenMode === 'cutscene' && cutscene) {
+      cutscene.step(dt);
     }
 
-    var evs = pinball.step(dt, {
-      left: leftOn || faceLeft,
-      right: rightOn || faceRight,
-      plungerHold: plungerHold,
-      launchPulse: pendingLaunch,
-      nudgeX: pendingNudgeX,
-      gravTilt: faceCamActive ? faceTilt : 0,
-      moonCharge: faceCamActive ? moonCharge : 0
-    });
-    pendingLaunch = false;
-    pendingNudgeX = 0;
+    var leftOn = false, rightOn = false, plungerHold = false;
+    var faceTilt = 0, moonCharge = 0, eyeHold = 0;
+    var faceLeft = false, faceRight = false;
+    var evs = [];
 
-    handleEvents(evs);
-    audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.world.bgmRoot, pinball.state.combo, pinball.state.world.isBoss);
+    if (screenMode === 'play') {
+      leftOn = keys.left; rightOn = keys.right; plungerHold = keys.plunge;
+      activePointers.forEach(function (pt) {
+        if (pt.plunger) plungerHold = true;
+        else if (pt.side === 'left') leftOn = true;
+        else rightOn = true;
+      });
+
+      if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.5);
+      if (faceCamActive) {
+        faceRadarAge += dt;
+        var frame = captureLuma();
+        if (frame) {
+          var fo = faceEngine.step(frame, camVideo, dt, now);
+          var sens = (saveData.settings && saveData.settings.sensitivity) || 1.0;
+          faceTilt = Math.max(-1, Math.min(1, (fo.tilt || 0) * sens));
+          moonCharge = fo.moonCharge || 0;
+          eyeHold = fo.eyeHold || 0;
+          if (faceTilt < -0.14) faceLeft = true;
+          if (faceTilt >  0.14) faceRight = true;
+          if (fo.nodFlip && (!saveData.settings || saveData.settings.nodFlip !== false)) {
+            if (faceTilt < -0.08) faceLeft = true;
+            else if (faceTilt > 0.08) faceRight = true;
+            else { faceLeft = true; faceRight = true; }
+          }
+          if (fo.longBlink && pinball.state.balls.some(function (b) { return b.inLane; })) {
+            pendingLaunch = true;
+            blinkFlash = 1.0;
+          }
+        }
+      }
+
+      if (gameMode === 'trial' && !pinball.state.gameOver) {
+        var prevSec = Math.ceil(trialTimer);
+        trialTimer = Math.max(0, trialTimer - dt);
+        if (Math.ceil(trialTimer) !== prevSec && trialVal) trialVal.textContent = formatTrialTime(trialTimer);
+        if (trialTimer <= 0) finishTrial();
+      }
+
+      evs = pinball.step(dt, {
+        left: leftOn || faceLeft,
+        right: rightOn || faceRight,
+        plungerHold: plungerHold,
+        launchPulse: pendingLaunch,
+        nudgeX: pendingNudgeX,
+        gravTilt: faceCamActive ? faceTilt : 0,
+        moonCharge: faceCamActive ? moonCharge : 0
+      });
+      pendingLaunch = false;
+      pendingNudgeX = 0;
+
+      handleEvents(evs);
+      audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.world.bgmRoot, pinball.state.combo, pinball.state.world.isBoss);
+    } else {
+      // タイトル画面・カットシーン中も3D月光盤面とコロをライブ描画し続ける！
+      pinball.state.time += dt;
+      audio.setState(false, true, pinball.state.world.bgmRoot, 0, false);
+    }
 
     var rs = pinball.getRenderState();
     var cam = renderer ? renderer.render(rs, dt) : null;
     if (fx) {
-      fx.spawnFromEvents(evs, cam);
+      if (evs.length) fx.spawnFromEvents(evs, cam);
       var radarAlpha = faceRadarAge < 4.0 ? 1.0 : Math.max(0, 1.0 - (faceRadarAge - 4.0) * 0.8);
+      var csState = (screenMode === 'cutscene' && cutscene) ? cutscene.getState() : null;
       fx.render(rs, cam, dt, {
-        on: faceCamActive,
+        on: screenMode === 'play' && faceCamActive,
         videoEl: camVideo,
         tilt: faceTilt,
         left: faceLeft,
@@ -327,7 +626,7 @@
         blinkFlash: blinkFlash,
         eyeHold: eyeHold,
         radarAlpha: radarAlpha
-      });
+      }, csState, saveData);
     }
   }
 
