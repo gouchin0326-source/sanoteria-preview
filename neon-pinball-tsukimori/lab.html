@@ -55,6 +55,25 @@
       padding: 3px 8px; border-radius: 999px; background: rgba(4, 10, 26, 0.72);
       color: rgba(220, 245, 255, 0.85); pointer-events: none;
     }
+    .card.expanded {
+      grid-column: 1 / -1;
+      border-color: rgba(255, 228, 120, 0.65);
+      box-shadow: 0 0 32px rgba(80, 210, 255, 0.22);
+    }
+    .card.expanded .stage { aspect-ratio: 16 / 10; min-height: 360px; max-height: 70vh; }
+    .subbar {
+      display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px;
+      background: rgba(6, 14, 34, 0.88); border-top: 1px solid rgba(120, 218, 255, 0.16);
+      align-items: center;
+    }
+    .mbtn {
+      min-height: 34px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(130, 224, 255, 0.36); background: rgba(14, 28, 60, 0.78);
+      color: #dff6ff; font: 700 11px/1 inherit; letter-spacing: 0.04em;
+    }
+    .mbtn.on {
+      border-color: #ffe478; background: linear-gradient(135deg, #9a6d14, #205288); color: #fffbe6;
+    }
     .card-foot { padding: 10px 14px 12px; font-size: 12px; line-height: 1.55; color: rgba(215, 240, 255, 0.88); }
     .card-foot b { color: #ffe47c; }
   </style>
@@ -91,19 +110,27 @@
         </div>
       </section>
 
-      <!-- 2) WebGL2 本物の3Dフィギュア (SDF レイマーチング) -->
-      <section class="card">
+      <!-- 2) WebGL2 本物の3Dフィギュア (高精細 SDF レイマーチング) -->
+      <section class="card expanded" id="card2">
         <div class="card-head">
-          <div class="card-title">② 本物の3Dフィギュア (WebGL2 数式3D)</div>
-          <span class="badge">画像 0 KB · 約 6 KB · 360°回転</span>
+          <div class="card-title">② 高精細3Dフィギュア (WebGL2 数式3D · 画像0KB)</div>
+          <span class="badge" id="badge2">画像 0 KB · 高精細3D · AO+影+床反射</span>
         </div>
         <div class="stage" id="stage2">
           <canvas id="c2"></canvas>
-          <span class="hint">ドラッグで360°ぐるぐる回転！</span>
+          <span class="hint">ドラッグで360°回転 · ホイール/ピンチでズーム</span>
+        </div>
+        <div class="subbar">
+          <button id="camFront" class="mbtn on" type="button">正面</button>
+          <button id="camFace" class="mbtn" type="button">顔アップ</button>
+          <button id="camBack" class="mbtn" type="button">背面・尻尾</button>
+          <button id="togSpin2" class="mbtn on" type="button">自動回転: ON</button>
+          <button id="togDetail2" class="mbtn on" type="button">造形: 高精細(新)</button>
+          <button id="togExpand2" class="mbtn on" type="button">縮小 ⤡</button>
         </div>
         <div class="card-foot">
-          <b>仕組み：</b>画像ファイルゼロ！盤面と同じWebGL2の3D数式(SDF)で造形。後ろ姿も銀玉の鏡面反射も本物の3D。<br>
-          <b>向いている場所：</b>3Dピンボール盤面で8方向・360°動き回るマスコット。
+          <b>仕組み：</b>画像ファイルゼロ！多層アニメ瞳・まばたき・笑顔＆前歯・真鍮ゴーグル・工具ベルト＆スパナ・黄金葉脈翼・発光三日月尻尾・AO・ソフト影・鏡面床反射まで全てWebGL2数式で実時間3D造形。<br>
+          <b>向いている場所：</b>3Dピンボール盤面で360°動き回る主役＆フィギュア観賞。
         </div>
       </section>
 
@@ -301,34 +328,107 @@
     g1.restore();
   }
 
-  // ===== ② WebGL2 本物の3Dフィギュア (SDF レイマーチング・画像0KB!) =====
+  // ===== ② WebGL2 本物の3Dフィギュア (高精細 SDF レイマーチング・画像0KB!) =====
   var c2 = document.getElementById('c2');
   var gl2 = c2.getContext('webgl2', { antialias: false });
-  var rotY = 0.25, rotX = 0.12, drag2 = false, lx2 = 0, ly2 = 0;
+  var rotY = 0.24, rotX = 0.08, camDist = 3.62, camTargetY = -0.10;
+  var tgtRotY = rotY, tgtRotX = rotX, tgtDist = camDist, tgtTargetY = camTargetY;
+  var autoSpin2 = true, highDetail2 = true;
+  var drag2 = false, lx2 = 0, ly2 = 0, pointers2 = {}, pinchDist0 = 0;
   var st2 = document.getElementById('stage2');
-  st2.addEventListener('pointerdown', function (e) { drag2 = true; lx2 = e.clientX; ly2 = e.clientY; st2.setPointerCapture(e.pointerId); });
+
+  st2.addEventListener('pointerdown', function (e) {
+    pointers2[e.pointerId] = { x: e.clientX, y: e.clientY };
+    st2.setPointerCapture(e.pointerId);
+    var keys = Object.keys(pointers2);
+    if (keys.length === 1) {
+      drag2 = true; lx2 = e.clientX; ly2 = e.clientY;
+    } else if (keys.length === 2) {
+      drag2 = false;
+      var a = pointers2[keys[0]], b = pointers2[keys[1]];
+      pinchDist0 = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
   st2.addEventListener('pointermove', function (e) {
+    if (!pointers2[e.pointerId]) return;
+    pointers2[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var keys = Object.keys(pointers2);
+    if (keys.length === 2) {
+      var a = pointers2[keys[0]], b = pointers2[keys[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist0 > 10) {
+        tgtDist = Math.max(1.55, Math.min(4.6, tgtDist * (pinchDist0 / Math.max(10, d))));
+        camDist = tgtDist;
+      }
+      pinchDist0 = d;
+      return;
+    }
     if (!drag2) return;
-    rotY += (e.clientX - lx2) * 0.014;
-    rotX = Math.max(-0.55, Math.min(0.65, rotX + (e.clientY - ly2) * 0.01));
+    tgtRotY += (e.clientX - lx2) * 0.013;
+    tgtRotX = Math.max(-0.55, Math.min(0.68, tgtRotX + (e.clientY - ly2) * 0.009));
+    rotY = tgtRotY; rotX = tgtRotX;
     lx2 = e.clientX; ly2 = e.clientY;
   });
-  st2.addEventListener('pointerup', function () { drag2 = false; });
+  function endPtr2(e) { delete pointers2[e.pointerId]; if (Object.keys(pointers2).length === 0) drag2 = false; }
+  st2.addEventListener('pointerup', endPtr2);
+  st2.addEventListener('pointercancel', endPtr2);
+  st2.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    tgtDist = Math.max(1.55, Math.min(4.6, tgtDist + e.deltaY * 0.0018));
+  }, { passive: false });
+
+  function setCamPreset(mode) {
+    ['camFront', 'camFace', 'camBack'].forEach(function (id) {
+      document.getElementById(id).classList.toggle('on', id === mode);
+    });
+    if (mode === 'camFront') {
+      tgtRotY = 0.24; tgtRotX = 0.08; tgtDist = 3.62; tgtTargetY = -0.10;
+    } else if (mode === 'camFace') {
+      tgtRotY = 0.14; tgtRotX = 0.05; tgtDist = 1.92; tgtTargetY = 0.36;
+      autoSpin2 = false; syncSpinBtn();
+    } else if (mode === 'camBack') {
+      tgtRotY = Math.PI - 0.38; tgtRotX = 0.12; tgtDist = 3.62; tgtTargetY = -0.10;
+      autoSpin2 = false; syncSpinBtn();
+    }
+  }
+  function syncSpinBtn() {
+    var b = document.getElementById('togSpin2');
+    b.classList.toggle('on', autoSpin2);
+    b.textContent = autoSpin2 ? '自動回転: ON' : '自動回転: OFF';
+  }
+  document.getElementById('camFront').onclick = function () { setCamPreset('camFront'); };
+  document.getElementById('camFace').onclick = function () { setCamPreset('camFace'); };
+  document.getElementById('camBack').onclick = function () { setCamPreset('camBack'); };
+  document.getElementById('togSpin2').onclick = function () { autoSpin2 = !autoSpin2; syncSpinBtn(); };
+  document.getElementById('togDetail2').onclick = function () {
+    highDetail2 = !highDetail2;
+    this.classList.toggle('on', highDetail2);
+    this.textContent = highDetail2 ? '造形: 高精細(新)' : '造形: 軽量(旧)';
+    document.getElementById('badge2').textContent = highDetail2
+      ? '画像 0 KB · 高精細3D · AO+影+床反射'
+      : '画像 0 KB · 軽量版(旧) · 約6KB';
+  };
+  document.getElementById('togExpand2').onclick = function () {
+    var card = document.getElementById('card2');
+    var exp = card.classList.toggle('expanded');
+    this.classList.toggle('on', exp);
+    this.textContent = exp ? '縮小 ⤡' : '拡大 ⤢';
+  };
 
   var VERT = '#version 300 es\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 vUv;void main(){vUv=P[gl_VertexID]*0.5+0.5;gl_Position=vec4(P[gl_VertexID],0,1);}';
-  var FRAG_3D = `#version 300 es
+
+  // 旧・軽量プロトタイプ（比較用）
+  var FRAG_3D_LITE = `#version 300 es
   precision highp float;
   in vec2 vUv; out vec4 fragColor;
-  uniform vec2 uRes; uniform float uTime; uniform float uRotY; uniform float uRotX; uniform int uAct;
+  uniform vec2 uRes; uniform float uTime; uniform float uRotY; uniform float uRotX;
+  uniform float uDist; uniform float uTargetY; uniform int uAct;
   mat2 R(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
   float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
   float sdEll(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.)/max(k1,1e-4);}
   float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
   float sdTor(vec3 p,vec2 t){vec2 q=vec2(length(p.xz)-t.x,p.y);return length(q)-t.y;}
-
   vec2 opU(vec2 a, vec2 b){ return a.x < b.x ? a : b; }
-
-  // マテリアルID: 1=紺ファー, 2=クリーム, 3=赤スカーフ, 4=真鍮金, 5=シアンレンズ, 6=黒目, 7=銀玉クローム, 8=ティール飛膜, 9=発光三日月尻尾, 10=ピンク内耳, 11=床
   vec2 map(vec3 p) {
     vec2 res = vec2(p.y + 1.08, 11.0);
     vec3 q = p;
@@ -336,105 +436,49 @@
     q.y -= hop;
     if (uAct == 2) q.xz *= R(uTime * 5.2);
     if (uAct == 1) { q.zy *= R(0.22); q.z += 0.14; }
-
-    // 胴体＆お腹
     float body = sdEll(q - vec3(0., -0.32, 0.), vec3(0.46, 0.52, 0.40));
     float head = sdEll(q - vec3(0., 0.34, 0.03), vec3(0.52, 0.44, 0.45));
     float cheekL = sdEll(q - vec3(-0.30, 0.22, 0.24), vec3(0.24, 0.18, 0.22));
     float cheekR = sdEll(q - vec3( 0.30, 0.22, 0.24), vec3(0.24, 0.18, 0.22));
     float fur = smin(body, smin(head, min(cheekL, cheekR), 0.12), 0.14);
-
-    // 大きな丸耳（左右）
     vec3 pe = q; pe.x = abs(pe.x);
     vec3 ep = pe - vec3(0.36, 0.72, -0.02); ep.xy *= R(-0.38);
-    float ear = sdEll(ep, vec3(0.18, 0.28, 0.11));
-    fur = smin(fur, ear, 0.06);
-    float innerEar = sdEll(ep - vec3(0., 0., 0.07), vec3(0.10, 0.18, 0.06));
+    fur = smin(fur, sdEll(ep, vec3(0.18, 0.28, 0.11)), 0.06);
     res = opU(res, vec2(fur, 1.0));
-    res = opU(res, vec2(innerEar, 10.0));
-
-    // クリーム顔＆お腹
-    float belly = sdEll(q - vec3(0., -0.34, 0.15), vec3(0.33, 0.38, 0.30));
-    float muzzle = sdEll(q - vec3(0., 0.20, 0.24), vec3(0.38, 0.25, 0.28));
-    res = opU(res, vec2(min(belly, muzzle), 2.0));
-
-    // 赤いマフラー（首輪＋なびき尾）
+    res = opU(res, vec2(sdEll(ep - vec3(0., 0., 0.07), vec3(0.10, 0.18, 0.06)), 10.0));
+    res = opU(res, vec2(min(sdEll(q - vec3(0., -0.34, 0.15), vec3(0.33, 0.38, 0.30)), sdEll(q - vec3(0., 0.20, 0.24), vec3(0.38, 0.25, 0.28))), 2.0));
     float scarf = sdTor(q - vec3(0., -0.02, 0.02), vec2(0.34, 0.10));
-    vec3 st = q - vec3(-0.42, -0.05 + sin(uTime * 6.0) * 0.06, -0.22);
-    st.xy *= R(0.25);
-    scarf = smin(scarf, sdEll(st, vec3(0.34, 0.09, 0.10)), 0.08);
-    res = opU(res, vec2(scarf, 3.0));
-
-    // 額の真鍮ゴーグル＋シアンレンズ
+    vec3 st = q - vec3(-0.42, -0.05 + sin(uTime * 6.0) * 0.06, -0.22); st.xy *= R(0.25);
+    res = opU(res, vec2(smin(scarf, sdEll(st, vec3(0.34, 0.09, 0.10)), 0.08), 3.0));
     vec3 gp = pe - vec3(0.19, 0.62, 0.32); gp.yz *= R(-0.38);
-    float gRing = sdTor(gp.xzy, vec2(0.15, 0.042));
-    float gLens = sdEll(gp - vec3(0., 0., 0.01), vec3(0.13, 0.13, 0.045));
-    float strap = sdTor(q - vec3(0., 0.56, 0.02), vec2(0.46, 0.04));
-    res = opU(res, vec2(min(gRing, strap), 4.0));
-    res = opU(res, vec2(gLens, 5.0));
-
-    // 大きなツヤツヤ瞳＆鼻
-    float eye = length(pe - vec3(0.18, 0.30, 0.43)) - 0.105;
-    float nose = length(q - vec3(0., 0.23, 0.51)) - 0.045;
-    res = opU(res, vec2(eye, 6.0));
-    res = opU(res, vec2(nose, 10.0));
-
-    // 左右ティール飛膜翼（羽ばたく！）
-    vec3 wp = pe - vec3(0.56, -0.18, -0.12);
-    wp.xy *= R(0.3 + sin(uTime * (uAct == 2 ? 16.0 : 6.0)) * 0.18);
-    float wing = sdEll(wp, vec3(0.34, 0.26, 0.04));
-    res = opU(res, vec2(wing, 8.0));
-
-    // 黄金三日月尻尾（後ろでフワッと揺れる！）
-    vec3 tp = q - vec3(-0.35, -0.10, -0.58);
-    tp.xz *= R(sin(uTime * 4.0) * 0.22);
-    float tailOuter = sdTor(tp.xzy, vec2(0.46, 0.14));
-    float tailCut = length(tp - vec3(0.28, 0.12, 0.)) - 0.44;
-    float tail = max(tailOuter, -tailCut);
-    res = opU(res, vec2(tail, 9.0));
-
-    // 胸に抱えた鏡面クローム銀玉＆小さな手足！
-    float orb = length(q - vec3(0.12, -0.22, 0.54)) - 0.24;
-    res = opU(res, vec2(orb, 7.0));
-    float handL = sdCap(q, vec3(-0.34, -0.18, 0.14), vec3(-0.10, -0.22, 0.42), 0.085);
-    float handR = sdCap(q, vec3( 0.36, -0.18, 0.14), vec3( 0.32, -0.22, 0.46), 0.085);
-    float footL = sdEll(q - vec3(-0.22, -0.82, 0.08 + sin(uTime * 8.0) * 0.05), vec3(0.13, 0.09, 0.18));
-    float footR = sdEll(q - vec3( 0.22, -0.82, 0.08 - sin(uTime * 8.0) * 0.05), vec3(0.13, 0.09, 0.18));
-    res = opU(res, vec2(min(min(handL, handR), min(footL, footR)), 1.0));
+    res = opU(res, vec2(min(sdTor(gp.xzy, vec2(0.15, 0.042)), sdTor(q - vec3(0., 0.56, 0.02), vec2(0.46, 0.04))), 4.0));
+    res = opU(res, vec2(sdEll(gp - vec3(0., 0., 0.01), vec3(0.13, 0.13, 0.045)), 5.0));
+    res = opU(res, vec2(length(pe - vec3(0.18, 0.30, 0.43)) - 0.105, 6.0));
+    res = opU(res, vec2(length(q - vec3(0., 0.23, 0.51)) - 0.045, 10.0));
+    vec3 wp = pe - vec3(0.56, -0.18, -0.12); wp.xy *= R(0.3 + sin(uTime * 6.0) * 0.18);
+    res = opU(res, vec2(sdEll(wp, vec3(0.34, 0.26, 0.04)), 8.0));
+    vec3 tp = q - vec3(-0.35, -0.10, -0.58); tp.xz *= R(sin(uTime * 4.0) * 0.22);
+    res = opU(res, vec2(max(sdTor(tp.xzy, vec2(0.46, 0.14)), -(length(tp - vec3(0.28, 0.12, 0.)) - 0.44)), 9.0));
+    res = opU(res, vec2(length(q - vec3(0.12, -0.22, 0.54)) - 0.24, 7.0));
+    res = opU(res, vec2(min(min(sdCap(q, vec3(-0.34, -0.18, 0.14), vec3(-0.10, -0.22, 0.42), 0.085), sdCap(q, vec3(0.36, -0.18, 0.14), vec3(0.32, -0.22, 0.46), 0.085)), min(sdEll(q - vec3(-0.22, -0.82, 0.08), vec3(0.13, 0.09, 0.18)), sdEll(q - vec3(0.22, -0.82, 0.08), vec3(0.13, 0.09, 0.18)))), 1.0));
     return res;
   }
-
-  vec3 calcNorm(vec3 p){
-    vec2 e=vec2(0.002,-0.002);
-    return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
-  }
-
+  vec3 calcNorm(vec3 p){ vec2 e=vec2(0.002,-0.002); return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x); }
   void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-    vec3 ro = vec3(0., 0.15, 2.75);
+    vec3 ro = vec3(0.0, 0.12, uDist);
     vec3 rd = normalize(vec3(uv, -1.65));
     ro.yz *= R(uRotX); rd.yz *= R(uRotX);
     ro.xz *= R(uRotY); rd.xz *= R(uRotY);
-
+    ro.y += uTargetY;
     vec3 bg = mix(vec3(0.02, 0.04, 0.11), vec3(0.07, 0.14, 0.30), clamp(vUv.y, 0., 1.));
     float t = 0.0, mat = -1.0;
-    for (int i = 0; i < 72; i++) {
-      vec2 h = map(ro + rd * t);
-      if (h.x < 0.0025) { mat = h.y; break; }
-      t += h.x * 0.85;
-      if (t > 12.0) break;
-    }
-
+    for (int i = 0; i < 68; i++) { vec2 h = map(ro + rd * t); if (h.x < 0.0025) { mat = h.y; break; } t += h.x * 0.85; if (t > 12.0) break; }
     vec3 col = bg;
     if (mat > 0.0) {
-      vec3 p = ro + rd * t;
-      vec3 n = calcNorm(p);
-      vec3 lDir = normalize(vec3(0.6, 0.85, 0.7));
-      float diff = max(0., dot(n, lDir));
-      float rim = pow(1. - max(0., dot(n, -rd)), 2.8);
-      float spec = pow(max(0., dot(reflect(-lDir, n), -rd)), 28.0);
-      vec3 base = vec3(0.20, 0.30, 0.52);
-      float metallic = 0.0, emissive = 0.0;
+      vec3 p = ro + rd * t, n = calcNorm(p), lDir = normalize(vec3(0.6, 0.85, 0.7));
+      float diff = max(0., dot(n, lDir)), rim = pow(1. - max(0., dot(n, -rd)), 2.8), spec = pow(max(0., dot(reflect(-lDir, n), -rd)), 28.0);
+      vec3 base = vec3(0.20, 0.30, 0.52); float metallic = 0.0, emissive = 0.0;
       if (mat == 2.0) base = vec3(0.97, 0.90, 0.76);
       else if (mat == 3.0) base = vec3(0.90, 0.22, 0.18);
       else if (mat == 4.0) { base = vec3(0.95, 0.74, 0.24); metallic = 0.7; }
@@ -446,38 +490,526 @@
       else if (mat == 10.0) base = vec3(0.95, 0.62, 0.58);
       else if (mat == 11.0) {
         float g = smoothstep(0.06, 0.0, abs(fract(p.x * 1.2) - 0.5)) + smoothstep(0.06, 0.0, abs(fract(p.z * 1.2) - 0.5));
-        float sh = smoothstep(0.2, 0.9, length(p.xz));
-        base = mix(vec3(0.03, 0.07, 0.18), vec3(0.14, 0.45, 0.68), g * 0.25) * (0.45 + 0.55 * sh);
+        base = mix(vec3(0.03, 0.07, 0.18), vec3(0.14, 0.45, 0.68), g * 0.25) * (0.45 + 0.55 * smoothstep(0.2, 0.9, length(p.xz)));
       }
       vec3 envRefl = mix(vec3(0.12, 0.24, 0.52), vec3(0.82, 0.96, 1.0), clamp(reflect(rd, n).y * 0.5 + 0.5, 0., 1.));
       col = base * (0.34 + 0.76 * diff) + mix(vec3(0.45, 0.88, 1.0), vec3(1.0, 0.9, 0.55), 0.35) * rim * 0.55 + vec3(1.0) * spec * (0.35 + metallic * 0.9) + base * emissive;
       col = mix(col, envRefl + vec3(1.0) * spec * 1.2, metallic * 0.68);
       col = mix(col, bg, smoothstep(5.0, 11.5, t));
     }
-    col = pow(col / (1.0 + col * 0.35), vec3(1.0 / 1.15));
+    fragColor = vec4(pow(col / (1.0 + col * 0.35), vec3(1.0 / 1.15)), 1.0);
+  }`;
+
+  // 新・高精細 商業フィギュア品質 3D コロ (Amiibo / Switch造形クオリティ・画像 0 KB!)
+  var FRAG_3D_HD = `#version 300 es
+  precision highp float;
+  in vec2 vUv; out vec4 fragColor;
+  uniform vec2 uRes; uniform float uTime; uniform float uRotY; uniform float uRotX;
+  uniform float uDist; uniform float uTargetY; uniform int uAct;
+
+  mat2 R(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+  float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+  float smax(float a, float b, float k){ return -smin(-a, -b, k); }
+  float sdEll(vec3 p, vec3 r){ float k0 = length(p / r), k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-4); }
+  float sdCap(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0); return length(pa - ba * h) - r; }
+  float sdTor(vec3 p, vec2 t){ vec2 q = vec2(length(p.xz) - t.x, p.y); return length(q) - t.y; }
+  float sdRBox(vec3 p, vec3 b, float r){ vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
+  vec2 opU(vec2 a, vec2 b){ return a.x < b.x ? a : b; }
+
+  // 共通ポーズ座標変換（本体 q と 独立首傾げ頭 qh）
+  void poseCoords(vec3 p, out vec3 q, out vec3 qh, out float sp, out bool isThrow) {
+    q = p;
+    sp = uAct == 1 ? fract(uTime * 0.72) : 0.0;
+    isThrow = uAct == 1 && sp >= 0.52;
+    if (uAct == 0) {
+      q.y -= sin(uTime * 3.2) * 0.04;
+      q.xy *= R(sin(uTime * 2.0) * 0.032);
+    } else if (uAct == 1) {
+      if (!isThrow) {
+        float k = sp / 0.52;
+        q.y += 0.09 * sin(k * 3.14159);
+        q.zy *= R(0.24);
+        q.z -= (k - 0.35) * 0.18;
+      } else {
+        float k = (sp - 0.52) / 0.48;
+        q.y -= sin(k * 3.14159) * 0.28;
+        q.zy *= R(-0.18 * sin(k * 3.14159));
+      }
+    } else {
+      q.y -= abs(sin(uTime * 8.6)) * 0.26;
+      q.xz *= R(uTime * 4.4);
+      q.xy *= R(sin(uTime * 8.6) * 0.09);
+    }
+    qh = q - vec3(0.0, 0.36, 0.01);
+    qh.xy *= R(sin(uTime * 2.2) * 0.045);
+    qh.yz *= R(sin(uTime * 3.2 - 0.6) * 0.030);
+    qh += vec3(0.0, 0.36, 0.01);
+  }
+
+  // マテリアルID:
+  // 1=ファー本体(紺+クリーム+チーク+笑顔ライン), 3=赤スカーフ, 4=真鍮ゴールド,
+  // 5=シアン水晶レンズ, 6=多層アニメ瞳, 7=クローム銀玉＆スパナ, 8=黄金葉脈ティール翼,
+  // 9=発光三日月コア, 10=ピンク内耳, 11=月光ガラス床, 12=笑顔口内, 13=かわいい前歯,
+  // 14=ピンク茶鼻, 15=曲線まつ毛, 16=茶革ベルト＆ポーチ, 17=肉球手足, 18=必殺星屑
+  vec2 mapChar(vec3 p) {
+    vec3 q, qh; float sp; bool isThrow;
+    poseCoords(p, q, qh, sp, isThrow);
+
+    float bound = length(p - vec3(0.0, 0.0, -0.05)) - 1.78;
+    if (bound > 0.22) return vec2(bound, 0.0);
+
+    vec3 pe = q; pe.x = abs(pe.x);
+    vec3 qhe = qh; qhe.x = abs(qhe.x);
+
+    // === 頭・ふっくら頬・頭頂毛房・立体モモンガ耳 ===
+    float cranium = sdEll(qh - vec3(0.0, 0.42, -0.02), vec3(0.45, 0.40, 0.42));
+    float cheeks = sdEll(qhe - vec3(0.24, 0.24, 0.14), vec3(0.25, 0.19, 0.24));
+    float muzzle = sdEll(qh - vec3(0.0, 0.21, 0.31), vec3(0.18, 0.13, 0.16));
+    float head = smin(cranium, smin(cheeks, muzzle, 0.10), 0.12);
+
+    float tuftC = sdCap(qh, vec3(0.0, 0.77, 0.02), vec3(-0.04, 0.90, -0.04), 0.050);
+    float tuftS = sdCap(qhe, vec3(0.11, 0.75, 0.01), vec3(0.20, 0.85, -0.05), 0.040);
+    float cheekTuft = sdCap(qhe, vec3(0.41, 0.23, 0.06), vec3(0.51, 0.18, 0.01), 0.042);
+    head = smin(head, min(min(tuftC, tuftS), cheekTuft), 0.045);
+
+    vec3 ep = qhe - vec3(0.35, 0.72, -0.05);
+    ep.xy *= R(-0.34); ep.yz *= R(0.16);
+    float outerEar = sdEll(ep, vec3(0.175, 0.265, 0.095));
+    float earCup = sdEll(ep - vec3(0.0, -0.01, 0.10), vec3(0.118, 0.188, 0.075));
+    outerEar = smax(outerEar, -earCup, 0.025);
+    head = smin(head, outerEar, 0.05);
+    float innerEar = sdEll(ep - vec3(0.0, -0.015, 0.045), vec3(0.108, 0.178, 0.042));
+
+    // === 胴体・太もも・腕 ===
+    float torso = sdEll(q - vec3(0.0, -0.35, -0.02), vec3(0.39, 0.45, 0.34));
+    float thighs = sdEll(pe - vec3(0.17, -0.68, 0.02), vec3(0.155, 0.19, 0.165));
+    float fur = smin(smin(head, torso, 0.08), thighs, 0.07);
+
+    // ニコッと上がった笑顔の口元（口角が上にカーブ！）
+    vec3 mp = qh - vec3(0.0, 0.168, 0.452);
+    mp.y -= mp.x * mp.x * 2.2;
+    float mouthCut = sdEll(mp, vec3(0.082, 0.036, 0.055));
+    fur = smax(fur, -mouthCut, 0.012);
+
+    vec3 rHandPos = uAct == 1
+      ? (!isThrow ? vec3(-0.22, -0.14, 0.36) : vec3(-0.46, 0.14, 0.34))
+      : vec3(-0.56, 0.02 + sin(uTime * 3.8) * 0.04, 0.18);
+    vec3 lHandPos = uAct == 1
+      ? (!isThrow ? vec3(0.22, -0.14, 0.36) : vec3(0.56, 0.10, 0.08))
+      : vec3(0.60, 0.08 - sin(uTime * 3.8) * 0.04, 0.08);
+    float armR = sdCap(q, vec3(-0.30, -0.14, 0.04), rHandPos, 0.074);
+    float armL = sdCap(q, vec3( 0.30, -0.14, 0.04), lHandPos, 0.074);
+    fur = smin(fur, min(armR, armL), 0.05);
+
+    // ふわふわ巨大三日月尻尾（外側の紺ファーが黄金三日月を包む造形！）
+    vec3 tp = q - vec3(0.14, -0.54, -0.32);
+    tp.xz *= R(sin(uTime * 3.8) * 0.15 + (uAct == 2 ? sin(uTime * 12.0) * 0.18 : 0.0));
+    tp.xy *= R(0.10 + sin(uTime * 2.6) * 0.05);
+    float t1 = sdEll(tp - vec3(0.20, 0.00, -0.12), vec3(0.22, 0.20, 0.17));
+    float t2 = sdEll(tp - vec3(0.46, 0.16, -0.14), vec3(0.24, 0.25, 0.17));
+    float t3 = sdEll(tp - vec3(0.52, 0.42, -0.12), vec3(0.20, 0.22, 0.15));
+    float t4 = sdEll(tp - vec3(0.34, 0.58, -0.10), vec3(0.14, 0.14, 0.12));
+    float tailFur = smin(smin(t1, t2, 0.11), smin(t3, t4, 0.10), 0.10);
+    // 尻尾の中央を少し凹ませて発光三日月が正面・背面どちらからも鮮やかに輝く！
+    vec3 mc = tp - vec3(0.39, 0.28, -0.13);
+    mc.xy *= R(-0.28);
+    float moonCarve = sdEll(mc - vec3(-0.02, 0.0, 0.0), vec3(0.21, 0.23, 0.32));
+    tailFur = smax(tailFur, -moonCarve, 0.04);
+    fur = smin(fur, tailFur, 0.07);
+
+    vec2 res = vec2(fur, 1.0);
+    res = opU(res, vec2(innerEar, 10.0));
+
+    // 口内（奥に収めて上品な笑顔）・ちっちゃいリス前歯・三角鼻
+    float mouthIn = sdEll(mp + vec3(0.0, 0.004, 0.036), vec3(0.072, 0.032, 0.032));
+    float tooth = sdRBox(qh - vec3(0.0, 0.188, 0.448), vec3(0.015, 0.013, 0.010), 0.005);
+    float nose = sdEll(qh - vec3(0.0, 0.262, 0.465), vec3(0.042, 0.027, 0.030));
+    res = opU(res, vec2(mouthIn, 12.0));
+    res = opU(res, vec2(tooth, 13.0));
+    res = opU(res, vec2(nose, 14.0));
+
+    // 大きなツヤツヤ多層アニメ瞳＋目の輪郭に自然に沿う曲線まつ毛アーチ！
+    vec3 eyeC = vec3(0.172, 0.342, 0.356);
+    float eye = sdEll(qhe - eyeC, vec3(0.104, 0.116, 0.068));
+    vec3 lp = qhe - (eyeC + vec3(0.0, 0.014, 0.016));
+    float lashArc = max(sdTor(lp.xzy, vec2(0.108, 0.013)), -(lp.y - 0.028));
+    lashArc = max(lashArc, -(lp.z + 0.015));
+    res = opU(res, vec2(eye, 6.0));
+    res = opU(res, vec2(lashArc, 15.0));
+
+    // 額の真鍮アビエーターゴーグル（二重リム＋中央ブリッジ＋側面リベット＋後ろ回し革バンド＋水晶レンズ）
+    vec3 gp = qhe - vec3(0.176, 0.625, 0.258);
+    gp.yz *= R(-0.48); gp.xz *= R(0.22);
+    float gRing = min(sdTor(gp.xzy, vec2(0.142, 0.036)), sdTor((gp - vec3(0.0, 0.0, 0.018)).xzy, vec2(0.128, 0.020)));
+    float gBridge = sdCap(qh, vec3(-0.048, 0.622, 0.310), vec3(0.048, 0.622, 0.310), 0.025);
+    float gRivet = length(qhe - vec3(0.345, 0.592, 0.155)) - 0.034;
+    float gLens = sdEll(gp - vec3(0.0, 0.0, 0.012), vec3(0.122, 0.122, 0.042));
+    // 革バンドはゴーグルの後ろ側だけを通す（前面のレンズ・ブリッジを遮らない！）
+    float gStrapRaw = sdTor((qh - vec3(0.0, 0.575, -0.02)) * vec3(1.0, 1.25, 1.0), vec2(0.435, 0.032));
+    float gStrap = smax(gStrapRaw, qh.z - 0.16, 0.02);
+    res = opU(res, vec2(min(min(gRing, gBridge), gRivet), 4.0));
+    res = opU(res, vec2(gLens, 5.0));
+    res = opU(res, vec2(gStrap, 16.0));
+
+    // 赤い冒険マフラー（立体ニット段差＋黄金ブローチ＋なびく二股リボン）
+    float knit = sin(atan(q.z, q.x) * 9.0) * 0.006;
+    float scarfRing = sdTor(q - vec3(0.0, -0.012, 0.0), vec2(0.325, 0.090)) + knit;
+    float sw = sin(uTime * 5.6 + q.x * 4.5) * 0.052;
+    float rib1 = smin(
+      sdCap(q, vec3(-0.22, -0.02, -0.10), vec3(-0.62, 0.10 + sw, -0.32), 0.066),
+      sdCap(q, vec3(-0.58, 0.09 + sw, -0.30), vec3(-0.90, 0.22 - sw * 0.7, -0.38), 0.044), 0.04);
+    float rib2 = sdCap(q, vec3(-0.20, -0.08, -0.14), vec3(-0.56, -0.11 - sw * 0.8, -0.34), 0.046);
+    res = opU(res, vec2(smin(scarfRing, min(rib1, rib2), 0.05), 3.0));
+    float brooch = sdEll(q - vec3(0.0, -0.03, 0.396), vec3(0.062, 0.062, 0.030));
+    res = opU(res, vec2(brooch, 4.0));
+
+    // 探検家の革ベルト＋ポーチ＋真鍮バックル＆金具＋小さな銀スパナ！
+    float belt = sdTor(q - vec3(0.0, -0.465, -0.01), vec2(0.362, 0.044));
+    float pouch = sdRBox(pe - vec3(0.315, -0.495, 0.185), vec3(0.066, 0.072, 0.048), 0.022);
+    float pouchBack = sdRBox(q - vec3(0.0, -0.495, -0.35), vec3(0.11, 0.068, 0.046), 0.022);
+    res = opU(res, vec2(min(belt, min(pouch, pouchBack)), 16.0));
+    float buckle = sdRBox(q - vec3(0.0, -0.465, 0.382), vec3(0.058, 0.046, 0.022), 0.012);
+    float stud = length(pe - vec3(0.335, -0.485, 0.238)) - 0.016;
+    res = opU(res, vec2(min(buckle, stud), 4.0));
+    float wShaft = sdCap(q, vec3(-0.14, -0.46, 0.37), vec3(-0.19, -0.30, 0.355), 0.016);
+    float wHead = max(sdEll(q - vec3(-0.20, -0.275, 0.355), vec3(0.044, 0.044, 0.016)),
+                      -sdEll(q - vec3(-0.22, -0.245, 0.355), vec3(0.022, 0.030, 0.030)));
+    res = opU(res, vec2(min(wShaft, wHead), 7.0));
+
+    // 左右ティール飛膜翼（腕と腰をつなぐ滑空カーブ＋下部スカラップ！）
+    vec3 wp = pe - vec3(0.48, -0.22, -0.08);
+    float flap = sin(uTime * (uAct == 2 ? 15.0 : 5.0)) * 0.12 + (uAct == 1 ? 0.18 : 0.0);
+    wp.xy *= R(0.36 + flap); wp.xz *= R(-0.24);
+    float wing = sdEll(wp, vec3(0.34, 0.27, 0.020));
+    float wingNotch = sdEll(wp - vec3(0.16, -0.26, 0.0), vec3(0.22, 0.16, 0.08));
+    wing = smax(wing, -wingNotch, 0.04);
+    res = opU(res, vec2(wing, 8.0));
+
+    // 尻尾のくぼみに美しく輝く黄金三日月コア（正面からも背面からもハッキリ光る！）
+    float moonOuter = sdTor(mc.xzy, vec2(0.195, 0.068));
+    float moonCut = length(mc - vec3(-0.095, 0.075, 0.0)) - 0.185;
+    float crescent = max(moonOuter, -moonCut);
+    res = opU(res, vec2(crescent, 9.0));
+
+    // かわいい肉球の手先＆足先
+    float pawR = sdEll(q - rHandPos, vec3(0.070, 0.062, 0.066));
+    float pawL = sdEll(q - lHandPos, vec3(0.070, 0.062, 0.066));
+    float footL = sdEll(q - vec3(-0.18, -0.92, 0.07 + sin(uTime * 6.5) * 0.035), vec3(0.105, 0.072, 0.145));
+    float footR = sdEll(q - vec3( 0.18, -0.92, 0.07 - sin(uTime * 6.5) * 0.035), vec3(0.105, 0.072, 0.145));
+    res = opU(res, vec2(min(min(pawR, pawL), min(footL, footR)), 17.0));
+
+    // 鏡面クローム銀玉ピンボール！
+    vec3 orbPos = uAct == 1
+      ? (!isThrow
+          ? vec3(0.0, -0.14, 0.45)
+          : vec3(0.0, -0.05 + (sp - 0.52) * 1.4, 0.46 + (sp - 0.52) * 2.2))
+      : (rHandPos + vec3(-0.09, 0.14, 0.06));
+    float orb = length(q - orbPos) - (uAct == 1 && isThrow ? 0.165 : 0.155);
+    res = opU(res, vec2(orb, 7.0));
+
+    // 必殺ダンス時の回転する黄金星屑リング
+    if (uAct == 2) {
+      vec3 spP = p;
+      spP.xz *= R(-uTime * 2.6);
+      float a2 = atan(spP.z, spP.x);
+      float id = round(a2 / (6.28318 / 8.0)) * (6.28318 / 8.0);
+      vec3 starPos = vec3(cos(id) * 0.96, 0.02 + sin(uTime * 6.0 + id * 2.0) * 0.16, sin(id) * 0.96);
+      res = opU(res, vec2(length(spP - starPos) - 0.048, 18.0));
+    }
+
+    return res;
+  }
+
+  vec2 map(vec3 p) {
+    return opU(vec2(p.y + 1.04, 11.0), mapChar(p));
+  }
+
+  vec3 calcNorm(vec3 p) {
+    vec2 e = vec2(0.0018, -0.0018);
+    return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+  }
+
+  float calcAO(vec3 p, vec3 n) {
+    float occ = 0.0, sca = 1.0;
+    for (int i = 0; i < 4; i++) {
+      float h = 0.025 + 0.065 * float(i);
+      float d = map(p + n * h).x;
+      occ += (h - d) * sca;
+      sca *= 0.65;
+    }
+    return clamp(1.0 - 2.3 * occ, 0.25, 1.0);
+  }
+
+  float calcShadow(vec3 ro, vec3 rd) {
+    float res = 1.0, t = 0.04;
+    for (int i = 0; i < 16; i++) {
+      float h = mapChar(ro + rd * t).x;
+      res = min(res, 7.0 * h / t);
+      if (res < 0.02 || t > 3.0) break;
+      t += clamp(h, 0.03, 0.25);
+    }
+    return clamp(res, 0.20, 1.0);
+  }
+
+  // 深みのある月光の夜空＆スタジオ環境マップ（銀玉と真鍮にコントラスト強く映り込む！）
+  vec3 envSky(vec3 d) {
+    float y = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 sky = mix(vec3(0.015, 0.035, 0.11), vec3(0.05, 0.13, 0.34), pow(y, 0.85));
+    float moon = smoothstep(0.955, 0.992, dot(normalize(d), normalize(vec3(0.55, 0.72, 0.42))));
+    sky += vec3(1.0, 0.95, 0.78) * moon * 2.2;
+    float hor = exp(-abs(d.y + 0.02) * 10.0);
+    sky += vec3(0.14, 0.55, 0.85) * hor * 0.45;
+    return sky;
+  }
+
+  vec3 shadePoint(vec3 p, vec3 n, vec3 rd, float mat, bool doShadow) {
+    vec3 q, qh; float sp; bool isThrow;
+    poseCoords(p, q, qh, sp, isThrow);
+    vec3 lDir = normalize(vec3(0.58, 0.86, 0.68));
+    vec3 fillDir = normalize(vec3(-0.7, 0.3, -0.5));
+    float wrap = max(0.0, (dot(n, lDir) + 0.45) / 1.45);
+    float fill = max(0.0, dot(n, fillDir)) * 0.28;
+    float ndv = max(0.0, dot(n, -rd));
+    float rim = pow(1.0 - ndv, 2.8);
+    float specPow = 28.0;
+    float ao = doShadow ? calcAO(p, n) : 0.9;
+    float sh = doShadow ? calcShadow(p + n * 0.01, lDir) : 1.0;
+
+    vec3 base = vec3(0.11, 0.20, 0.42);
+    float metallic = 0.0, emissive = 0.0, furSheen = 0.0, specMul = 0.35;
+
+    if (mat == 1.0) {
+      // === プロシージャル3Dベルベットファー（ドット模様ゼロ！滑らかな紺＋クリーム＋チーク＋笑顔の優眉）===
+      furSheen = 0.46; specMul = 0.08;
+      vec3 navy = vec3(0.11, 0.19, 0.40);
+      vec3 cream = vec3(0.99, 0.93, 0.82);
+      float faceMask = smoothstep(0.32, 0.23, length((qh - vec3(0.0, 0.22, 0.30)) * vec3(0.88, 1.15, 0.85)));
+      float cheekMask = smoothstep(0.24, 0.16, length((vec3(abs(qh.x), qh.y, qh.z) - vec3(0.21, 0.23, 0.25)) * vec3(0.95, 1.25, 0.95)));
+      float bellyMask = smoothstep(0.29, 0.20, length((q - vec3(0.0, -0.34, 0.26)) * vec3(1.10, 0.82, 0.95))) * step(-0.68, q.y) * step(q.y, -0.02);
+      float isCream = clamp(max(max(faceMask, cheekMask), bellyMask), 0.0, 1.0);
+      base = mix(navy, cream, isCream);
+      // やさしいクリーム丸眉（おでこに可愛く浮かぶ！）
+      float browDot = smoothstep(0.044, 0.020, length((vec3(abs(qh.x), qh.y, qh.z) - vec3(0.17, 0.49, 0.37)) * vec3(0.65, 1.45, 1.0)));
+      base = mix(base, vec3(0.95, 0.89, 0.78), browDot * 0.78);
+      // 桃色ほっぺチーク！
+      float blush = smoothstep(0.110, 0.032, length((vec3(abs(qh.x), qh.y, qh.z) - vec3(0.26, 0.225, 0.34)) * vec3(0.82, 1.32, 1.0)));
+      base = mix(base, vec3(1.0, 0.54, 0.56), blush * 0.68);
+      // 尻尾の三日月からの黄金バウンス光！
+      float tailGlow = smoothstep(0.46, 0.15, length(q - vec3(0.52, -0.26, -0.45)));
+      base = mix(base, vec3(0.75, 0.62, 0.30), tailGlow * 0.38);
+      emissive = tailGlow * 0.35;
+    } else if (mat == 3.0) {
+      float weave = 0.95 + 0.05 * sin(q.x * 65.0 + q.y * 45.0);
+      base = vec3(0.90, 0.16, 0.15) * weave;
+      furSheen = 0.28; specMul = 0.14;
+    } else if (mat == 4.0) {
+      // 濃厚アンティーク真鍮ゴールド！（金属反射に金色を乗算してリッチに輝く！）
+      base = vec3(0.98, 0.74, 0.20); metallic = 0.84; specPow = 64.0; specMul = 1.45;
+    } else if (mat == 5.0) {
+      vec3 qhe = qh; qhe.x = abs(qhe.x);
+      vec2 luv = (qhe.xy - vec2(0.176, 0.625)) * 7.5;
+      float glint = smoothstep(0.28, 0.04, length(luv - vec2(-0.28, 0.32))) + smoothstep(0.14, 0.02, length(luv - vec2(0.24, -0.22))) * 0.5;
+      base = mix(vec3(0.10, 0.68, 0.90), vec3(0.68, 0.98, 1.0), clamp(0.5 - luv.y * 0.5, 0.0, 1.0)) + vec3(0.95, 1.0, 1.0) * glint;
+      metallic = 0.50; emissive = 0.42; specPow = 96.0; specMul = 1.5;
+    } else if (mat == 6.0) {
+      // === 多層アニメ3D瞳＋リアルタイムまばたき！ ===
+      float bt = mod(uTime, 3.5);
+      float blink = smoothstep(3.28, 3.34, bt) * (1.0 - smoothstep(3.38, 3.45, bt));
+      vec3 qhe = qh; qhe.x = abs(qhe.x);
+      vec2 euv = (qhe.xy - vec2(0.172, 0.342)) / vec2(0.104, 0.116);
+      if (euv.y > 1.0 - blink * 2.15) {
+        base = vec3(0.11, 0.19, 0.40); furSheen = 0.35; specMul = 0.08;
+      } else {
+        float er = length(euv);
+        vec3 iris = mix(vec3(0.07, 0.06, 0.18), vec3(0.28, 0.42, 0.92), smoothstep(0.15, -0.72, euv.y));
+        iris += vec3(0.35, 0.86, 1.0) * smoothstep(0.45, 0.0, length(euv - vec2(0.0, -0.44))) * 0.62;
+        vec3 eyeCol = mix(vec3(0.98, 0.97, 0.99), iris, smoothstep(0.94, 0.80, er));
+        eyeCol = mix(eyeCol, vec3(0.03, 0.03, 0.08), smoothstep(0.45, 0.33, length(euv - vec2(0.0, 0.05))));
+        float s1 = smoothstep(0.24, 0.07, length(euv - vec2(-0.30, 0.34)));
+        float s2 = smoothstep(0.13, 0.03, length(euv - vec2(0.26, -0.26)));
+        eyeCol += vec3(1.0) * s1 * 1.2 + vec3(0.75, 0.98, 1.0) * s2 * 0.9;
+        base = eyeCol; emissive = 0.30; specPow = 120.0; specMul = 1.6;
+      }
+    } else if (mat == 7.0) {
+      // 液体鏡面クローム銀玉＆スパナ
+      base = vec3(0.92, 0.96, 1.0); metallic = 0.96; specPow = 128.0; specMul = 2.2;
+    } else if (mat == 8.0) {
+      // 肩から放射状に広がる黄金の葉脈ティール飛膜翼＋紺の縁取り！
+      vec3 pe = q; pe.x = abs(pe.x);
+      vec2 wv = pe.xy - vec2(0.28, -0.10);
+      float ang = atan(wv.y, wv.x);
+      float rad = length(wv);
+      float rayVein = smoothstep(0.065, 0.015, abs(sin(ang * 7.5 + rad * 3.5)));
+      float edgeTrim = smoothstep(0.46, 0.56, rad);
+      vec3 mem = mix(vec3(0.06, 0.42, 0.50), vec3(0.12, 0.58, 0.62), clamp(rad * 1.4, 0.0, 1.0));
+      base = mix(mem, vec3(1.0, 0.86, 0.40), rayVein * 0.72 * (1.0 - edgeTrim));
+      base = mix(base, vec3(0.09, 0.16, 0.36), edgeTrim * 0.85);
+      emissive = rayVein * 0.45 * (1.0 - edgeTrim) + 0.06;
+      specMul = 0.25;
+    } else if (mat == 9.0) {
+      base = vec3(1.0, 0.90, 0.44); emissive = 1.25; specMul = 0.5;
+    } else if (mat == 10.0) {
+      base = vec3(0.99, 0.66, 0.64); furSheen = 0.35; specMul = 0.1;
+    } else if (mat == 12.0) {
+      base = vec3(0.74, 0.20, 0.28); specMul = 0.1;
+    } else if (mat == 13.0) {
+      base = vec3(0.99, 0.99, 1.0); specMul = 0.45;
+    } else if (mat == 14.0) {
+      base = vec3(0.76, 0.36, 0.38); specPow = 54.0; specMul = 0.65;
+    } else if (mat == 15.0) {
+      base = vec3(0.05, 0.06, 0.14); specMul = 0.18;
+    } else if (mat == 16.0) {
+      base = vec3(0.40, 0.22, 0.11); specPow = 22.0; specMul = 0.28;
+    } else if (mat == 17.0) {
+      base = vec3(0.92, 0.68, 0.54); furSheen = 0.25; specMul = 0.12;
+    } else if (mat == 18.0) {
+      base = vec3(1.0, 0.92, 0.52); emissive = 1.5;
+    } else if (mat == 11.0) {
+      float gx = smoothstep(0.032, 0.0, abs(fract(p.x * 1.25) - 0.5));
+      float gz = smoothstep(0.032, 0.0, abs(fract(p.z * 1.25) - 0.5));
+      float ring = smoothstep(0.035, 0.0, abs(length(p.xz) - 0.92));
+      float glow = clamp((gx + gz) * 0.32 + ring * 0.9, 0.0, 1.0);
+      base = mix(vec3(0.018, 0.045, 0.13), vec3(0.24, 0.84, 1.0), glow * 0.48);
+      emissive = ring * 0.28;
+      specMul = 0.55;
+    }
+
+    float spec = pow(max(0.0, dot(reflect(-lDir, n), -rd)), specPow);
+    vec3 envR = envSky(reflect(rd, n));
+    vec3 skyAmb = mix(vec3(0.11, 0.17, 0.32), vec3(0.28, 0.40, 0.64), n.y * 0.5 + 0.5);
+    vec3 rimCol = mix(vec3(0.42, 0.90, 1.0), vec3(1.0, 0.88, 0.48), clamp(0.5 - n.x * 0.5, 0.0, 1.0));
+
+    vec3 col = base * (skyAmb * ao + vec3(1.05, 1.00, 0.94) * wrap * sh * 0.88 + vec3(0.36, 0.60, 1.0) * fill * ao);
+    col += base * furSheen * rim * 0.55;
+    col += rimCol * rim * (0.45 + furSheen * 0.32) * ao;
+    col += vec3(1.0, 0.98, 0.92) * spec * specMul * sh;
+    // PBR金属：有色金属(真鍮金)はbase色で環境反射を染め、銀クロームは液体鏡面コントラスト反射！
+    float isChrome = smoothstep(0.88, 0.95, metallic);
+    vec3 chromeEnv = envR * 1.9 + vec3(0.45, 0.85, 1.0) * pow(rim, 1.8) * 0.9;
+    vec3 brassEnv = envR * base * 1.95 + base * (0.30 + 0.62 * wrap * sh);
+    vec3 metalRefl = mix(brassEnv, chromeEnv, isChrome) + vec3(1.0, 0.98, 0.92) * spec * 1.6;
+    col = mix(col, metalRefl, mix(0.76, 0.95, isChrome) * metallic);
+    col += base * emissive;
+    return col;
+  }
+
+  void main() {
+    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    vec3 ro = vec3(0.0, 0.08, uDist);
+    vec3 rd = normalize(vec3(uv, -1.75));
+    ro.yz *= R(uRotX); rd.yz *= R(uRotX);
+    ro.xz *= R(uRotY); rd.xz *= R(uRotY);
+    ro.y += uTargetY;
+
+    // 背景：深い月光の夜空＋ほのかな月輪オーラ＋瞬く星々
+    vec3 bg = mix(vec3(0.015, 0.032, 0.095), vec3(0.045, 0.105, 0.25), clamp(vUv.y, 0.0, 1.0));
+    float aura = exp(-length(uv - vec2(0.0, 0.02)) * 2.3);
+    bg += (uAct == 2 ? vec3(0.45, 0.34, 0.12) : vec3(0.07, 0.22, 0.42)) * aura;
+    vec2 sg = floor(uv * 28.0);
+    float shash = fract(sin(dot(sg, vec2(12.9898, 78.233))) * 43758.5453);
+    if (shash > 0.972) {
+      float star = smoothstep(0.28, 0.02, length(fract(uv * 28.0) - 0.5));
+      bg += vec3(0.85, 0.96, 1.0) * star * (0.45 + 0.55 * sin(uTime * 3.0 + shash * 50.0));
+    }
+
+    float t = 0.0, mat = -1.0;
+    for (int i = 0; i < 84; i++) {
+      vec2 h = map(ro + rd * t);
+      if (h.x < 0.0018) { mat = h.y; break; }
+      t += h.x * 0.82;
+      if (t > 12.0) break;
+    }
+
+    vec3 col = bg;
+    if (mat > 0.0) {
+      vec3 p = ro + rd * t;
+      vec3 n = calcNorm(p);
+      col = shadePoint(p, n, rd, mat, true);
+
+      // ガラス床のリアル3D鏡面反射（1バウンス・レイマーチ！）
+      if (mat == 11.0 && length(p.xz) < 2.2) {
+        vec3 rRo = p + vec3(0.0, 0.015, 0.0);
+        vec3 rRd = reflect(rd, n);
+        float rt = 0.02, rMat = -1.0;
+        for (int j = 0; j < 28; j++) {
+          vec2 rh = mapChar(rRo + rRd * rt);
+          if (rh.x < 0.006) { rMat = rh.y; break; }
+          rt += rh.x * 0.9;
+          if (rt > 3.2) break;
+        }
+        if (rMat > 0.0) {
+          vec3 rp = rRo + rRd * rt;
+          vec3 rn = calcNorm(rp);
+          vec3 rCol = shadePoint(rp, rn, rRd, rMat, false);
+          float fade = smoothstep(2.2, 0.2, length(p.xz)) * smoothstep(2.6, 0.0, rt);
+          col = mix(col, rCol, 0.36 * fade);
+        }
+      }
+      col = mix(col, bg, smoothstep(5.5, 11.5, t));
+    }
+
+    col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+    col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 1.12));
     fragColor = vec4(col, 1.0);
   }`;
 
   function compileProg(gl, vs, fs) {
-    function s(t, src) { var sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; }
-    var p = gl.createProgram(); gl.attachShader(p, s(gl.VERTEX_SHADER, vs)); gl.attachShader(p, s(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    function s(t, src) {
+      var sh = gl.createShader(t);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+      }
+      return sh;
+    }
+    var p = gl.createProgram();
+    gl.attachShader(p, s(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, s(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error('Program link error:', gl.getProgramInfoLog(p));
+    }
     return p;
   }
-  var p2 = gl2 ? compileProg(gl2, VERT, FRAG_3D) : null;
+  var p2HD = gl2 ? compileProg(gl2, VERT, FRAG_3D_HD) : null;
+  var p2Lite = gl2 ? compileProg(gl2, VERT, FRAG_3D_LITE) : null;
   var vao2 = gl2 ? gl2.createVertexArray() : null;
 
+  window.__koroLab = {
+    setCam: function (ry, rx, dist, ty, spin) {
+      rotY = tgtRotY = ry; rotX = tgtRotX = rx; camDist = tgtDist = dist; camTargetY = tgtTargetY = ty;
+      if (typeof spin === 'boolean') { autoSpin2 = spin; syncSpinBtn(); }
+    },
+    setAct: setAct,
+    setDetail: function (hd) {
+      highDetail2 = !!hd;
+      var b = document.getElementById('togDetail2');
+      b.classList.toggle('on', highDetail2);
+      b.textContent = highDetail2 ? '造形: 高精細(新)' : '造形: 軽量(旧)';
+    }
+  };
+
   function renderPanel2(t) {
-    if (!gl2 || !p2) return;
+    if (!gl2) return;
+    var prog = highDetail2 ? p2HD : p2Lite;
+    if (!prog) return;
     var sz = setupSize(c2);
-    if (!drag2) rotY += 0.008;
+    if (!drag2 && autoSpin2) tgtRotY += 0.007;
+    rotY += (tgtRotY - rotY) * 0.14;
+    rotX += (tgtRotX - rotX) * 0.14;
+    camDist += (tgtDist - camDist) * 0.14;
+    camTargetY += (tgtTargetY - camTargetY) * 0.14;
     gl2.viewport(0, 0, sz.w, sz.h);
-    gl2.useProgram(p2);
+    gl2.useProgram(prog);
     gl2.bindVertexArray(vao2);
-    gl2.uniform2f(gl2.getUniformLocation(p2, 'uRes'), sz.w, sz.h);
-    gl2.uniform1f(gl2.getUniformLocation(p2, 'uTime'), t);
-    gl2.uniform1f(gl2.getUniformLocation(p2, 'uRotY'), rotY);
-    gl2.uniform1f(gl2.getUniformLocation(p2, 'uRotX'), rotX);
-    gl2.uniform1i(gl2.getUniformLocation(p2, 'uAct'), action === 'skid' ? 1 : (action === 'ult' ? 2 : 0));
+    gl2.uniform2f(gl2.getUniformLocation(prog, 'uRes'), sz.w, sz.h);
+    gl2.uniform1f(gl2.getUniformLocation(prog, 'uTime'), t);
+    gl2.uniform1f(gl2.getUniformLocation(prog, 'uRotY'), rotY);
+    gl2.uniform1f(gl2.getUniformLocation(prog, 'uRotX'), rotX);
+    gl2.uniform1f(gl2.getUniformLocation(prog, 'uDist'), camDist);
+    gl2.uniform1f(gl2.getUniformLocation(prog, 'uTargetY'), camTargetY);
+    gl2.uniform1i(gl2.getUniformLocation(prog, 'uAct'), action === 'skid' ? 1 : (action === 'ult' ? 2 : 0));
     gl2.drawArrays(gl2.TRIANGLES, 0, 3);
   }
 
