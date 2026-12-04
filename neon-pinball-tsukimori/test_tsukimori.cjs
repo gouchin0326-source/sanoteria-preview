@@ -53,10 +53,10 @@ test('24 distinct Moon Table Worlds across 6 genuine mechanic modes & 16 procedu
   assert.strictEqual(modes.size, 6, 'must include all 6 mechanic modes');
 });
 
-// 3) コミカル月うさぎの3種アビリティ（giant -> magnet -> twin）＆巨大もちバウンド検証
-test('Comical Moon Rabbit cycles 3 abilities (giant/magnet/twin) on Moon-Mochi pickup', () => {
+// 3) コミカル月うさぎの3種アビリティ（giant -> magnet -> starlight）＆巨大もちバウンド検証
+test('Comical Moon Rabbit cycles 3 abilities (giant/magnet/starlight) on Moon-Mochi pickup', () => {
   const pb = PhysicsMod.createPinball();
-  const expected = ['giant', 'magnet', 'twin'];
+  const expected = ['giant', 'magnet', 'starlight'];
   for (let i = 0; i < 3; i++) {
     pb.state.mochi.active = true;
     pb.state.mochi.x = pb.state.rabbit.x + 0.4;
@@ -389,6 +389,55 @@ test('Quality Polish: critical flipper shot, voice blips, 1-tap instant reveal &
   }
   assert.strictEqual(sawCrit, true, 'flipper tip hit must trigger perfect_flip critical shot');
   assert.strictEqual(sawZoom, true, 'critical hit must trigger dynamic camera zoomPulse');
+});
+
+// 14) 必殺技（盤面ゲージ満タン→自動ダンス→複数弾発射→5秒自動反射ガード）＆ドッジボール式キャッチ→ズサーッ→お返しシュート検証
+test('Ultimate Dance, 5s auto-reflect Moon Guard & Dodgeball catch-skid-throw', () => {
+  const pb = PhysicsMod.createPinball();
+  pb.resetGame();
+
+  // A) ドッジボール式キャッチ→ズサーッ後退→お返しシュート！
+  const b = pb.state.balls[0];
+  b.inLane = false;
+  b.x = pb.state.rabbit.x;
+  b.z = pb.state.rabbit.z;
+  b.vx = 0; b.vz = 16.0;
+  const startZ = pb.state.rabbit.z;
+  let sawCatch = false, sawThrow = false, maxZ = startZ;
+  for (let i = 0; i < 40; i++) {
+    const evs = pb.step(0.016, {});
+    if (evs.some((e) => e.type === 'rabbit_catch')) sawCatch = true;
+    if (evs.some((e) => e.type === 'rabbit_throw')) sawThrow = true;
+    if (pb.state.rabbit.z > maxZ) maxZ = pb.state.rabbit.z;
+  }
+  assert.strictEqual(sawCatch, true, 'downward ball hitting Koro must trigger dodgeball catch');
+  assert(maxZ > startZ + 0.5, 'Koro must skid backward from ball momentum during catch');
+  assert.strictEqual(sawThrow, true, 'Koro must counter-throw ball upward after skid');
+
+  // B) 必殺ゲージ満タン → 自動ダンス → 複数弾発射 → 5秒間自動反射ムーンガード！
+  pb.resetGame();
+  pb.state.ultGauge = 0.96;
+  pb.state.mochi.active = true;
+  pb.state.mochi.x = pb.state.rabbit.x;
+  pb.state.mochi.z = pb.state.rabbit.z;
+  let sawStart = false, sawFire = false;
+  for (let i = 0; i < 95; i++) {
+    const evs = pb.step(0.016, {});
+    if (evs.some((e) => e.type === 'ult_start')) sawStart = true;
+    if (evs.some((e) => e.type === 'ult_fire')) sawFire = true;
+  }
+  assert.strictEqual(sawStart, true, 'full diegetic ultGauge must auto-start Ultimate Dance');
+  assert.strictEqual(sawFire, true, 'finishing Ultimate Dance must fire multi-ball volley');
+  assert(pb.state.balls.length >= 2, 'Ultimate volley must launch multiple balls toward enemy side');
+  assert(pb.state.ultGuardTimer > 4.0, '5s Moon Guard must activate after Ultimate Dance');
+
+  // ガード中に下へ落ちてきた玉を自動反射！
+  const gb = pb.state.balls[0];
+  gb.inLane = false; gb.vortexHold = 0; gb.rampT = 0;
+  gb.x = -0.9; gb.z = 16.1; gb.vx = 0; gb.vz = 20.0;
+  const gEvs = pb.step(0.016, {});
+  assert(gEvs.some((e) => e.type === 'ult_guard_reflect'), 'Moon Guard must auto-reflect falling ball upward');
+  assert(gb.vz < -20, 'reflected ball must launch strongly toward enemy side');
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

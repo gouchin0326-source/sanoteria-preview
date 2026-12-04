@@ -155,7 +155,52 @@
     };
 
     var ballUid = 1;
-    var ABILITY_LIST = ['giant', 'magnet', 'twin'];
+    var ABILITY_LIST = ['giant', 'magnet', 'starlight'];
+
+    function chargeUlt(amt, events) {
+      if ((state.ultDanceTimer || 0) > 0 || (state.ultGuardTimer || 0) > 0 || state.idleSec >= 4.0) return;
+      state.ultGauge = Math.min(1.0, (state.ultGauge || 0) + amt);
+      if (state.ultGauge >= 1.0) {
+        state.ultGauge = 0;
+        state.ultDanceTimer = 1.15;
+        state.camShake = Math.max(state.camShake, 0.85);
+        state.zoomPulse = 0.92;
+        rabbit.mood = 'fever'; rabbit.moodTimer = 2.2; rabbit.hop = 1.0;
+        if (events) events.push({ type: 'ult_start', x: PLAY_CX, z: 5.5 });
+      }
+    }
+
+    function fireUltimateVolley(events) {
+      // 敵陣営（上段）へ向けて複数弾を一斉発射＋5秒間の自動反射ムーンガード展開！
+      var angles = [-0.22, 0, 0.22];
+      var launched = 0;
+      for (var i = 0; i < angles.length && state.balls.length < MAX_BALLS; i++) {
+        var a = angles[i];
+        state.balls.push({
+          id: ballUid++,
+          x: PLAY_CX + Math.sin(a) * 3.0,
+          z: 5.5,
+          vx: Math.sin(a) * 44.0,
+          vz: -Math.cos(a) * 44.0,
+          inLane: false, vortexHold: 0, railCd: 0,
+          rampT: 0, elev: 0, stuckSec: 0, lastX: PLAY_CX, lastZ: 5.5,
+          hue: (ballUid * 0.29) % 1.0
+        });
+        launched++;
+      }
+      // 既存の玉も敵陣営へ加速ブースト！
+      for (var j = 0; j < state.balls.length; j++) {
+        var eb = state.balls[j];
+        if (!eb.inLane && eb.vz > -18) eb.vz = -38.0;
+      }
+      state.ultGuardTimer = 5.0;
+      state.feverTimer = Math.max(state.feverTimer, 8.0);
+      state.shockwave = 1.0;
+      state.camShake = 0.95;
+      state.zoomPulse = 1.0;
+      var uPts = addScore(5000);
+      if (events) events.push({ type: 'ult_fire', count: launched, x: PLAY_CX, z: 5.5, pts: uPts });
+    }
 
     function setWorld(idx, events) {
       worldIdx = ((idx | 0) % WorldsMod.COUNT + WorldsMod.COUNT) % WorldsMod.COUNT;
@@ -191,6 +236,8 @@
       rabbit.mood = 'proud';
       rabbit.moodTimer = 1.2;
       rabbit.hop = 1.0;
+      if (ab === 'starlight') chargeUlt(0.45, events);
+      else chargeUlt(0.22, events);
       if (events) events.push({ type: 'rabbit_ability', ability: ab, x: rabbit.x, z: rabbit.z });
     }
 
@@ -262,6 +309,9 @@
       state.comboTimer = 0;
       state.feverGauge = 0;
       state.feverTimer = 0;
+      state.ultGauge = 0;
+      state.ultDanceTimer = 0;
+      state.ultGuardTimer = 0;
       state.vortexLocks = 0;
       state.plungerCharge = 0;
       state.gravTilt = 0;
@@ -513,7 +563,7 @@
       if (hasActiveInput) state.idleSec = 0;
       else state.idleSec += rawDt;
       if (typeof input.moonCharge === 'number') state.moonCharge = Math.max(state.moonCharge * 0.98, clamp(input.moonCharge, 0, 1));
-      savePost.active = (state.feverTimer > 0 || state.ballSaveTimer > 0) && state.idleSec < 5.0;
+      savePost.active = (state.feverTimer > 0 || state.ballSaveTimer > 0) && (state.ultGuardTimer || 0) <= 0 && state.idleSec < 5.0;
 
       // 3連フリッパー入力
       var prevL = flippers.left.pressed;
@@ -555,12 +605,22 @@
         rabbit.mood = state.feverTimer > 0 ? 'fever' : 'happy';
       }
 
-      // 盤面の上を滑らかに滑空！操作中は積極的にアシストし、無操作放置時は脇で待機して自然なドレインを妨げない
+      // 盤面の上を滑らかに滑空！必殺ダンス中は盤面中央の月光紋章へ跳び上がって踊る！
+      if ((state.ultGuardTimer || 0) > 0) state.ultGuardTimer = Math.max(0, state.ultGuardTimer - rawDt);
+      if ((state.ultDanceTimer || 0) > 0) {
+        state.ultDanceTimer = Math.max(0, state.ultDanceTimer - rawDt);
+        if (state.ultDanceTimer <= 0) fireUltimateVolley(events);
+      }
       var steerX = state.gravTilt;
       var rabTargetX = PLAY_CX + steerX * 8.2;
       var rabTargetZ = 10.8 - Math.abs(steerX) * 4.4;
       var rabTargetAlt = 0.85 + Math.abs(steerX) * 1.15;
-      if (state.idleSec >= 2.2) {
+      if ((state.ultDanceTimer || 0) > 0) {
+        rabTargetX = PLAY_CX + Math.sin(state.time * 16.0) * 1.6;
+        rabTargetZ = 5.5;
+        rabTargetAlt = 2.4 + Math.abs(Math.sin(state.time * 12.0)) * 0.9;
+        rabbit.mood = 'fever';
+      } else if (state.idleSec >= 2.2) {
         rabTargetX = -6.2; rabTargetZ = 8.4; rabTargetAlt = 0.85;
       } else if (rabbit.ability === 'giant') {
         rabTargetX = PLAY_CX + steerX * 3.5; rabTargetZ = 13.4; rabTargetAlt = 0.7;
@@ -729,29 +789,52 @@
             events.push({ type: 'clutch_slow', x: b.x, z: b.z });
           }
 
-          // コロの滑空ウィング・フリック＆3種アビリティ物理作用（操作中のみ発動：放置で無限継続しない）
+          // コロの滑空ウィング・フリック＆ドッジボール式「キャッチ→ズサーッ→お返しシュート！」（操作中のみ発動）
           if (rabbit.ability === 'magnet' && state.idleSec < 2.5) {
             b.vz -= 16.0 * subDt;
             b.vx += (PLAY_CX - b.x) * 1.4 * subDt;
           }
-          var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.75;
-          if (state.idleSec < 2.5 && rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
-            rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.52;
-            b.vz = -Math.max(rabbit.ability === 'giant' ? 32.0 : 24.0, Math.abs(b.vz) * 1.18);
-            b.vx += (b.x - rabbit.x) * 7.5 + rabbit.vx * 0.75;
-            rabbit.flickFlash = 1.0;
-            rabbit.mood = (rabbit.ability === 'giant') ? 'proud' : (Math.abs(rabbit.vx) > 2.2 ? 'flick' : 'wink');
-            rabbit.moodTimer = 0.75; rabbit.hop = 1.0;
-            events.push({ type: 'rabbit_bounce', giant: rabbit.ability === 'giant', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
+          if ((rabbit.catchTimer || 0) > 0 && rabbit.catchBallId === b.id) {
+            rabbit.catchTimer = Math.max(0, rabbit.catchTimer - subDt);
+            rabbit.z = clamp(rabbit.z + 9.5 * subDt, 4.2, 14.4);
+            rabbit.x = clamp(rabbit.x + (rabbit.skidVx || 0) * subDt, -7.4, 5.6);
+            b.x = rabbit.x;
+            b.z = rabbit.z - 0.65;
+            b.vx = 0; b.vz = 0;
+            if (rabbit.catchTimer <= 0) {
+              rabbit.catchBallId = 0;
+              rabbit.bounceCd = 0.55;
+              b.vz = -40.0;
+              b.vx = clamp((PLAY_CX - rabbit.x) * 1.15 + (Math.random() - 0.5) * 5.0, -13.0, 13.0);
+              rabbit.flickFlash = 1.0;
+              rabbit.mood = 'kick';
+              rabbit.moodTimer = 0.65;
+              rabbit.hop = 1.0;
+              state.camShake = Math.max(state.camShake, 0.35);
+              events.push({ type: 'rabbit_throw', x: rabbit.x, z: rabbit.z, pts: addScore(900) });
+              chargeUlt(0.16, events);
+            }
+            continue;
           }
-          if (state.idleSec < 2.5 && rabbit.ability === 'twin') {
-            var twinX = PLAY_CX * 2 - rabbit.x;
-            if (rabbit.bounceCd <= 0 && Math.hypot(b.x - twinX, b.z - rabbit.z) < 1.75) {
-              rabbit.bounceCd = 0.42;
-              b.vz = -Math.max(24.0, Math.abs(b.vz) * 1.15);
-              b.vx += (b.x - twinX) * 7.5 - rabbit.vx * 0.75;
-              rabbit.flickFlash = 0.9;
-              events.push({ type: 'rabbit_bounce', twin: true, x: twinX, z: rabbit.z, pts: addScore(800) });
+          var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.75;
+          if (state.idleSec < 2.5 && rabbit.bounceCd <= 0 && (rabbit.catchTimer || 0) <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
+            if (b.vz > 5.0 && rabbit.ability !== 'giant' && (state.ultDanceTimer || 0) <= 0) {
+              rabbit.catchTimer = 0.28;
+              rabbit.catchBallId = b.id;
+              rabbit.skidVx = clamp(b.vx * 0.25, -4.0, 4.0);
+              rabbit.mood = 'shock';
+              rabbit.moodTimer = 0.45;
+              b.x = rabbit.x; b.z = rabbit.z - 0.65; b.vx = 0; b.vz = 0;
+              events.push({ type: 'rabbit_catch', x: rabbit.x, z: rabbit.z });
+              continue;
+            } else {
+              rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.52;
+              b.vz = -Math.max(rabbit.ability === 'giant' ? 32.0 : 24.0, Math.abs(b.vz) * 1.18);
+              b.vx += (b.x - rabbit.x) * 7.5 + rabbit.vx * 0.75;
+              rabbit.flickFlash = 1.0;
+              rabbit.mood = (rabbit.ability === 'giant') ? 'proud' : (Math.abs(rabbit.vx) > 2.2 ? 'flick' : 'wink');
+              rabbit.moodTimer = 0.75; rabbit.hop = 1.0;
+              events.push({ type: 'rabbit_bounce', giant: rabbit.ability === 'giant', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
             }
           }
 
@@ -966,6 +1049,15 @@
           collideFlipper(b, flippers.left, events);
           collideFlipper(b, flippers.right, events);
           collideFlipper(b, flippers.upper, events);
+
+          // 必殺技5秒間「自動反射ムーンガード」：こちら側へ落ちてきた玉を敵陣営（上段）へ自動で超高速反射！
+          if ((state.ultGuardTimer || 0) > 0 && state.idleSec < 4.0 && !b.inLane && b.z > 15.8 && b.vz > 0) {
+            b.z = 15.6;
+            b.vz = -Math.max(40.0, Math.abs(b.vz) * 1.35);
+            b.vx = clamp((PLAY_CX - b.x) * 1.4 + (Math.random() - 0.5) * 6.0, -14.0, 14.0);
+            state.shockwave = Math.max(state.shockwave, 0.45);
+            events.push({ type: 'ult_guard_reflect', x: b.x, z: 15.8, pts: addScore(400) });
+          }
         }
 
         for (var a = 0; a < state.balls.length; a++) {
@@ -981,6 +1073,14 @@
             }
           }
         }
+      }
+
+      // ヒット＆コンボで盤面の月光必殺ゲージが自動的に溜まる！満タンで自動発動！
+      for (var ei = 0; ei < events.length; ei++) {
+        var evType = events[ei].type;
+        if (evType === 'bumper' || evType === 'slingshot' || evType === 'brick_break') chargeUlt(0.08, events);
+        else if (evType === 'target' || evType === 'perfect_flip' || evType === 'luno_ring' || evType === 'sky_ramp') chargeUlt(0.14, events);
+        else if (evType === 'core_hit' || evType === 'vs_goal' || evType === 'yakumo_weak') chargeUlt(0.22, events);
       }
 
       for (var d = state.balls.length - 1; d >= 0; d--) {
@@ -1059,6 +1159,9 @@
         bricks: bricks,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: state.feverGauge,
+        ultGauge: state.ultGauge || 0,
+        ultDance: state.ultDanceTimer || 0,
+        ultGuard: state.ultGuardTimer || 0,
         moonCharge: state.moonCharge,
         slowMo: state.slowMo,
         plungerCharge: state.plungerCharge,

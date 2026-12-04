@@ -100,6 +100,29 @@
           spawnBurst(sx, sy, 28, '#ffe26a', 340, 0.48);
           spawnRing(sx, sy, 128, '#ffe26a', 0.38);
           spawnPop(sx, sy - 14, '★ CRITICAL', '#ffe26a', true);
+        } else if (ev.type === 'ult_start') {
+          screenFlash = 0.85;
+          spawnBurst(w * 0.5, h * 0.52, 65, '#ffe26a', 420, 0.85);
+          spawnRing(w * 0.5, h * 0.52, 260, '#7ef8ff', 0.75);
+          spawnPop(w * 0.5, h * 0.40, '✦ MOON OVERDRIVE ✦', '#ffe878', true);
+        } else if (ev.type === 'ult_fire') {
+          screenFlash = 1.0;
+          spawnBurst(w * 0.5, h * 0.48, 95, '#ffe878', 520, 0.95);
+          spawnBurst(w * 0.5, h * 0.48, 60, '#6cf6ff', 440, 0.85);
+          spawnRing(w * 0.5, h * 0.48, 320, '#ffe878', 0.88);
+          spawnPop(w * 0.5, h * 0.34, '★ 5s MOON GUARD ★', '#7ef8ff', true);
+        } else if (ev.type === 'ult_guard_reflect') {
+          spawnBurst(sx, sy, 24, '#ffe878', 320, 0.44);
+          spawnRing(sx, sy, 115, '#6cf6ff', 0.36);
+          spawnPop(sx, sy - 12, 'GUARD!', '#ffe878', false);
+        } else if (ev.type === 'rabbit_catch') {
+          spawnBurst(sx, sy, 16, '#e8fbff', 210, 0.34);
+          spawnRing(sx, sy, 68, '#7ef8ff', 0.28);
+        } else if (ev.type === 'rabbit_throw') {
+          screenFlash = Math.max(screenFlash, 0.28);
+          spawnBurst(sx, sy, 32, '#ffe878', 360, 0.50);
+          spawnRing(sx, sy, 138, '#ffe878', 0.42);
+          spawnPop(sx, sy - 16, 'お返し!!', '#ffe878', true);
         } else if (ev.type === 'table_grow') {
           spawnRing(sx, sy, 155, '#ffe052', 0.55);
         } else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost' || ev.type === 'luno_ring') {
@@ -432,6 +455,75 @@
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * pa, 0, Math.PI * 2); ctx.fill();
       }
 
+      // 2.8) 盤面デザイン一体型「月光必殺ゲージ（8枚花びら紋章）」＆5秒間自動反射ムーンガード防壁！
+      var crestP = projFn(-0.9, 0.16, 5.5);
+      if (crestP) {
+        var ug = rs.ultDance > 0 ? 1.0 : (rs.ultGauge || 0);
+        var crR = Math.max(24, Math.min(52, crestP.s * 1.9));
+        ctx.save();
+        ctx.translate(crestP.x, crestP.y);
+        ctx.scale(1, 0.62);
+        // 外周ガラス紋章リング
+        ctx.strokeStyle = 'rgba(130, 225, 255, 0.22)'; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.arc(0, 0, crR, 0, Math.PI * 2); ctx.stroke();
+        if (ug > 0.01) {
+          ctx.strokeStyle = rs.ultDance > 0 ? '#ffe878' : (ug > 0.75 ? '#ffd452' : '#6cf6ff');
+          ctx.lineWidth = 4.2;
+          ctx.beginPath(); ctx.arc(0, 0, crR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ug); ctx.stroke();
+        }
+        // 8枚の月光花びら（溜まるごとに1枚ずつ点灯！）
+        for (var pi = 0; pi < 8; pi++) {
+          var lit = (pi + 1) / 8 <= ug + 0.02;
+          var pa = pi * Math.PI * 0.25 + (rs.ultDance > 0 ? nowT * 4.5 : nowT * 0.35);
+          ctx.fillStyle = lit ? (rs.ultDance > 0 ? '#fff4b0' : '#ffe066') : 'rgba(140, 220, 255, 0.14)';
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(pa) * (crR * 0.64), Math.sin(pa) * (crR * 0.64), crR * 0.16, crR * 0.08, pa, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      if ((rs.ultGuard || 0) > 0) {
+        // 5秒間の自動反射ムーンガード（黄金×シアンの輝く三日月防壁＋残り時間ゲージ！）
+        var gL2 = projFn(-8.6, 0.55, 16.1), gM2 = projFn(-0.9, 0.55, 17.6), gR2 = projFn(6.8, 0.55, 16.1);
+        if (gL2 && gM2 && gR2) {
+          var gf = Math.min(1, rs.ultGuard / 5.0);
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(110, 245, 255, 0.55)'; ctx.lineWidth = 14.0;
+          ctx.beginPath(); ctx.moveTo(gL2.x, gL2.y); ctx.quadraticCurveTo(gM2.x, gM2.y, gR2.x, gR2.y); ctx.stroke();
+          ctx.strokeStyle = '#ffe878'; ctx.lineWidth = 5.0;
+          ctx.beginPath(); ctx.moveTo(gL2.x, gL2.y); ctx.quadraticCurveTo(gM2.x, gM2.y, gR2.x, gR2.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.moveTo(gL2.x, gL2.y); ctx.quadraticCurveTo(gM2.x, gM2.y, gR2.x, gR2.y); ctx.stroke();
+          // 残り時間バー
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#ffe878';
+          ctx.fillRect(gM2.x - 40 * gf, gM2.y + 8, 80 * gf, 4);
+          ctx.restore();
+        }
+      }
+      if ((rs.ultDance || 0) > 0) {
+        // 必殺ダンス中の超ド派手演出：黄金×虹色の集中線＋巨大回転月光魔法陣！
+        ctx.save();
+        var ux = w * 0.5, uy = h * 0.54;
+        for (var li = 0; li < 24; li++) {
+          var la = (li / 24) * Math.PI * 2 + nowT * 3.2;
+          var inner = 70 + (li % 3) * 28;
+          var outer = Math.max(w, h) * 0.78;
+          ctx.strokeStyle = li % 2 === 0 ? 'rgba(255, 232, 118, 0.42)' : 'rgba(110, 244, 255, 0.36)';
+          ctx.lineWidth = 2.5 + (li % 3);
+          ctx.beginPath();
+          ctx.moveTo(ux + Math.cos(la) * inner, uy + Math.sin(la) * inner);
+          ctx.lineTo(ux + Math.cos(la) * outer, uy + Math.sin(la) * outer);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#ffe878'; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(ux, uy, 88 + Math.sin(nowT * 18) * 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#7ef8ff'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(ux, uy, 112 - Math.sin(nowT * 18) * 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
       // 3) 盤面上の月見団子＆CODEX公式5キャスト（ピン・ルノ・トバリ・コマリ・ヤクモ）＆コロ
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
@@ -441,7 +533,7 @@
           RabbitMod.drawRivalBoss(ctx, rs.vs, rs.world, projFn, nowT, rs.cast);
         }
         RabbitMod.drawMochi(ctx, rs.mochi, projFn, nowT);
-        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5, rs.world);
+        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5, rs.world, rs.ultDance || 0);
       }
 
       // 4) 極小マイルストーン数値ポップのみ（文字ノイズゼロ）

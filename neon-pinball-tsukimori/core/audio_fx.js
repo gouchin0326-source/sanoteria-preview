@@ -115,6 +115,19 @@
         tone(880, 0.09, 'triangle', 0.08, 1760);
         tone(1318.5, 0.16, 'sine', 0.07, 2093, 0.04);
       },
+      playUltStart: function () {
+        var ns = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        for (var i = 0; i < ns.length; i++) tone(ns[i], 0.18, 'triangle', 0.065, ns[i] * 1.04, i * 0.065);
+      },
+      playUltFire: function () {
+        tone(220, 0.32, 'sawtooth', 0.075, 880);
+        tone(523.25, 0.35, 'triangle', 0.08, 1568, 0.04);
+        tone(1046.5, 0.42, 'sine', 0.075, 2093, 0.08);
+      },
+      playGuardReflect: function () {
+        tone(698.46, 0.10, 'sine', 0.075, 1396.9);
+        tone(1046.5, 0.14, 'triangle', 0.055, 1568, 0.03);
+      },
       playVoice: function (speaker) {
         var map = {
           koro:   { f: 660, r: 160, t: 'triangle', d: 0.045, g: 0.042 },

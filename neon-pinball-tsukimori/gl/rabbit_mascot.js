@@ -415,15 +415,23 @@
         ctx.fillStyle = '#e87878'; ctx.beginPath(); ctx.moveTo(-1.5, -2.0); ctx.lineTo(1.5, -2.0); ctx.lineTo(0, -0.4); ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.arc(0, 1.2, 3.2, 0.1, Math.PI - 0.1); ctx.stroke();
       } else {
-        // 通常・滑空(glide)・フリック(flick)・キック(kick)
+        // 通常・滑空(glide)・フリック(flick)・キック(kick)：もっと可愛いキラキラ瞳＆自然なまばたき！
+        var koroBlink = ((time * 1.0) % 3.4) > 3.26 && mood === 'happy';
         var drawKoroEye = function (ex) {
+          if (koroBlink) {
+            ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(ex, -4.6, 3.6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            return;
+          }
           ctx.fillStyle = '#ffffff';
           ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.ellipse(ex, -5.2, 3.9, mood === 'glide' ? 3.8 : 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1b2038';
-          ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 2.7, mood === 'glide' ? 3.0 : 3.5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ex, -5.2, 4.3, mood === 'glide' ? 4.2 : 5.0, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#182040';
+          ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 3.1, mood === 'glide' ? 3.4 : 4.0, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#6cf6ff';
+          ctx.beginPath(); ctx.arc(ex + lookX + 0.6, -3.4, 1.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(ex + lookX - 1.1, -6.4, 1.3, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex + lookX - 1.2, -6.7, 1.6, 0, Math.PI * 2); ctx.fill();
         };
         drawKoroEye(-6.2);
         drawKoroEye( 6.2);
@@ -573,9 +581,13 @@
       ctx.beginPath();
       ctx.ellipse(0, 4, 26, 9.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (!isTwin && koroTurnPop > 0.15) {
-        ctx.fillStyle = 'rgba(210, 248, 255, ' + (koroTurnPop * 0.55).toFixed(2) + ')';
-        ctx.beginPath(); ctx.arc(-koroTurnX * 14, 2, 6 + (1 - koroTurnPop) * 8, 0, Math.PI * 2); ctx.fill();
+      if (!isTwin && (koroTurnPop > 0.15 || (r.catchTimer || 0) > 0)) {
+        var skA = (r.catchTimer || 0) > 0 ? 0.82 : (koroTurnPop * 0.55);
+        ctx.fillStyle = 'rgba(230, 250, 255, ' + skA.toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(-koroTurnX * 14, 2, 7 + (1 - koroTurnPop) * 8, 0, Math.PI * 2); ctx.fill();
+        if ((r.catchTimer || 0) > 0) {
+          ctx.beginPath(); ctx.arc(-11, 5, 5.5, 0, Math.PI * 2); ctx.arc(11, 5, 5.5, 0, Math.PI * 2); ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -603,13 +615,16 @@
       ctx.stroke();
     }
 
-    // 4) 8方向バンク旋回＋ちょこちょこワドル＋急ターンぷにゅ伸縮＋玉弾き1回転スピン！
+    // 4) 8方向バンク旋回＋ちょこちょこワドル＋ズサーッ踏ん張り＋必殺ダンス＋玉弾き1回転スピン！
     var breathe = Math.sin(time * 4.5) * 0.028;
     var jumpStretch = (r.hop || 0) * 0.13 + (r.flickFlash || 0) * 0.12;
     var turnSquash = !isTwin ? Math.sin(koroTurnPop * Math.PI) * 0.16 : 0;
-    var sy = 1.0 + breathe + jumpStretch - turnSquash;
-    var sx = 1.0 - breathe * 0.75 - jumpStretch * 0.5 + turnSquash * 1.1;
-    ctx.rotate(bank + waddle + spinAng);
+    var catching = (r.catchTimer || 0) > 0;
+    var dancing = !!(r._ultDance);
+    var sy = 1.0 + breathe + jumpStretch - turnSquash - (catching ? 0.16 : 0) + (dancing ? Math.sin(time * 22) * 0.12 : 0);
+    var sx = 1.0 - breathe * 0.75 - jumpStretch * 0.5 + turnSquash * 1.1 + (catching ? 0.18 : 0);
+    var danceAng = dancing ? (Math.sin(time * 18) * 0.42 + (time * 9.5) % (Math.PI * 2)) : 0;
+    ctx.rotate(catching ? (Math.sin(time * 40) * 0.09) : (dancing ? danceAng : (bank + waddle + spinAng)));
     ctx.scale(sx, sy);
 
     ctx.shadowColor = worldRgb(isFever ? moonCol : railCol, isTwin ? 0.75 : 0.48);
@@ -832,13 +847,10 @@
     }
   }
 
-  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever, world) {
+  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever, world, ultDance) {
     if (!r) return;
-    drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever, false, world);
-    if (r.ability === 'twin') {
-      var twinX = -1.8 - r.x;
-      drawSingleRabbit(ctx, r, twinX, r.z - 0.8, projFn, time, moonCharge, isFever, true, world);
-    }
+    r._ultDance = (ultDance || 0) > 0;
+    drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever || r._ultDance, false, world);
   }
 
   return { drawRabbit: drawRabbit, drawMochi: drawMochi, drawRivalBoss: drawRivalBoss, drawCast: drawCast };

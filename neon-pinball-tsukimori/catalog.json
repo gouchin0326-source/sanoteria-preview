@@ -1,7 +1,7 @@
 {
   "app": "neon-pinball-tsukimori",
   "title": "TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)",
-  "totalBytes": 264992,
+  "totalBytes": 277052,
   "files": [
     {
       "path": "index.html",
@@ -10,8 +10,8 @@
     },
     {
       "path": "app.js",
-      "bytes": 29844,
-      "sha256": "2207b0078b635a58de157af828ae7c092bd3f0a1d61093d94e446b88b5076d96"
+      "bytes": 30367,
+      "sha256": "15961c516051f6e033a64af6ce9d8c57bbc03ab5e4cd5881cf3541865d18ea70"
     },
     {
       "path": "core/face_pinball.js",
@@ -20,8 +20,8 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 6965,
-      "sha256": "4019449590928c0f57ecc1d994b68da185d889a0b5081dd72dcf124c07f477af"
+      "bytes": 7535,
+      "sha256": "9118a1d59083e2fe6c4f6c328323391adf792dbff288ca2b43cc6b7a6c70d496"
     },
     {
       "path": "core/save_story.js",
@@ -35,13 +35,13 @@
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 48507,
-      "sha256": "d849399801d13d3af76176bd3742d89cb49322035e6f51a5fe392872ceed923e"
+      "bytes": 53438,
+      "sha256": "0260f3e96dd3bd292a51544e9e522fa90f894696fe6704b2fe5fa307f2c56f45"
     },
     {
       "path": "gl/rabbit_mascot.js",
-      "bytes": 38771,
-      "sha256": "9fc5e98df20b02df08ed9d8f5ddc5ea7f57c84452a4f29be9aaa422328332c54"
+      "bytes": 39745,
+      "sha256": "5899544faf02892b1942d658cd513d2c574dd36f86553ba25c713477c02e44f8"
     },
     {
       "path": "gl/pinball_shader.js",
@@ -55,8 +55,8 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 28222,
-      "sha256": "f3b32f157364ae6d2d800d6ab30c205dcb87c7ca82f9c9e4b3b1ead88eb4105c"
+      "bytes": 33284,
+      "sha256": "af1aceefcb51c9cf2e9890ffd2e20f3659e754d8e59d5214fdc10ee1fb250db1"
     }
   ]
 }

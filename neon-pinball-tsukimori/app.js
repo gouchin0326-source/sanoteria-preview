@@ -521,7 +521,11 @@
       else if (ev.type === 'hyper_rail' || ev.type === 'post_save' || ev.type === 'gate_boost' || ev.type === 'sky_ramp') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
       else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'rabbit_bounce' || ev.type === 'rabbit_catch') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'rabbit_throw') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'ult_start') { if (audio.playUltStart) audio.playUltStart(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'ult_fire') { if (audio.playUltFire) audio.playUltFire(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'ult_guard_reflect') { if (audio.playGuardReflect) audio.playGuardReflect(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'moon_counter' || ev.type === 'table_grow' || ev.type === 'lunar_break') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'clutch_slow') { haptic('bumper'); }
       else if (ev.type === 'world_shift') {
