@@ -1,0 +1,57 @@
+{
+  "app": "neon-pinball-tsukimori",
+  "title": "TSUKIMORI PINBALL (6-World 3D Moon Glass & Comical Rabbit Pinball)",
+  "totalBytes": 111788,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 4541,
+      "sha256": "8eed1e9d3b12a12a56c3acbc240cee8017d330bd7b6104997c67ff561707b0eb"
+    },
+    {
+      "path": "app.js",
+      "bytes": 12523,
+      "sha256": "bf7df8eba9f6a1356fce6d8a6b953b4eccb987a280183b447cf5ad3a6f639941"
+    },
+    {
+      "path": "core/face_pinball.js",
+      "bytes": 5748,
+      "sha256": "5875a5fd61cf917c75102cb5b8573ff3cf4b07191fd5d2ca348dd6427d67ee4a"
+    },
+    {
+      "path": "core/audio_fx.js",
+      "bytes": 5616,
+      "sha256": "52aaf9212adc0a4832c1cf2cf00ce834941e286f242509e8db607740fe6a259b"
+    },
+    {
+      "path": "game/worlds.js",
+      "bytes": 5225,
+      "sha256": "2eea80903755300080775a5298483de06abdd45842defea8c1ade52c30fa7f8e"
+    },
+    {
+      "path": "game/pinball_physics.js",
+      "bytes": 29797,
+      "sha256": "741197654d0ba9df8e682082065ea1e164a095a971008185037402da034fe2f6"
+    },
+    {
+      "path": "gl/rabbit_mascot.js",
+      "bytes": 9035,
+      "sha256": "7ebfb4728a3c194c506ad2b249992f796bdc447c72292f2f6aaada185584997a"
+    },
+    {
+      "path": "gl/pinball_shader.js",
+      "bytes": 14342,
+      "sha256": "4aaaa62cf9837f59e9b25d68d5be6760a04d2d8b7e164318e1624e74471213ca"
+    },
+    {
+      "path": "gl/pinball_renderer.js",
+      "bytes": 11704,
+      "sha256": "21e08dd689f836fcecb0a7033b3ecbc957df8259115d514813da80f632cfe269"
+    },
+    {
+      "path": "gl/fx_overlay.js",
+      "bytes": 13257,
+      "sha256": "3e621bf05c5cf9230412572a5057bc233cbbac630aa0a25633e653949b575eb8"
+    }
+  ]
+}

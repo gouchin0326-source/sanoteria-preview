@@ -1,0 +1,140 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.NeonPinballAudio = factory();
+}(typeof globalThis === 'object' ? globalThis : this, function () {
+  'use strict';
+
+  // つきもり（仮）— 6つの月世界ごとにキーが変わる132BPMシンセBGM＋音階バンパー＋うさぎコミカルSE
+
+  var PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+
+  function createAudio() {
+    var ctx = null;
+    var enabled = false;
+    var bgmTimer = null;
+    var bgmStep = 0;
+    var isFever = false;
+    var isGameOver = false;
+    var worldRoot = 110.0;
+    var noiseBuf = null;
+
+    function ensure() {
+      if (!ctx && typeof window !== 'undefined') {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
+      if (ctx && !noiseBuf) {
+        noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.08), ctx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      return ctx;
+    }
+
+    function tone(freq, dur, type, gainVal, endFreq, delay) {
+      if (!enabled) return;
+      var c = ensure();
+      if (!c) return;
+      var now = c.currentTime + (delay || 0);
+      var o = c.createOscillator();
+      var g = c.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, now);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(gainVal || 0.06, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(now); o.stop(now + dur + 0.02);
+    }
+
+    function playHat(vol) {
+      if (!enabled || !ctx || !noiseBuf) return;
+      var now = ctx.currentTime;
+      var src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      var f = ctx.createBiquadFilter();
+      f.type = 'highpass'; f.frequency.value = 6800;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      src.connect(f); f.connect(g); g.connect(ctx.destination);
+      src.start(now); src.stop(now + 0.05);
+    }
+
+    var BASS_PAT = [0, 0, 12, 0, 7, 7, 10, 7, 5, 5, 12, 5, 7, 10, 12, 10];
+    var ARP_PAT  = [0, 4, 7, 12, 7, 4, 10, 7, 5, 9, 12, 17, 12, 9, 7, 10];
+
+    function tickBgm() {
+      if (!enabled || !ctx || ctx.state !== 'running' || isGameOver) return;
+      var st = bgmStep & 15;
+      bgmStep++;
+      var root = isFever ? worldRoot * 1.1892 : worldRoot;
+
+      if (st % 4 === 0 || (isFever && st === 14)) {
+        tone(isFever ? 142 : 122, 0.11, 'sine', 0.072, 36);
+      }
+      if (isFever || st % 2 === 1) {
+        playHat(st % 4 === 2 ? 0.026 : 0.014);
+      }
+      var bFreq = root * Math.pow(2, BASS_PAT[st] / 12);
+      tone(bFreq, 0.10, isFever ? 'sawtooth' : 'triangle', isFever ? 0.034 : 0.040, bFreq * 0.98);
+      if (isFever || st % 2 === 0) {
+        var aFreq = root * Math.pow(2, (ARP_PAT[st] + (isFever ? 24 : 12)) / 12);
+        tone(aFreq, 0.12, isFever ? 'sawtooth' : 'sine', isFever ? 0.022 : 0.020);
+      }
+    }
+
+    function startBgm() { if (!bgmTimer) { bgmStep = 0; bgmTimer = setInterval(tickBgm, 113); } }
+    function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+
+    return {
+      enable: function () { enabled = true; ensure(); startBgm(); },
+      disable: function () { enabled = false; stopBgm(); },
+      isEnabled: function () { return enabled; },
+      setState: function (fever, gameOver, rootHz) {
+        isFever = !!fever;
+        isGameOver = !!gameOver;
+        if (rootHz) worldRoot = rootHz;
+      },
+      playFlipper: function (charged) {
+        tone(charged ? 260 : 185, charged ? 0.12 : 0.045, charged ? 'sawtooth' : 'square', 0.05, charged ? 640 : 72);
+      },
+      playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 700); },
+      playBumper: function (combo) {
+        var f = PENTA[Math.min(PENTA.length - 1, Math.max(0, (combo || 1) - 1))];
+        tone(f, 0.14, 'triangle', 0.075, f * 1.06);
+        tone(f * 2, 0.08, 'sine', 0.035);
+      },
+      playSlingshot: function () { tone(420, 0.09, 'sawtooth', 0.055, 860); },
+      playTarget: function () { tone(784, 0.14, 'sine', 0.07, 1175); },
+      playVortex: function () { tone(240, 0.22, 'sine', 0.06, 920); },
+      playMochi: function () {
+        tone(587.33, 0.09, 'sine', 0.07, 880);
+        tone(880, 0.14, 'triangle', 0.07, 1318.5, 0.06);
+      },
+      playRabbitBounce: function () { tone(320, 0.16, 'sine', 0.07, 780); },
+      playJackpot: function () {
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
+          tone(f, 0.34, 'triangle', 0.075, f * 1.02, i * 0.055);
+        });
+      },
+      playMultiball: function () {
+        [440, 554.37, 659.25, 880, 1108.73, 1318.51].forEach(function (f, i) {
+          tone(f, 0.42, 'sawtooth', 0.065, f * 1.05, i * 0.06);
+        });
+      },
+      playWorldShift: function () {
+        [392, 523.25, 659.25, 783.99].forEach(function (f, i) {
+          tone(f, 0.3, 'sine', 0.06, f * 1.01, i * 0.07);
+        });
+      },
+      playNudge: function () { tone(110, 0.09, 'triangle', 0.06, 52); },
+      playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
+    };
+  }
+
+  return { createAudio: createAudio };
+}));
