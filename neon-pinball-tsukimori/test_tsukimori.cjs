@@ -333,23 +333,24 @@ test('Full Edition: on-device auto-save round-trip & Opening/Chapter/Ending cuts
   store.clear();
   assert.strictEqual(store.hasContinue(), false, 'cleared save must hide Continue');
 
-  // カットシーン遷移（OP -> 幕間 -> エンディング）
+  // カットシーン遷移（OP4ビート -> トバリ戦 -> 幕間 -> 最終章 -> エンディング）
   assert.strictEqual(StoryMod.getSceneForStage(0), 'prologue');
+  assert.strictEqual(StoryMod.getSceneForStage(1), 'ch0_vs');
   assert.strictEqual(StoryMod.getSceneForStage(8), 'ch1');
   assert.strictEqual(StoryMod.getSceneForStage(18), 'ch2');
+  assert(Object.keys(StoryMod.SPEAKERS).length >= 6, 'all 6 characters must be cast as speakers');
   const cs = StoryMod.createCutscenePlayer();
   let finished = false;
   cs.start('prologue', () => { finished = true; });
   assert.strictEqual(cs.isPlaying(), true);
-  assert.strictEqual(cs.getState().idx, 0);
-  cs.advance();
-  assert.strictEqual(cs.getState().idx, 1);
-  cs.advance();
-  assert.strictEqual(finished, true, 'advancing past last beat must invoke onDone callback');
+  assert.strictEqual(cs.getState().total, 4);
+  for (let i = 0; i < 4; i++) cs.advance();
+  assert.strictEqual(finished, true, 'advancing past all 4 prologue beats must invoke onDone callback');
   assert.strictEqual(cs.isPlaying(), false);
 
   let endDone = false;
   cs.start('ending', () => { endDone = true; });
+  assert.strictEqual(cs.getState().total, 4);
   cs.skip();
   assert.strictEqual(endDone, true, 'skip() must complete ending cleanly');
 });
