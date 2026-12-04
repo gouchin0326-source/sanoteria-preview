@@ -1,7 +1,7 @@
 {
   "app": "neon-pinball-tsukimori",
-  "title": "TSUKIMORI PINBALL (6-World 3D Moon Glass & Comical Rabbit Pinball)",
-  "totalBytes": 150850,
+  "title": "TSUKIMORI PINBALL (8-World 4-Mode 3D Moon Glass & Comical Rabbit Pinball)",
+  "totalBytes": 168407,
   "files": [
     {
       "path": "index.html",
@@ -35,8 +35,8 @@
     },
     {
       "path": "gl/rabbit_mascot.js",
-      "bytes": 17653,
-      "sha256": "b986574a2e5cdc0fb791bfc491d83291bc080d7d57a6afdb222966f0661e27e5"
+      "bytes": 20440,
+      "sha256": "c488e0259a89955784955870eb183366e3bceda00514c5022d07ead7e2421c74"
     },
     {
       "path": "gl/pinball_shader.js",
@@ -52,6 +52,11 @@
       "path": "gl/fx_overlay.js",
       "bytes": 23211,
       "sha256": "7c47a21b8cdc462b96540385d128f2e8a6c17efa53af103bdf100e10181c5dd0"
+    },
+    {
+      "path": "assets/rabbit_mascot.webp",
+      "bytes": 14770,
+      "sha256": "5d6b44bc81e0be0efd63bedf633b62e061650e931e4b2a68807dba84621da8a8"
     }
   ]
 }

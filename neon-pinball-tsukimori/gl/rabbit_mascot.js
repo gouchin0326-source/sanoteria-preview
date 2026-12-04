@@ -5,9 +5,17 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
 
-  // つきもり（仮）— 2Dアニメ調フル作画「コミカル月うさぎ」マスコット描画モジュール
-  // ・頭身バランスのあるチビキャラ造形（ふっくら頬の頭＋丸ボディ＋ふわふわ尻尾＋垂れ先付きの造形耳）
-  // ・額の金色三日月紋・なびく月色マフラー＆立体金の鈴・アニメ調ハイライト瞳＆ピンク肉球・6種コミカル表情
+  // つきもり（仮）— スタジオ作画「コミカル月うさぎ」透過WebP(14.4KB)＋スクワッシュ＆ストレッチ物理アニメ描画モジュール
+  // ・本物のキャラクターイラストを盤面上でぷにぷに伸縮・左右反転・ホップ・感情エフェクト・王冠/マント進化で生き生きと動かす
+  // ・読み込み前／ヘッドレス環境では内蔵2Dアニメベクター描画へシームレスにフォールバック
+
+  var spriteImg = null;
+  var spriteReady = false;
+  if (typeof Image === 'function') {
+    spriteImg = new Image();
+    spriteImg.onload = function () { spriteReady = true; };
+    spriteImg.src = 'assets/rabbit_mascot.webp';
+  }
 
   function drawStar(ctx, x, y, r, col) {
     ctx.fillStyle = col;
@@ -162,6 +170,62 @@
       ctx.fill(); ctx.stroke();
       drawStar(ctx, -11, 20, 2.4, '#ffe46c');
       drawStar(ctx, 11, 18, 2.0, '#78f4ff');
+    }
+
+    // 3.5) スタジオ作画「透過WebP月うさぎ」(14.4KB)＋ぷにぷにスクワッシュ＆ストレッチ物理アニメ！
+    if (spriteReady && spriteImg) {
+      var breathe = Math.sin(time * 5.0) * 0.035;
+      var jumpStretch = (r.hop || 0) * 0.16 + (mood === 'kick' ? 0.10 : 0);
+      var runSquash = Math.sin((r.runPhase || 0) * 2.0) * 0.055;
+      var sy = 1.0 + breathe + jumpStretch - runSquash;
+      var sx = 1.0 - breathe * 0.8 - jumpStretch * 0.65 + runSquash;
+      var flipX = isTwin ? (vx > 1.4 ? -1 : 1) : (vx < -1.4 ? -1 : 1);
+      var wobble = mood === 'dizzy' ? Math.sin(time * 22.0) * 0.22 : 0;
+
+      ctx.save();
+      ctx.rotate(wobble);
+      ctx.translate(0, 24); // 足元基準でぷにぷに伸縮！
+      ctx.scale(sx * flipX, sy);
+      if (isTwin) {
+        ctx.shadowColor = '#4cf4ff';
+        ctx.shadowBlur = 14;
+      } else if (isFever || r.ability === 'giant') {
+        ctx.shadowColor = '#ffe052';
+        ctx.shadowBlur = 16;
+      }
+      ctx.drawImage(spriteImg, -36, -68, 72, 72);
+      ctx.restore();
+
+      // ランク1以上：黄金の月王冠（頭上にちょこんと載る！）
+      if ((r.rank || 0) >= 1) {
+        ctx.fillStyle = '#ffe04a';
+        ctx.strokeStyle = '#6c4d12';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -24); ctx.lineTo(-9.5, -33); ctx.lineTo(-3.5, -29);
+        ctx.lineTo(0, -35); ctx.lineTo(3.5, -29); ctx.lineTo(9.5, -33); ctx.lineTo(7.5, -24);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff4888';
+        ctx.beginPath(); ctx.arc(0, -28, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // コミカル感情エフェクト（星キラキラ／びっくり汗＆！／ぐるぐる星）
+      if (mood === 'fever' || mood === 'proud') {
+        drawStar(ctx, -26, -24 + Math.sin(time * 9) * 3, 5.2, '#ffe45c');
+        drawStar(ctx,  26, -20 + Math.cos(time * 8) * 3, 4.4, '#72f8ff');
+      } else if (mood === 'shock') {
+        ctx.fillStyle = '#5ae8ff';
+        ctx.beginPath(); ctx.ellipse(24, -18, 2.8, 5.8, 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe052';
+        ctx.font = '900 15px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!!', -22, -22);
+      } else if (mood === 'dizzy') {
+        drawStar(ctx, Math.cos(time * 9) * 18, -36, 4.6, '#ffe45c');
+        drawStar(ctx, -Math.cos(time * 9) * 18, -32, 3.8, '#72f8ff');
+      }
+      ctx.restore();
+      return;
     }
 
     // 4) 後ろからちょこんと覗くふわふわ丸尻尾
