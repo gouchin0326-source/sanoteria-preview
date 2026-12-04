@@ -14,6 +14,9 @@
   var banner = document.getElementById('banner');
   var banTitle = document.getElementById('banTitle');
   var banSub = document.getElementById('banSub');
+  var camNotice = document.getElementById('camNotice');
+  var camAgree = document.getElementById('camAgree');
+  var camCancel = document.getElementById('camCancel');
 
   var renderer = null;
   try { renderer = window.NeonPinballRenderer.createRenderer(canvas, window.NeonPinballShaders); } catch (_) { renderer = null; }
@@ -24,9 +27,11 @@
 
   var mediaStream = null;
   var faceCamActive = false;
+  var camSessionId = 0; // Codex PR #70 対策：古い非同期Promiseの競合・誤停止を完全防止
+  var faceRadarAge = 0;
   var lumBuf = new Uint8Array(128 * 80);
   var bannerTimer = 0;
-  var blinkLatchL = 0, blinkLatchR = 0, blinkFlash = 0;
+  var blinkFlash = 0;
 
   var activePointers = new Map();
   var keys = { left: false, right: false, plunge: false };
@@ -69,16 +74,50 @@
   window.addEventListener('resize', resize);
   resize();
 
+  function stopTracks(stream) {
+    if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+  }
+
   function stopCamera() {
+    camSessionId++;
     faceCamActive = false;
-    blinkLatchL = 0; blinkLatchR = 0; blinkFlash = 0;
+    faceRadarAge = 0;
+    blinkFlash = 0;
     btnFace.classList.remove('on');
+    if (camNotice) camNotice.classList.remove('show');
     faceEngine.reset();
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
-      mediaStream = null;
-    }
+    stopTracks(mediaStream);
+    mediaStream = null;
     camVideo.srcObject = null;
+  }
+
+  async function startCameraSafe() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    var mySession = ++camSessionId;
+    if (camNotice) camNotice.classList.remove('show');
+    var stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+        audio: false
+      });
+      if (mySession !== camSessionId || document.hidden) { stopTracks(stream); return; }
+      stopTracks(mediaStream);
+      mediaStream = stream;
+      camVideo.srcObject = stream;
+      await camVideo.play();
+      if (mySession !== camSessionId || document.hidden) { stopTracks(stream); if (mediaStream === stream) { mediaStream = null; camVideo.srcObject = null; } return; }
+      faceCamActive = true;
+      faceRadarAge = 0;
+      blinkFlash = 0;
+      faceEngine.reset();
+      btnFace.classList.add('on');
+      if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
+      showBanner('FACE LINK', 'わずかな左右向きでフリッパー · 長まばたき/タップで発射', 2.0, false);
+    } catch (_) {
+      stopTracks(stream);
+      if (mySession === camSessionId) stopCamera();
+    }
   }
 
   function captureLuma() {
@@ -91,7 +130,7 @@
     return { w: 128, h: 80, lum: lumBuf };
   }
 
-  // 1タップで6つの月世界盤面をシームレス切替！
+  // 1タップで8つの月世界盤面をシームレス切替！
   worldTag.addEventListener('click', function (e) {
     e.stopPropagation();
     if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
@@ -102,27 +141,14 @@
     showBanner(pinball.state.world.name, pinball.state.world.sub, 1.5, false);
   });
 
-  btnFace.addEventListener('click', async function (e) {
+  btnFace.addEventListener('click', function (e) {
     e.stopPropagation();
     if (faceCamActive) { stopCamera(); return; }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
-        audio: false
-      });
-      camVideo.srcObject = mediaStream;
-      await camVideo.play();
-      faceCamActive = true;
-      blinkLatchL = 0; blinkLatchR = 0; blinkFlash = 0;
-      faceEngine.reset();
-      btnFace.classList.add('on');
-      if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
-      showBanner('FACE LINK', 'わずかな左右向き＆まばたきだけで操作', 2.0, false);
-    } catch (_) {
-      stopCamera();
-    }
+    if (camNotice) camNotice.classList.add('show');
+    else startCameraSafe();
   });
+  if (camAgree) camAgree.addEventListener('click', function (e) { e.stopPropagation(); startCameraSafe(); });
+  if (camCancel) camCancel.addEventListener('click', function (e) { e.stopPropagation(); camNotice.classList.remove('show'); });
 
   btnAudio.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -181,6 +207,7 @@
     if (e.key === ' ' || e.key === 'ArrowDown') keys.plunge = false;
   });
 
+  // 画面非表示で必ず完全停止（復帰だけでは絶対に自動再開しない）
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { stopCamera(); audio.disable(); btnAudio.classList.remove('on'); }
   });
@@ -197,13 +224,13 @@
       else if (ev.type === 'launch') { audio.playLaunch(); haptic('bumper'); }
       else if (ev.type === 'bumper') { audio.playBumper(ev.combo); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'slingshot') { audio.playSlingshot(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'target') { audio.playTarget(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'target' || ev.type === 'core_hit') { audio.playTarget(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
       else if (ev.type === 'hyper_rail' || ev.type === 'post_save') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
-      else if (ev.type === 'mochi_grab') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'moon_counter' || ev.type === 'table_grow') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'moon_counter' || ev.type === 'table_grow' || ev.type === 'lunar_break') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'clutch_slow') { haptic('bumper'); }
       else if (ev.type === 'world_shift') { audio.playWorldShift(); hudDirty = true; showBanner(ev.world.name, ev.world.sub, 1.5, false); }
       else if (ev.type === 'jackpot' || ev.type === 'bank_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
@@ -237,32 +264,23 @@
       else rightOn = true;
     });
 
-    // 電車対応の微細顔操作（わずかな左右向き＋自然な瞬きのみ！）
-    if (blinkLatchL > 0) blinkLatchL = Math.max(0, blinkLatchL - dt);
-    if (blinkLatchR > 0) blinkLatchR = Math.max(0, blinkLatchR - dt);
-    if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.8);
-
-    var faceTilt = 0, moonCharge = 0;
-    var faceLeft = blinkLatchL > 0, faceRight = blinkLatchR > 0;
+    // 電車対応の微細顔操作：普通の瞬きは完全無視、わずかな左右向きで独立フリッパー、長まばたき(0.36秒)でのみ発射！
+    if (blinkFlash > 0) blinkFlash = Math.max(0, blinkFlash - dt * 3.5);
+    var faceTilt = 0, moonCharge = 0, eyeHold = 0;
+    var faceLeft = false, faceRight = false;
     if (faceCamActive) {
+      faceRadarAge += dt;
       var frame = captureLuma();
       if (frame) {
         var fo = faceEngine.step(frame, camVideo, dt, now);
         faceTilt = fo.tilt || 0;
         moonCharge = fo.moonCharge || 0;
-        if (faceTilt < -0.12) faceLeft = true;
-        if (faceTilt >  0.12) faceRight = true;
-        if (fo.anyBlink) {
+        eyeHold = fo.eyeHold || 0;
+        if (faceTilt < -0.14) faceLeft = true;
+        if (faceTilt >  0.14) faceRight = true;
+        if (fo.longBlink && pinball.state.balls.some(function (b) { return b.inLane; })) {
+          pendingLaunch = true;
           blinkFlash = 1.0;
-          if (pinball.state.balls.some(function (b) { return b.inLane; })) {
-            pendingLaunch = true;
-          } else if (fo.winkL) {
-            blinkLatchL = 0.22; faceLeft = true;
-          } else if (fo.winkR) {
-            blinkLatchR = 0.22; faceRight = true;
-          } else {
-            blinkLatchL = 0.22; blinkLatchR = 0.22; faceLeft = true; faceRight = true;
-          }
         }
       }
     }
@@ -286,13 +304,16 @@
     var cam = renderer ? renderer.render(rs, dt) : null;
     if (fx) {
       fx.spawnFromEvents(evs, cam);
+      var radarAlpha = faceRadarAge < 4.0 ? 1.0 : Math.max(0, 1.0 - (faceRadarAge - 4.0) * 0.8);
       fx.render(rs, cam, dt, {
         on: faceCamActive,
         videoEl: camVideo,
         tilt: faceTilt,
         left: faceLeft,
         right: faceRight,
-        blinkFlash: blinkFlash
+        blinkFlash: blinkFlash,
+        eyeHold: eyeHold,
+        radarAlpha: radarAlpha
       });
     }
   }

@@ -57,19 +57,20 @@
     ctx.restore();
   }
 
-  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever) {
-    if (!r) return;
-    var hopH = Math.sin(r.hop * Math.PI) * 1.9;
-    var p = projFn(r.x, 0.5 + hopH, r.z);
+  function drawSingleRabbit(ctx, r, rx, rz, projFn, time, moonCharge, isFever, isTwin) {
+    var hopH = Math.sin((r.hop || 0) * Math.PI) * 1.9;
+    var p = projFn(rx, 0.5 + hopH, rz);
     if (!p) return;
-    var sc = Math.max(0.65, Math.min(1.45, p.s / 22.0));
+    var giantMul = (!isTwin && r.ability === 'giant') ? 1.85 : 1.0;
+    var sc = Math.max(0.65, Math.min(1.45, p.s / 22.0)) * giantMul;
     var bob = Math.abs(Math.sin(r.runPhase || 0)) * 4.5;
-    var lean = Math.max(-0.22, Math.min(0.22, (r.vx || 0) * 0.032));
+    var lean = Math.max(-0.22, Math.min(0.22, (r.vx || 0) * (isTwin ? -0.032 : 0.032)));
     var mood = r.mood || 'happy';
 
     ctx.save();
     ctx.translate(p.x, p.y - bob * sc);
     ctx.scale(sc, sc);
+    if (isTwin) ctx.globalAlpha = 0.72;
 
     // ガラス盤面への柔らかい影
     ctx.fillStyle = 'rgba(0, 10, 30, 0.42)';
@@ -77,34 +78,57 @@
     ctx.ellipse(0, 22 + hopH * 5, 19 - hopH * 2, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 「月返し」チャージ中／FEVER中の黄金オーラリング
-    if (moonCharge > 0.12 || isFever) {
+    // 月光マグネット発動中の吸い寄せ光輪
+    if (!isTwin && r.ability === 'magnet') {
+      for (var mi = 0; mi < 2; mi++) {
+        var mr = 24 + ((time * 32 + mi * 18) % 34);
+        ctx.strokeStyle = 'rgba(255, 224, 96, ' + (1 - (mr - 24) / 34).toFixed(2) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // 「月返し」チャージ中／FEVER中／巨大もち化中の黄金オーラリング
+    if (moonCharge > 0.12 || isFever || (!isTwin && r.ability === 'giant')) {
       var aR = 30 + Math.sin(time * 10) * 3;
-      ctx.strokeStyle = isFever ? '#ffe052' : ('rgba(255, 228, 102, ' + (0.35 + moonCharge * 0.65).toFixed(2) + ')');
-      ctx.lineWidth = isFever ? 3.2 : 2.4;
+      ctx.strokeStyle = (isFever || r.ability === 'giant') ? '#ffe052' : ('rgba(255, 228, 102, ' + (0.35 + moonCharge * 0.65).toFixed(2) + ')');
+      ctx.lineWidth = (isFever || r.ability === 'giant') ? 3.2 : 2.4;
       ctx.beginPath();
-      ctx.arc(0, 0, aR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * (isFever ? 1 : moonCharge));
+      ctx.arc(0, 0, aR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ((isFever || r.ability === 'giant') ? 1 : moonCharge));
       ctx.stroke();
     }
 
     ctx.rotate(lean);
 
+    // ランク2進化：星空マント（LUNAR BREAK 2回達成で獲得！）
+    if ((r.rank || 0) >= 2) {
+      ctx.fillStyle = '#362280';
+      ctx.strokeStyle = '#ffd858';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-14, 8);
+      ctx.quadraticCurveTo(-24, 20 + Math.sin(time * 8) * 3, -10, 22);
+      ctx.lineTo(10, 22);
+      ctx.quadraticCurveTo(24, 20 - Math.sin(time * 8) * 3, 14, 8);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+
     // ぴょこぴょこ跳ねる長い耳（左右）
     var earBounce = (mood === 'shock') ? 0.05 : Math.sin(time * 9 + (r.runPhase || 0)) * 0.18;
-    var earL = -0.26 - earBounce + (r.hop * 0.25);
-    var earR =  0.26 + earBounce - (r.hop * 0.25);
+    var earL = -0.26 - earBounce + ((r.hop || 0) * 0.25);
+    var earR =  0.26 + earBounce - ((r.hop || 0) * 0.25);
     var drawEar = function (ox, rot) {
       ctx.save();
       ctx.translate(ox, -15);
       ctx.rotate(rot);
-      ctx.fillStyle = '#fff7fb';
+      ctx.fillStyle = isTwin ? '#d6fbff' : '#fff7fb';
       ctx.strokeStyle = '#362c54';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.ellipse(0, -13, 6.2, 15.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#ff9ec8';
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isTwin ? '#7ef4ff' : '#ff9ec8';
       ctx.beginPath();
       ctx.ellipse(0, -12, 3.0, 10.0, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -112,6 +136,18 @@
     };
     drawEar(-9, earL);
     drawEar( 9, earR);
+
+    // ランク1以上：黄金の月王冠（LUNAR BREAK達成の証！）
+    if ((r.rank || 0) >= 1) {
+      ctx.fillStyle = '#ffe04a';
+      ctx.strokeStyle = '#6c4d12';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-7, -15); ctx.lineTo(-9, -24); ctx.lineTo(-3, -20);
+      ctx.lineTo(0, -26); ctx.lineTo(3, -20); ctx.lineTo(9, -24); ctx.lineTo(7, -15);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
 
     // トコトコ走る小さな足
     var footOff = Math.sin(r.runPhase || 0) * 5.0;
@@ -218,6 +254,14 @@
     ctx.beginPath(); ctx.arc( 15, pawY, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
     ctx.restore();
+  }
+
+  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever) {
+    if (!r) return;
+    if (r.ability === 'twin') {
+      drawSingleRabbit(ctx, r, -1.8 - r.x, r.z, projFn, time, 0, isFever, true);
+    }
+    drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever, false);
   }
 
   return { drawRabbit: drawRabbit, drawMochi: drawMochi };

@@ -87,9 +87,23 @@
           spawnRing(sx, sy, 110, '#ffe878', 0.42);
           spawnPop(sx, sy - 18, 'MOCHI +' + ev.pts + '!', '#ffe878', true);
         } else if (ev.type === 'rabbit_bounce') {
-          spawnBurst(sx, sy, 20, '#ff9ed2', 260, 0.45);
-          spawnRing(sx, sy, 90, '#ff9ed2', 0.36);
-          spawnPop(sx, sy - 20, 'RABBIT BOUNCE!', '#ffb4e0', true);
+          spawnBurst(sx, sy, ev.giant ? 34 : 20, ev.giant ? '#ffe052' : '#ff9ed2', ev.giant ? 340 : 260, 0.48);
+          spawnRing(sx, sy, ev.giant ? 140 : 90, ev.giant ? '#ffe052' : '#ff9ed2', 0.38);
+          spawnPop(sx, sy - 20, ev.giant ? 'POYON!!' : (ev.twin ? 'TWIN BOUNCE!' : 'RABBIT BOUNCE!'), ev.giant ? '#ffe052' : '#ffb4e0', true);
+        } else if (ev.type === 'rabbit_ability') {
+          var abTxt = ev.ability === 'giant' ? '巨大もちバリア!!' : (ev.ability === 'magnet' ? '月光マグネット!!' : '分身うさぎ!!');
+          spawnBurst(sx, sy, 32, '#ffe052', 340, 0.6);
+          spawnRing(sx, sy, 150, '#7af8ff', 0.48);
+          spawnPop(sx, sy - 24, abTxt, '#ffe052', true);
+        } else if (ev.type === 'core_hit') {
+          spawnBurst(sx, sy, 30, '#ffe052', 340, 0.55);
+          spawnRing(sx, sy, 140, '#ffe052', 0.45);
+          spawnPop(sx, sy - 18, 'CORE ' + ev.hp + '/' + ev.maxHp + '!', '#ffe052', true);
+        } else if (ev.type === 'lunar_break') {
+          spawnBurst(w * 0.5, h * 0.36, 85, '#ffe052', 500, 1.0);
+          spawnBurst(w * 0.5, h * 0.36, 55, '#64f8ff', 420, 0.9);
+          spawnRing(w * 0.5, h * 0.36, 300, '#ffe052', 0.9);
+          spawnPop(w * 0.5, h * 0.36, 'LUNAR BREAK +' + ev.pts + '!!', '#ffe052', true);
         } else if (ev.type === 'table_grow') {
           spawnRing(sx, sy, 170, '#ffe052', 0.6);
           spawnPop(sx, sy - 18, 'TABLE GROW +★!', '#ffe052', true);
@@ -227,37 +241,50 @@
         }
       }
 
-      // 6) FACEカメラON時のみ：極小ミラー顔レーダー（電車対応の微細左右向き＆瞬き表示）
+      // 6) FACEカメラON時：開始4秒は極小ミラー円形レーダー、以降は「魔法の極小月光点」へ自動フェード！
       if (faceVis && faceVis.on) {
-        var pipR = 32, pipX = 16 + pipR, pipY = h - 24 - pipR;
-        ctx.save();
-        ctx.beginPath(); ctx.arc(pipX, pipY, pipR, 0, Math.PI * 2); ctx.clip();
-        ctx.globalAlpha = 0.72;
-        if (faceVis.videoEl && faceVis.videoEl.readyState >= 2) {
-          ctx.translate(pipX + pipR, pipY - pipR); ctx.scale(-1, 1);
-          ctx.drawImage(faceVis.videoEl, 0, 0, pipR * 2, pipR * 2);
-        } else {
-          ctx.fillStyle = 'rgba(8, 18, 36, 0.7)'; ctx.fillRect(pipX - pipR, pipY - pipR, pipR * 2, pipR * 2);
-        }
-        ctx.restore();
+        var tilt = faceVis.tilt || 0, blinkGlow = faceVis.blinkFlash || 0, eyeHold = faceVis.eyeHold || 0;
+        var radarAlpha = typeof faceVis.radarAlpha === 'number' ? faceVis.radarAlpha : 1.0;
+        var pipR = 14 + radarAlpha * 18;
+        var pipX = 16 + pipR, pipY = h - 24 - pipR;
 
-        var tilt = faceVis.tilt || 0, blinkGlow = faceVis.blinkFlash || 0;
-        ctx.globalAlpha = 0.94;
+        if (radarAlpha > 0.05) {
+          ctx.save();
+          ctx.beginPath(); ctx.arc(pipX, pipY, pipR, 0, Math.PI * 2); ctx.clip();
+          ctx.globalAlpha = 0.72 * radarAlpha;
+          if (faceVis.videoEl && faceVis.videoEl.readyState >= 2) {
+            ctx.translate(pipX + pipR, pipY - pipR); ctx.scale(-1, 1);
+            ctx.drawImage(faceVis.videoEl, 0, 0, pipR * 2, pipR * 2);
+          } else {
+            ctx.fillStyle = 'rgba(8, 18, 36, 0.7)'; ctx.fillRect(pipX - pipR, pipY - pipR, pipR * 2, pipR * 2);
+          }
+          ctx.restore();
+        }
+
+        ctx.globalAlpha = 0.45 + radarAlpha * 0.48 + blinkGlow * 0.4;
         ctx.strokeStyle = blinkGlow > 0.1 || (rs.moonCharge > 0.7) ? '#ffe052' : (faceVis.left || faceVis.right ? '#62f8ff' : 'rgba(120,235,255,0.6)');
-        ctx.lineWidth = blinkGlow > 0.1 ? 3.8 : 2.2;
+        ctx.lineWidth = blinkGlow > 0.1 ? 3.5 : 2.0;
         ctx.beginPath(); ctx.arc(pipX, pipY, pipR + blinkGlow * 4, 0, Math.PI * 2); ctx.stroke();
 
-        var badge = blinkGlow > 0.1 ? 'BLINK!' : (rs.moonCharge > 0.72 ? '月返し!' : (tilt < -0.12 ? '◀' : (tilt > 0.12 ? '▶' : '')));
+        // 意図的長まばたきゲージ弧（0.36秒で発射！）
+        if (eyeHold > 0.18) {
+          ctx.strokeStyle = '#ffe052'; ctx.lineWidth = 3.2; ctx.globalAlpha = 0.95;
+          ctx.beginPath(); ctx.arc(pipX, pipY, pipR + 5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * eyeHold); ctx.stroke();
+        }
+
+        var badge = blinkGlow > 0.1 ? 'LAUNCH!' : (rs.moonCharge > 0.72 ? '月返し!' : (tilt < -0.14 ? '◀' : (tilt > 0.14 ? '▶' : '')));
         if (badge) {
+          ctx.globalAlpha = 0.92;
           ctx.fillStyle = (blinkGlow > 0.1 || rs.moonCharge > 0.72) ? '#ffe052' : '#7ef8ff';
           ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText(badge, pipX, pipY - pipR - 6);
         }
 
         var barY = pipY + pipR + 8;
-        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(pipX - 30, barY - 2, 60, 4);
+        ctx.globalAlpha = 0.45 + radarAlpha * 0.45;
+        ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(pipX - 24, barY - 2, 48, 4);
         ctx.fillStyle = (faceVis.left || faceVis.right) ? '#ffe052' : '#68f8ff';
-        ctx.beginPath(); ctx.arc(pipX + Math.max(-1, Math.min(1, tilt)) * 28, barY, 4.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pipX + Math.max(-1, Math.min(1, tilt)) * 22, barY, 4.2, 0, Math.PI * 2); ctx.fill();
       }
 
       ctx.restore();

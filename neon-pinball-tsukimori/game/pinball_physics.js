@@ -66,7 +66,7 @@
       upper: { px:  8.6, pz: -3.2, len: 3.20, r: 0.36, rest: Math.PI - 0.42, active: Math.PI + 0.62, ang: Math.PI - 0.42, angVel: 0, pressed: false }
     };
 
-    // コミカル月うさぎマスコット（盤面をトコトコ走り、フリッパーを蹴り、月見団子を拾う！）
+    // コミカル月うさぎマスコット（盤面をトコトコ走り、3種アビリティ＆王冠・マント進化！）
     var rabbit = {
       x: PLAY_CX, z: 11.8,
       vx: 0, dir: 1,
@@ -74,17 +74,21 @@
       hop: 0,
       mood: 'happy',        // 'happy' | 'kick' | 'shock' | 'fever' | 'dizzy' | 'proud'
       moodTimer: 0,
-      bounceCd: 0
+      bounceCd: 0,
+      rank: 0,              // 0:通常 / 1:黄金の月王冠 / 2:王冠＋星空マント！
+      ability: 'none',      // 'none' | 'giant' | 'magnet' | 'twin'
+      abilityTimer: 0,
+      abilityCycle: 0
     };
 
-    // 盤面に出現する月見団子／星アイテム
     var mochi = { active: false, x: -0.9, z: 9.8, spawnTimer: 4.5, pulse: 0 };
+    var core = { hp: world.corePetals || 3, maxHp: world.corePetals || 3, flash: 0 };
 
     var state = {
       time: 0,
       worldIdx: 0,
       world: world,
-      tableGrowth: 0,       // 0..2 育つ台（マルチボールごとに黄金バンパー増殖！）
+      tableGrowth: 0,
       score: 0,
       highScore: 0,
       ballsLeft: 3,
@@ -97,8 +101,8 @@
       plungerCharge: 0,
       nudgeCooldown: 0,
       gravTilt: 0,
-      moonCharge: 0,        // 正面静止で溜まる「月返し」強力ショット(0..1)
-      slowMo: 0,            // ギリギリの一瞬スロー (0..1)
+      moonCharge: 0,
+      slowMo: 0,
       slowMoCd: 0,
       railFlash: 0,
       shockwave: 0,
@@ -114,24 +118,55 @@
       savePost: savePost,
       flippers: flippers,
       rabbit: rabbit,
-      mochi: mochi
+      mochi: mochi,
+      core: core
     };
 
     var ballUid = 1;
+    var ABILITY_LIST = ['giant', 'magnet', 'twin'];
 
     function setWorld(idx, events) {
       worldIdx = ((idx | 0) % WorldsMod.COUNT + WorldsMod.COUNT) % WorldsMod.COUNT;
       world = WorldsMod.getWorld(worldIdx);
       state.worldIdx = worldIdx;
       state.world = world;
+      core.maxHp = world.corePetals || 3;
+      core.hp = core.maxHp;
+      core.flash = 1.0;
       buildBumpers(world, state.tableGrowth);
       state.bumpers = bumpers;
       state.shockwave = Math.max(state.shockwave, 0.55);
       if (events) events.push({ type: 'world_shift', world: world });
     }
 
-    function nextWorld(events) {
-      setWorld(worldIdx + 1, events);
+    function nextWorld(events) { setWorld(worldIdx + 1, events); }
+
+    function triggerRabbitAbility(events) {
+      var ab = ABILITY_LIST[rabbit.abilityCycle % ABILITY_LIST.length];
+      rabbit.abilityCycle++;
+      rabbit.ability = ab;
+      rabbit.abilityTimer = 8.5;
+      rabbit.mood = 'proud';
+      rabbit.moodTimer = 1.2;
+      rabbit.hop = 1.0;
+      if (events) events.push({ type: 'rabbit_ability', ability: ab, x: rabbit.x, z: rabbit.z });
+    }
+
+    function damageCore(dmg, events) {
+      core.hp = Math.max(0, core.hp - (dmg || 1));
+      core.flash = 1.0;
+      if (core.hp <= 0) {
+        var bPts = addScore(10000);
+        rabbit.rank = Math.min(2, rabbit.rank + 1);
+        rabbit.mood = 'fever'; rabbit.moodTimer = 2.0; rabbit.hop = 1.0;
+        state.shockwave = 1.0;
+        state.camShake = 0.95;
+        if (events) events.push({ type: 'lunar_break', pts: bPts, rank: rabbit.rank, x: vortex.x, z: vortex.z });
+        spawnMultiballs(3, events);
+        nextWorld(events);
+      } else if (events) {
+        events.push({ type: 'core_hit', hp: core.hp, maxHp: core.maxHp, x: vortex.x, z: vortex.z });
+      }
     }
 
     function spawnBallInLane() {
@@ -164,7 +199,6 @@
         state.shockwave = 1.0;
         state.camShake = 0.9;
         vortex.flash = 1.0;
-        // 育つ台：マルチボール発動ごとに黄金ボーナスバンパーが増殖！
         if (state.tableGrowth < 2) {
           state.tableGrowth++;
           buildBumpers(world, state.tableGrowth);
@@ -194,12 +228,16 @@
       state.camShake = 0;
       state.gameOver = false;
       state.balls = [];
+      core.maxHp = world.corePetals || 3;
+      core.hp = core.maxHp;
+      core.flash = 0;
       buildBumpers(world, 0);
       state.bumpers = bumpers;
       for (var t = 0; t < targets.length; t++) { targets[t].up = true; targets[t].flash = 0; }
       for (var s = 0; s < slingshots.length; s++) slingshots[s].flash = 0;
       vortex.flash = 0; portalA.flash = 0; spinner.vel = 0; spinner.flash = 0; savePost.flash = 0;
       rabbit.x = PLAY_CX; rabbit.z = 11.8; rabbit.mood = 'happy'; rabbit.moodTimer = 0; rabbit.hop = 0;
+      rabbit.rank = 0; rabbit.ability = 'none'; rabbit.abilityTimer = 0; rabbit.abilityCycle = 0;
       mochi.active = false; mochi.spawnTimer = 4.0;
       spawnBallInLane();
     }
@@ -336,6 +374,7 @@
       portalA.flash = Math.max(0, portalA.flash - rawDt * 3.0);
       spinner.flash = Math.max(0, spinner.flash - rawDt * 3.5);
       savePost.flash = Math.max(0, savePost.flash - rawDt * 4.0);
+      core.flash = Math.max(0, core.flash - rawDt * 3.0);
       vortex.spin += rawDt * (state.feverTimer > 0 ? 5.8 : 2.4);
 
       if (spinner.vel > 1.0) {
@@ -371,7 +410,7 @@
         rabbit.hop = 1.0; rabbit.mood = 'kick'; rabbit.moodTimer = 0.35; rabbit.dir = 1;
       }
 
-      // 月見団子アイテムの出現＆うさぎトコトコ追いかけAI！
+      // 月見団子アイテム＆うさぎ3種アビリティ（巨大もち化／月光マグネット／分身うさぎ）
       mochi.pulse += rawDt * 5.0;
       if (!mochi.active) {
         mochi.spawnTimer -= rawDt;
@@ -382,6 +421,10 @@
         }
       }
 
+      if (rabbit.abilityTimer > 0) {
+        rabbit.abilityTimer -= rawDt;
+        if (rabbit.abilityTimer <= 0) rabbit.ability = 'none';
+      }
       if (rabbit.hop > 0) rabbit.hop = Math.max(0, rabbit.hop - rawDt * 3.6);
       if (rabbit.bounceCd > 0) rabbit.bounceCd = Math.max(0, rabbit.bounceCd - rawDt);
       if (rabbit.moodTimer > 0) {
@@ -391,26 +434,28 @@
         rabbit.mood = state.feverTimer > 0 ? 'fever' : 'happy';
       }
 
-      // うさぎ目標位置：フリッパー側 or 顔傾き側 or 月見団子へ向かってトコトコ走る！
       var rabTargetX = PLAY_CX + state.gravTilt * 5.2;
-      if (flippers.left.pressed && !flippers.right.pressed) rabTargetX = -4.6;
+      var rabTargetZ = 11.8;
+      if (rabbit.ability === 'giant') {
+        rabTargetX = PLAY_CX; rabTargetZ = 13.8;
+      } else if (flippers.left.pressed && !flippers.right.pressed) rabTargetX = -4.6;
       else if (flippers.right.pressed && !flippers.left.pressed) rabTargetX = 2.8;
       else if (mochi.active) rabTargetX = mochi.x;
       var rdx = rabTargetX - rabbit.x;
       rabbit.vx = clamp(rdx * 3.8, -7.5, 7.5);
       rabbit.x = clamp(rabbit.x + rabbit.vx * rawDt, -6.4, 4.6);
+      rabbit.z += (rabTargetZ - rabbit.z) * Math.min(1, rawDt * 6.0);
       if (Math.abs(rabbit.vx) > 0.35) {
         rabbit.dir = rabbit.vx > 0 ? 1 : -1;
         rabbit.runPhase += rawDt * 16.0;
       }
 
-      // うさぎが月見団子をキャッチ！
       if (mochi.active && Math.hypot(rabbit.x - mochi.x, rabbit.z - mochi.z) < 2.2) {
         mochi.active = false;
         mochi.spawnTimer = 7.5;
         state.feverGauge = Math.min(1, state.feverGauge + 0.22);
-        rabbit.mood = 'proud'; rabbit.moodTimer = 1.0; rabbit.hop = 1.0;
         events.push({ type: 'mochi_grab', x: mochi.x, z: mochi.z, pts: addScore(1500) });
+        triggerRabbitAbility(events);
       }
 
       if (input.plungerHold) {
@@ -501,21 +546,36 @@
             events.push({ type: 'clutch_slow', x: b.x, z: b.z });
           }
 
-          // うさぎにボールが当たるとコミカルに跳ね返す「RABBIT BOUNCE!」
-          if (rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < 1.55) {
-            rabbit.bounceCd = 0.7;
-            b.vz = -Math.max(20.0, Math.abs(b.vz) * 1.1);
+          // うさぎ3種アビリティの物理作用（巨大もちバリア / 月光マグネット / 分身うさぎ）
+          if (rabbit.ability === 'magnet') {
+            b.vz -= 16.0 * subDt;
+            b.vx += (PLAY_CX - b.x) * 1.4 * subDt;
+          }
+          var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.55;
+          if (rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
+            rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.7;
+            b.vz = -Math.max(rabbit.ability === 'giant' ? 30.0 : 20.0, Math.abs(b.vz) * 1.15);
             b.vx += (b.x - rabbit.x) * 8.0;
-            rabbit.mood = 'dizzy'; rabbit.moodTimer = 0.8; rabbit.hop = 1.0;
-            events.push({ type: 'rabbit_bounce', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
+            rabbit.mood = (rabbit.ability === 'giant') ? 'proud' : 'dizzy';
+            rabbit.moodTimer = 0.8; rabbit.hop = 1.0;
+            events.push({ type: 'rabbit_bounce', giant: rabbit.ability === 'giant', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
+          }
+          if (rabbit.ability === 'twin') {
+            var twinX = PLAY_CX * 2 - rabbit.x;
+            if (rabbit.bounceCd <= 0 && Math.hypot(b.x - twinX, b.z - rabbit.z) < 1.55) {
+              rabbit.bounceCd = 0.45;
+              b.vz = -Math.max(22.0, Math.abs(b.vz) * 1.1);
+              b.vx += (b.x - twinX) * 8.0;
+              events.push({ type: 'rabbit_bounce', twin: true, x: twinX, z: rabbit.z, pts: addScore(800) });
+            }
           }
 
-          // ボールで直接月見団子を取ってもOK！
+          // ボールで直接月見団子を取ってもうさぎアビリティ発動！
           if (mochi.active && Math.hypot(b.x - mochi.x, b.z - mochi.z) < 1.6) {
             mochi.active = false; mochi.spawnTimer = 7.5;
             state.feverGauge = Math.min(1, state.feverGauge + 0.22);
-            rabbit.mood = 'proud'; rabbit.moodTimer = 0.9;
             events.push({ type: 'mochi_grab', x: mochi.x, z: mochi.z, pts: addScore(1500) });
+            triggerRabbitAbility(events);
           }
 
           // 左ハイパー加速レール
@@ -550,7 +610,7 @@
             }
           }
 
-          // 6ドロップターゲット全消し → SUPER MULTIBALL ＋ 次の月世界へ自動進化！
+          // 6ドロップターゲット全消し → 月光コアへ大ダメージ＋SUPER MULTIBALL！
           var allDown = true;
           for (var t = 0; t < targets.length; t++) {
             var tg = targets[t];
@@ -574,8 +634,7 @@
           if (allDown) {
             for (var tr = 0; tr < targets.length; tr++) { targets[tr].up = true; targets[tr].flash = 1.0; }
             events.push({ type: 'bank_clear', pts: addScore(6000), x: PLAY_CX, z: -10.0 });
-            spawnMultiballs(3, events);
-            nextWorld(events);
+            damageCore(core.hp, events); // 全消しで一撃 LUNAR BREAK → 次の月世界へ！
           }
 
           // 双子ワープポータル
@@ -583,11 +642,13 @@
             portalA.flash = 1.0; vortex.flash = 1.0;
             b.x = vortex.x; b.z = vortex.z; b.vortexHold = 0.22; b.vx = 0; b.vz = 0;
             events.push({ type: 'warp_portal', x: portalA.x, z: portalA.z, tx: vortex.x, tz: vortex.z });
+            damageCore(1, events);
             continue;
           }
           if (Math.hypot(b.x - vortex.x, b.z - vortex.z) < vortex.r && b.vz < 12.0) {
             b.vortexHold = 0.24; b.vx = 0; b.vz = 0; vortex.flash = 1.0;
             events.push({ type: 'vortex_in', x: vortex.x, z: vortex.z, nextLock: (state.vortexLocks % 2) + 1 });
+            damageCore(1, events);
           }
 
           // 中央セーブポスト（FEVER／ボールセーブ中）
@@ -681,6 +742,7 @@
         flippers: flippers,
         rabbit: rabbit,
         mochi: mochi,
+        core: core,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: state.feverGauge,
         moonCharge: state.moonCharge,

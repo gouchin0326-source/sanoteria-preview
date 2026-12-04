@@ -46,7 +46,8 @@
       uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
       uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
       uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
-      uEclipse: gl.getUniformLocation(pS, 'uEclipse'),
+      uEclipse: gl.getUniformLocation(pS, 'uEclipse'), uPattern: gl.getUniformLocation(pS, 'uPattern'),
+      uCoreMeta: gl.getUniformLocation(pS, 'uCoreMeta'),
       uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
       uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
       uSkyA: gl.getUniformLocation(pS, 'uSkyA'), uSkyB: gl.getUniformLocation(pS, 'uSkyB'),
@@ -154,6 +155,9 @@
       gl.uniform1f(uS.uFeverGauge, rs.feverGauge || 0);
       gl.uniform1f(uS.uPlunger, rs.plungerCharge || 0);
       gl.uniform1f(uS.uEclipse, w.eclipse || 0);
+      gl.uniform1f(uS.uPattern, w.pattern || 0);
+      var cm = rs.core || { hp: 3, maxHp: 3, flash: 0 };
+      gl.uniform4f(uS.uCoreMeta, cm.hp, cm.maxHp, cm.flash || 0, 0);
       gl.uniform3f(uS.uCamPos, cam.cx, cam.cy, cam.cz);
       gl.uniform3f(uS.uCamForward, cam.fwd[0], cam.fwd[1], cam.fwd[2]);
       gl.uniform3f(uS.uCamRight, cam.right[0], cam.right[1], cam.right[2]);

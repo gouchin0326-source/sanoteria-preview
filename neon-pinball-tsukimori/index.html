@@ -45,6 +45,15 @@
     .banner.interactive { pointer-events: auto; cursor: pointer; }
     .banner h1 { margin: 0; font-size: clamp(26px, 8vw, 44px); font-weight: 900; letter-spacing: 0.14em; }
     .banner p { margin: 8px 0 0; font-size: 13px; letter-spacing: 0.1em; opacity: 0.88; }
+    .cam-notice {
+      position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 8;
+      display: none; align-items: center; gap: 10px; max-width: calc(100vw - 28px);
+      padding: 10px 14px; border-radius: 16px; background: rgba(6, 12, 28, 0.86);
+      border: 1px solid rgba(130, 235, 255, 0.45); backdrop-filter: blur(10px); font-size: 12px;
+    }
+    .cam-notice.show { display: flex; flex-wrap: wrap; justify-content: center; }
+    .cn-act { padding: 6px 12px; border-radius: 999px; font-weight: 800; cursor: pointer; background: rgba(40, 150, 195, 0.78); }
+    .cn-no { padding: 6px 10px; border-radius: 999px; opacity: 0.72; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -68,6 +77,13 @@
   <div id="banner" class="banner">
     <h1 id="banTitle"></h1>
     <p id="banSub"></p>
+  </div>
+
+  <!-- Play審査対応：FACE押下直前のみ出る極小1行開示（通信なし・保存なし） -->
+  <div id="camNotice" class="cam-notice" role="dialog" aria-label="カメラ利用の確認">
+    <span>カメラ映像は端末内のみで処理され、保存・送信されません</span>
+    <span id="camAgree" class="cn-act" role="button" tabindex="0">許可して開始</span>
+    <span id="camCancel" class="cn-no" role="button" tabindex="0">タッチで遊ぶ</span>
   </div>
 
   <script src="core/face_pinball.js"></script>
