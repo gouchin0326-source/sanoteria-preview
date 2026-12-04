@@ -12,8 +12,7 @@ const FILES = [
   'index.html', 'app.js',
   'core/face_pinball.js', 'core/audio_fx.js',
   'game/worlds.js', 'game/pinball_physics.js',
-  'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js',
-  'assets/rabbit_mascot.webp'
+  'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js'
 ];
 
 function build() {

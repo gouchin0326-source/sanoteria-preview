@@ -5,17 +5,22 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
 
-  // つきもり（仮）— スタジオ作画「コミカル月うさぎ」透過WebP(14.4KB)＋スクワッシュ＆ストレッチ物理アニメ描画モジュール
-  // ・本物のキャラクターイラストを盤面上でぷにぷに伸縮・左右反転・ホップ・感情エフェクト・王冠/マント進化で生き生きと動かす
-  // ・読み込み前／ヘッドレス環境では内蔵2Dアニメベクター描画へシームレスにフォールバック
+  // つきもり（仮）— 100%純粋コード作画「銀玉を抱えた三日月モモンガ・コロ」
+  // ・画像ファイル0バイト！GDrive原案(tsukimori_koro_v1.png)の意匠をベジェ曲線＋セル塗り＋白フチステッカー輪郭で完全再現
+  // ・巨大な三日月尻尾の揺れ／フリッパー模様の飛膜羽ばたき／整備士ゴーグル＋斜め光沢／赤スカーフなびき／
+  //   工具ポーチ(スパナ＆回転歯車)／銀玉抱え／6種のコミカル表情＋王冠・星空マント進化までリアルタイム駆動！
 
-  var spriteImg = null;
-  var spriteReady = false;
-  if (typeof Image === 'function') {
-    spriteImg = new Image();
-    spriteImg.onload = function () { spriteReady = true; };
-    spriteImg.src = 'assets/rabbit_mascot.webp';
-  }
+  var INK = '#1c2038';
+  var CREAM_EDGE = '#fff6de';
+  var FUR_DARK = '#2e3e56';
+  var FUR_CREAM = '#fff2d6';
+  var FUR_SHADE = '#e6cfa8';
+  var WING_TEAL = '#0f4c54';
+  var GOLD = '#f5be36';
+  var GOLD_DARK = '#b87614';
+  var SCARF_RED = '#e83e26';
+  var SCARF_DARK = '#a82014';
+  var LEATHER = '#8c4b24';
 
   function drawStar(ctx, x, y, r, col) {
     ctx.fillStyle = col;
@@ -30,15 +35,25 @@
     ctx.fill();
   }
 
-  function drawCrescent(ctx, x, y, r, col) {
+  function drawGear(ctx, cx, cy, r, rot) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = col;
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.fillStyle = GOLD;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0.25 * Math.PI, 1.75 * Math.PI, false);
-    ctx.quadraticCurveTo(-r * 0.25, 0, Math.cos(0.25 * Math.PI) * r, Math.sin(0.25 * Math.PI) * r);
+    var teeth = 8;
+    for (var i = 0; i < teeth * 2; i++) {
+      var a = (i * Math.PI) / teeth;
+      var rad = (i % 2 === 0) ? r : r * 0.72;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
     ctx.closePath();
-    ctx.fill();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = LEATHER;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -51,24 +66,23 @@
     ctx.translate(p.x, p.y);
     ctx.scale(s, s);
 
-    // 柔らかな月光オーラ（白飛びを抑えた黄金グラデ）
     var glow = 0.72 + 0.28 * Math.sin(time * 7.5);
     var grad = ctx.createRadialGradient(0, 2, 2, 0, 2, 26);
-    grad.addColorStop(0, 'rgba(255, 224, 108, 0.65)');
-    grad.addColorStop(0.55, 'rgba(255, 185, 58, 0.22)');
+    grad.addColorStop(0, 'rgba(255, 224, 108, 0.58)');
+    grad.addColorStop(0.55, 'rgba(255, 185, 58, 0.20)');
     grad.addColorStop(1, 'rgba(255, 180, 40, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(0, 2, 26 * glow, 0, Math.PI * 2); ctx.fill();
 
-    // 三方（小さな木製お供え台）
+    // 三方台
     ctx.fillStyle = '#c8924e';
-    ctx.strokeStyle = '#3b2416';
+    ctx.strokeStyle = INK;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(-13, 8, 26, 6, 2) : ctx.rect(-13, 8, 26, 6);
+    if (ctx.roundRect) ctx.roundRect(-13, 8, 26, 6, 2); else ctx.rect(-13, 8, 26, 6);
     ctx.fill(); ctx.stroke();
 
-    // ぷっくり月見団子（3粒ピラミッド＋艶ハイライト）
+    // 月見団子3粒＋艶ハイライト
     var pts = [[-6.8, 3.5], [6.8, 3.5], [0, -5.8]];
     for (var i = 0; i < pts.length; i++) {
       var dg = ctx.createRadialGradient(pts[i][0] - 2, pts[i][1] - 2, 1, pts[i][0], pts[i][1], 8);
@@ -76,7 +90,7 @@
       dg.addColorStop(0.7, '#fff2d8');
       dg.addColorStop(1, '#e8c49a');
       ctx.fillStyle = dg;
-      ctx.strokeStyle = '#4e3322';
+      ctx.strokeStyle = INK;
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(pts[i][0], pts[i][1], 7.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -86,371 +100,442 @@
     ctx.restore();
   }
 
-  function drawAnimeEye(ctx, x, y, lookX, isFever) {
-    // 深い藍色のグラデ瞳＋下部の月光ハイライト＋2粒の艶キャッチライト
-    var eg = ctx.createLinearGradient(x, y - 4.5, x, y + 4.5);
-    eg.addColorStop(0, '#191436');
-    eg.addColorStop(0.6, '#2e2768');
-    eg.addColorStop(1, isFever ? '#ffd84a' : '#5ad8ff');
-    ctx.fillStyle = eg;
+  // コロ本体の全パーツ描画（stickerMode=true でクリーム白フチ輪郭を先に敷き、暗い盤面で圧倒的な視認性を生む！）
+  function drawKoroParts(ctx, st) {
+    var sticker = st.sticker;
+    var time = st.time, mood = st.mood, vx = st.vx, hop = st.hop, runPhase = st.runPhase;
+    var isTwin = st.isTwin, isFever = st.isFever, rank = st.rank;
+    var wingLift = (mood === 'kick' ? -0.22 : 0) + Math.sin(time * 9.5 + runPhase) * 0.09 - hop * 0.28;
+    var tailSway = Math.sin(time * 4.8) * 0.08 - vx * 0.012;
+    var scarfSway = Math.sin(time * 9.0) * 3.2 - vx * 0.5;
+    var lookX = Math.max(-1.2, Math.min(1.2, vx * 0.07));
+
+    function strokeFill(fillCol, lw) {
+      if (sticker) {
+        ctx.strokeStyle = CREAM_EDGE;
+        ctx.lineWidth = (lw || 2.2) + 5.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.fillStyle = CREAM_EDGE;
+        ctx.fill();
+      } else {
+        if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = lw || 2.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // 1) ランク2進化：星空マント
+    if (rank >= 2) {
+      var cw = Math.sin(time * 7.5) * 3.0;
+      ctx.beginPath();
+      ctx.moveTo(-14, 6);
+      ctx.quadraticCurveTo(-26, 20 + cw, -15, 29);
+      ctx.quadraticCurveTo(0, 25 - cw * 0.5, 15, 29);
+      ctx.quadraticCurveTo(26, 20 - cw, 14, 6);
+      ctx.closePath();
+      strokeFill('#2c1d6e', 2.0);
+      if (!sticker) {
+        ctx.strokeStyle = GOLD; ctx.lineWidth = 1.4; ctx.stroke();
+        drawStar(ctx, -12, 22, 2.3, '#ffe46c');
+        drawStar(ctx,  12, 21, 2.0, '#78f4ff');
+      }
+    }
+
+    // 2) 巨大な「三日月」モモンガ尻尾（背景に大きく弧を描いて揺れる！）
+    ctx.save();
+    ctx.translate(4, 8);
+    ctx.rotate(tailSway);
     ctx.beginPath();
-    ctx.ellipse(x + lookX, y, 3.6, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // 上まつげライン（キャラ感を一気に引き上げるアクセント！）
-    ctx.strokeStyle = '#241c44';
-    ctx.lineWidth = 2.0;
+    ctx.moveTo(-6, 4);
+    ctx.bezierCurveTo(-10, -26, 10, -44, 28, -32);
+    ctx.bezierCurveTo(14, -26, 15, -10, 32, -12);
+    ctx.bezierCurveTo(36, 4, 22, 16, 4, 14);
+    ctx.closePath();
+    strokeFill(isTwin ? '#2b6c88' : FUR_DARK, 2.3);
+    if (!sticker) {
+      // 尻尾の内側に輝く黄金の三日月模様！
+      var tg = ctx.createLinearGradient(4, -34, 26, 2);
+      tg.addColorStop(0, '#fff0b3');
+      tg.addColorStop(0.6, '#ffd468');
+      tg.addColorStop(1, '#f0ae34');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.moveTo(4, -18);
+      ctx.bezierCurveTo(10, -32, 24, -34, 29, -28);
+      ctx.bezierCurveTo(16, -24, 16, -9, 30, -10);
+      ctx.bezierCurveTo(24, 0, 12, 4, 4, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3) 左右の「ピンボール・フリッパー模様」飛膜（羽）！
+    var drawWing = function (dir) {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.rotate(wingLift);
+      // 腕＋飛膜の外形
+      ctx.beginPath();
+      ctx.moveTo(8, 2);
+      ctx.lineTo(27, -4);
+      ctx.quadraticCurveTo(34, -6, 33, 2);
+      ctx.bezierCurveTo(31, 14, 19, 20, 7, 17);
+      ctx.closePath();
+      strokeFill(isTwin ? '#196f85' : WING_TEAL, 2.2);
+      if (!sticker) {
+        // 腕の上端（ダークファー）
+        ctx.fillStyle = isTwin ? '#2d7b99' : FUR_DARK;
+        ctx.beginPath();
+        ctx.moveTo(8, 1); ctx.lineTo(29, -5); ctx.lineTo(28, 0); ctx.lineTo(8, 5); ctx.closePath();
+        ctx.fill();
+        // 飛膜に描かれた黄金のピンボール・フリッパー意匠！
+        ctx.strokeStyle = GOLD;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(14, 12);
+        ctx.lineTo(27, 4.5);
+        ctx.arc(26.5, 7.2, 3.0, -0.8, 1.8);
+        ctx.lineTo(14.5, 14.2);
+        ctx.arc(14.2, 13.1, 1.3, 1.6, 4.5);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = GOLD;
+        ctx.beginPath(); ctx.arc(26.2, 7.2, 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+      // 広げた小さな手（肉球つき！）
+      ctx.beginPath();
+      ctx.arc(31.5, -4.5, 4.2, 0, Math.PI * 2);
+      strokeFill(FUR_CREAM, 1.8);
+      if (!sticker) {
+        ctx.fillStyle = '#e8967c';
+        ctx.beginPath(); ctx.arc(31.5, -4.5, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawWing(-1);
+    drawWing( 1);
+
+    // 4) なびく赤い冒険スカーフの尻尾（右後ろへ風になびく！）
     ctx.beginPath();
-    ctx.arc(x + lookX, y - 0.5, 4.1, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    // 艶ハイライト（大＋小）
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x + lookX - 1.3, y - 1.8, 1.55, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x + lookX + 1.2, y + 1.5, 0.75, 0, Math.PI * 2); ctx.fill();
+    ctx.moveTo(8, 4);
+    ctx.quadraticCurveTo(20 + scarfSway * 0.4, 2, 27 + scarfSway, -4);
+    ctx.quadraticCurveTo(25 + scarfSway * 0.8, 4, 29 + scarfSway * 0.6, 8);
+    ctx.quadraticCurveTo(18 + scarfSway * 0.3, 9, 8, 9);
+    ctx.closePath();
+    strokeFill(isFever ? '#ff3a8c' : SCARF_RED, 2.0);
+
+    // 5) 足（トコトコ走る＆滑空キック！）
+    var footOff = Math.sin(runPhase) * 3.8;
+    ctx.beginPath(); ctx.ellipse(-7.5, 23 + footOff * 0.4, 5.2, 3.6, -0.25, 0, Math.PI * 2); strokeFill(FUR_DARK, 2.0);
+    ctx.beginPath(); ctx.ellipse( 7.5, 23 - footOff * 0.4, 5.2, 3.6,  0.25, 0, Math.PI * 2); strokeFill(FUR_DARK, 2.0);
+
+    // 6) ふっくらモモンガ胴体（クリームお腹＋ダーク背中＋セル影）
+    ctx.beginPath();
+    ctx.moveTo(-11, 5);
+    ctx.bezierCurveTo(-15, 13, -12, 23, 0, 23.5);
+    ctx.bezierCurveTo(12, 23, 15, 13, 11, 5);
+    ctx.closePath();
+    strokeFill(FUR_CREAM, 2.2);
+    if (!sticker) {
+      ctx.fillStyle = FUR_SHADE;
+      ctx.beginPath();
+      ctx.arc(0, 17, 10.5, 0.25 * Math.PI, 0.75 * Math.PI);
+      ctx.fill();
+      // 斜め掛け革ベルト＋金色バックル
+      ctx.strokeStyle = LEATHER; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(7, 6); ctx.lineTo(-8, 18); ctx.stroke();
+      ctx.fillStyle = GOLD; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+      ctx.fillRect(-2.5, 10.5, 4.6, 4.6); ctx.strokeRect(-2.5, 10.5, 4.6, 4.6);
+    }
+
+    // 7) 整備士の工具ポーチ（スパナ＋赤ドライバー＋回転する金の歯車！）
+    ctx.save();
+    ctx.translate(-11.5, 15.5);
+    ctx.rotate(0.18);
+    if (!sticker) {
+      // スパナ（銀色レンチ）
+      ctx.fillStyle = '#dce6f2'; ctx.strokeStyle = INK; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-2.6, -10.5, 3.0, 9.5, 1) : ctx.rect(-2.6, -10.5, 3.0, 9.5);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-1.1, -10.8, 2.8, 0.5, Math.PI * 1.85); ctx.fill(); ctx.stroke();
+      // 赤ドライバー
+      ctx.fillStyle = '#e83a2e';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(1.6, -8.8, 2.6, 7.5, 1.2) : ctx.rect(1.6, -8.8, 2.6, 7.5);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-5.8, -3.2, 11.6, 11.0, 3.0); else ctx.rect(-5.8, -3.2, 11.6, 11.0);
+    strokeFill(LEATHER, 1.9);
+    if (!sticker) {
+      drawGear(ctx, 0, 2.4, 3.6, isFever ? time * 5.0 : time * 0.6);
+    }
+    ctx.restore();
+
+    // 8) 首元の赤いスカーフ＆結び目
+    ctx.beginPath();
+    ctx.ellipse(0, 6.2, 12.2, 4.0, 0, 0, Math.PI * 2);
+    strokeFill(isFever ? '#ff3a8c' : SCARF_RED, 2.0);
+    if (!sticker) {
+      ctx.fillStyle = SCARF_DARK;
+      ctx.beginPath(); ctx.ellipse(0, 7.6, 10.2, 1.8, 0, 0, Math.PI); ctx.fill();
+      // 結び目
+      ctx.fillStyle = isFever ? '#ff3a8c' : SCARF_RED;
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(-5.5, 7.8, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // 9) ピンと立ったモモンガの大きな耳（右耳に金のフープピアス付き！）
+    var earB = Math.sin(time * 8.0 + runPhase) * 0.08;
+    var drawEar = function (side) {
+      ctx.save();
+      ctx.translate(side * 10.5, -14.5);
+      ctx.rotate(side * (0.28 + earB));
+      ctx.beginPath();
+      ctx.moveTo(-5.5, 4);
+      ctx.bezierCurveTo(-8.5, -6, -4.5, -15, 0, -17);
+      ctx.bezierCurveTo(6.5, -14, 8.0, -4, 5.5, 4);
+      ctx.closePath();
+      strokeFill(isTwin ? '#2a6f8c' : FUR_DARK, 2.2);
+      if (!sticker) {
+        ctx.fillStyle = FUR_CREAM;
+        ctx.beginPath();
+        ctx.moveTo(-2.8, 2);
+        ctx.bezierCurveTo(-4.5, -4, -2.5, -10.5, 0.2, -11.5);
+        ctx.bezierCurveTo(3.5, -9.5, 4.2, -3, 2.5, 2);
+        ctx.closePath();
+        ctx.fill();
+        if (side > 0) {
+          // 右耳の小さな黄金ピアス
+          ctx.strokeStyle = GOLD; ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(5.5, -3.5, 2.4, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+    drawEar(-1);
+    drawEar( 1);
+
+    // 10) ふさふさ頬毛のモモンガ顔（ダークマスク＋クリーム頬＋元気な毛並み）
+    ctx.beginPath();
+    ctx.moveTo(0, -18.5);
+    ctx.bezierCurveTo(11, -18.5, 16.5, -12, 16.2, -4.5);
+    ctx.lineTo(19.5, -2.2); ctx.lineTo(15.8, 0.5); // 右頬ふさ毛！
+    ctx.bezierCurveTo(15.2, 6.2, 9.2, 8.2, 0, 8.2);
+    ctx.bezierCurveTo(-9.2, 8.2, -15.2, 6.2, -15.8, 0.5);
+    ctx.lineTo(-19.5, -2.2); ctx.lineTo(-16.2, -4.5); // 左頬ふさ毛！
+    ctx.bezierCurveTo(-16.5, -12, -11, -18.5, 0, -18.5);
+    ctx.closePath();
+    strokeFill(FUR_CREAM, 2.3);
+
+    if (!sticker) {
+      // モモンガ特有の額〜眉間のダークネイビー・ファー模様
+      ctx.fillStyle = isTwin ? '#2a6f8c' : FUR_DARK;
+      ctx.beginPath();
+      ctx.moveTo(-14.5, -8.5);
+      ctx.bezierCurveTo(-13.5, -16.5, -6, -18.2, 0, -18.2);
+      ctx.bezierCurveTo(6, -18.2, 13.5, -16.5, 14.5, -8.5);
+      ctx.quadraticCurveTo(7.5, -11.5, 3.2, -6.5);
+      ctx.lineTo(0, -3.0);
+      ctx.lineTo(-3.2, -6.5);
+      ctx.quadraticCurveTo(-7.5, -11.5, -14.5, -8.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // ほっぺ（左：暖色オレンジチーク、右：やんちゃな赤の2本線）
+      ctx.fillStyle = 'rgba(242, 146, 78, 0.78)';
+      ctx.beginPath(); ctx.ellipse(-10.2, 0.6, 3.8, 2.3, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c83428'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(8.5, 0.5); ctx.lineTo(12.2, -0.8);
+      ctx.moveTo(9.2, 2.5); ctx.lineTo(12.8, 1.4);
+      ctx.stroke();
+
+      // 11) 6種の生き生きとしたコミカル表情！
+      ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+      if (mood === 'fever') {
+        drawStar(ctx, -6.2, -5.2, 4.8, '#ffb820');
+        drawStar(ctx,  6.2, -5.2, 4.8, '#ffb820');
+        ctx.fillStyle = '#e86868';
+        ctx.beginPath(); ctx.arc(0, 1.2, 4.4, 0, Math.PI); ctx.fill(); ctx.stroke();
+      } else if (mood === 'shock') {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-6.2, -5.2, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc( 6.2, -5.2, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.beginPath(); ctx.arc(-6.2, -5.2, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc( 6.2, -5.2, 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e86868';
+        ctx.beginPath(); ctx.ellipse(0, 2.8, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5ae8ff';
+        ctx.beginPath(); ctx.ellipse(19, -12, 2.5, 5.2, 0.25, 0, Math.PI * 2); ctx.fill();
+      } else if (mood === 'dizzy') {
+        for (var ds = -1; ds <= 1; ds += 2) {
+          ctx.beginPath(); ctx.arc(ds * 6.2, -5.2, 3.5, time * 10, time * 10 + Math.PI * 1.6); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(-3, 2.5); ctx.quadraticCurveTo(0, 0, 3, 2.5); ctx.stroke();
+        drawStar(ctx, Math.cos(time * 9) * 15, -27, 4.2, '#ffe45c');
+      } else if (mood === 'proud') {
+        ctx.beginPath(); ctx.arc(-6.2, -4.5, 3.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc( 6.2, -4.5, 3.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.fillStyle = '#e86868';
+        ctx.beginPath(); ctx.arc(0, 1.0, 3.8, 0.05, Math.PI - 0.05); ctx.fill(); ctx.stroke();
+        drawStar(ctx, -20, -15, 4.4, '#ffe45c');
+        drawStar(ctx,  20, -13, 3.8, '#72f8ff');
+      } else {
+        // 通常＆キック：大きな艶黒目＋白ハイライト＋小さなピンク鼻＋元気な「前歯つき」笑顔！
+        var drawKoroEye = function (ex) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.ellipse(ex, -5.2, 4.0, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ex + lookX - 1.1, -6.5, 1.35, 0, Math.PI * 2); ctx.fill();
+        };
+        drawKoroEye(-6.2);
+        drawKoroEye( 6.2);
+        if (mood === 'kick') {
+          ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.moveTo(-10.5, -10.5); ctx.lineTo(-3.5, -8.5); ctx.moveTo(10.5, -10.5); ctx.lineTo(3.5, -8.5); ctx.stroke();
+        }
+        // ピンクの小さな鼻
+        ctx.fillStyle = '#e87878';
+        ctx.beginPath(); ctx.moveTo(-1.6, -2.0); ctx.lineTo(1.6, -2.0); ctx.lineTo(0, -0.4); ctx.closePath(); ctx.fill();
+        // 元気な開口笑顔＋ちょこんと白い前歯！
+        ctx.fillStyle = '#d95b5b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-4.2, 0.5);
+        ctx.quadraticCurveTo(0, 1.4, 4.2, 0.5);
+        ctx.bezierCurveTo(3.8, 5.8, -3.8, 5.8, -4.2, 0.5);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-1.3, 0.9, 2.6, 1.9);
+      }
+    }
+
+    // 12) 額の整備士「真鍮ゴーグル」（斜めガラス光沢つき！びっくり時は少し跳ねる！）
+    ctx.save();
+    ctx.translate(0, -14.5 + (mood === 'shock' ? -2.4 : 0));
+    ctx.rotate(mood === 'dizzy' ? Math.sin(time * 16) * 0.14 : -0.04);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-14.5, -2.6, 29.0, 5.2, 2.2); else ctx.rect(-14.5, -2.6, 29.0, 5.2);
+    strokeFill(LEATHER, 1.8);
+    var drawLens = function (lx) {
+      ctx.beginPath(); ctx.ellipse(lx, 0, 5.8, 4.8, 0, 0, Math.PI * 2);
+      strokeFill(GOLD, 1.9);
+      if (!sticker) {
+        var lg = ctx.createLinearGradient(lx - 4, -4, lx + 4, 4);
+        lg.addColorStop(0, '#eef7ff');
+        lg.addColorStop(0.55, '#9ec0d8');
+        lg.addColorStop(1, '#587898');
+        ctx.fillStyle = lg;
+        ctx.strokeStyle = GOLD_DARK; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(lx, 0, 4.0, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 斜めのガラス反射ハイライト！
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(lx - 2.2, 1.6); ctx.lineTo(lx + 1.4, -2.0); ctx.stroke();
+      }
+    };
+    drawLens(-6.2);
+    drawLens( 6.2);
+    ctx.restore();
+
+    // 13) ランク1以上：黄金の月王冠（ゴーグルの上に輝く！）
+    if (rank >= 1) {
+      ctx.beginPath();
+      ctx.moveTo(-7.2, -19.5); ctx.lineTo(-9.0, -28.0); ctx.lineTo(-3.2, -24.2);
+      ctx.lineTo(0, -29.8); ctx.lineTo(3.2, -24.2); ctx.lineTo(9.0, -28.0); ctx.lineTo(7.2, -19.5);
+      ctx.closePath();
+      strokeFill('#ffe04a', 1.6);
+      if (!sticker) {
+        ctx.fillStyle = '#ff4888';
+        ctx.beginPath(); ctx.arc(0, -23.2, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 14) 胸元にしっかり抱えた「輝くクローム銀玉」＆小さな手！
+    var ballY = 10.5 + Math.sin(time * 7.0) * 0.8;
+    ctx.beginPath(); ctx.arc(4.8, ballY, 6.4, 0, Math.PI * 2);
+    if (sticker) {
+      strokeFill(CREAM_EDGE, 2.0);
+    } else {
+      var bg = ctx.createRadialGradient(2.6, ballY - 2.4, 0.8, 4.8, ballY, 6.6);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.35, '#d8e4f2');
+      bg.addColorStop(0.75, '#7c8ea8');
+      bg.addColorStop(1, '#3b4860');
+      strokeFill(bg, 1.8);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath(); ctx.ellipse(2.6, ballY - 2.3, 2.0, 1.2, -0.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // 銀玉を抱える可愛い手
+    ctx.beginPath(); ctx.ellipse(9.5, ballY + 2.4, 3.8, 3.0, -0.2, 0, Math.PI * 2);
+    strokeFill(FUR_CREAM, 1.8);
   }
 
   function drawSingleRabbit(ctx, r, rx, rz, projFn, time, moonCharge, isFever, isTwin) {
     var hopH = Math.sin((r.hop || 0) * Math.PI) * 1.9;
     var p = projFn(rx, 0.5 + hopH, rz);
     if (!p) return;
-    var giantMul = (!isTwin && r.ability === 'giant') ? 1.75 : 1.0;
-    var sc = Math.max(0.82, Math.min(1.58, p.s / 18.5)) * giantMul;
+    var giantMul = (!isTwin && r.ability === 'giant') ? 1.68 : 1.0;
+    var sc = Math.max(0.82, Math.min(1.55, p.s / 19.0)) * giantMul;
     var bob = Math.abs(Math.sin(r.runPhase || 0)) * 4.2;
     var vx = r.vx || 0;
-    var lean = Math.max(-0.20, Math.min(0.20, vx * (isTwin ? -0.028 : 0.028)));
-    var lookX = Math.max(-1.2, Math.min(1.2, vx * 0.08));
+    var lean = Math.max(-0.22, Math.min(0.22, vx * (isTwin ? -0.028 : 0.028)));
     var mood = r.mood || 'happy';
-    var ink = isTwin ? '#1c4d66' : '#32254c';
 
     ctx.save();
     ctx.translate(p.x, p.y - bob * sc);
     ctx.scale(sc, sc);
     if (isTwin) ctx.globalAlpha = 0.78;
 
-    // 1) 盤面への接地シャドウ
+    // 盤面への接地シャドウ
     ctx.fillStyle = 'rgba(2, 6, 18, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(0, 26 + hopH * 4.5, 19 - hopH * 1.8, 6.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 27 + hopH * 4.5, 20 - hopH * 1.8, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2) アビリティ＆チャージ用オーラリング
+    // アビリティ＆チャージ用オーラリング
     if (!isTwin && r.ability === 'magnet') {
       for (var mi = 0; mi < 2; mi++) {
-        var mr = 25 + ((time * 32 + mi * 18) % 32);
-        ctx.strokeStyle = 'rgba(255, 224, 96, ' + ((1 - (mr - 25) / 32) * 0.75).toFixed(2) + ')';
+        var mr = 26 + ((time * 32 + mi * 18) % 34);
+        ctx.strokeStyle = 'rgba(255, 224, 96, ' + ((1 - (mr - 26) / 34) * 0.72).toFixed(2) + ')';
         ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.arc(0, 2, mr, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.stroke();
       }
     }
     if (moonCharge > 0.12 || isFever || (!isTwin && r.ability === 'giant')) {
-      var aR = 32 + Math.sin(time * 10) * 2.5;
+      var aR = 34 + Math.sin(time * 10) * 2.5;
       ctx.strokeStyle = (isFever || r.ability === 'giant') ? '#ffe052' : ('rgba(255, 228, 102, ' + (0.3 + moonCharge * 0.6).toFixed(2) + ')');
       ctx.lineWidth = (isFever || r.ability === 'giant') ? 2.8 : 2.2;
       ctx.beginPath();
-      ctx.arc(0, 2, aR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ((isFever || r.ability === 'giant') ? 1 : moonCharge));
+      ctx.arc(0, 0, aR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ((isFever || r.ability === 'giant') ? 1 : moonCharge));
       ctx.stroke();
     }
 
+    // ぷにぷにスクワッシュ＆ストレッチ＋滑空チルト
+    var breathe = Math.sin(time * 5.0) * 0.03;
+    var jumpStretch = (r.hop || 0) * 0.14 + (mood === 'kick' ? 0.08 : 0);
+    var sy = 1.0 + breathe + jumpStretch;
+    var sx = 1.0 - breathe * 0.8 - jumpStretch * 0.6;
     ctx.rotate(lean);
+    ctx.scale(sx, sy);
 
-    // 3) ランク2進化：星空マント（ひらひら揺れる）
-    if ((r.rank || 0) >= 2) {
-      var wave = Math.sin(time * 7.5) * 3.5;
-      var cg = ctx.createLinearGradient(0, 6, 0, 27);
-      cg.addColorStop(0, '#3a2284');
-      cg.addColorStop(1, '#1b1148');
-      ctx.fillStyle = cg;
-      ctx.strokeStyle = '#ffd858';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(-12, 8);
-      ctx.quadraticCurveTo(-24, 19 + wave, -14, 26);
-      ctx.quadraticCurveTo(0, 23 - wave * 0.5, 14, 26);
-      ctx.quadraticCurveTo(24, 19 - wave, 12, 8);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      drawStar(ctx, -11, 20, 2.4, '#ffe46c');
-      drawStar(ctx, 11, 18, 2.0, '#78f4ff');
-    }
-
-    // 3.5) スタジオ作画「透過WebP月うさぎ」(14.4KB)＋ぷにぷにスクワッシュ＆ストレッチ物理アニメ！
-    if (spriteReady && spriteImg) {
-      var breathe = Math.sin(time * 5.0) * 0.035;
-      var jumpStretch = (r.hop || 0) * 0.16 + (mood === 'kick' ? 0.10 : 0);
-      var runSquash = Math.sin((r.runPhase || 0) * 2.0) * 0.055;
-      var sy = 1.0 + breathe + jumpStretch - runSquash;
-      var sx = 1.0 - breathe * 0.8 - jumpStretch * 0.65 + runSquash;
-      var flipX = isTwin ? (vx > 1.4 ? -1 : 1) : (vx < -1.4 ? -1 : 1);
-      var wobble = mood === 'dizzy' ? Math.sin(time * 22.0) * 0.22 : 0;
-
-      ctx.save();
-      ctx.rotate(wobble);
-      ctx.translate(0, 24); // 足元基準でぷにぷに伸縮！
-      ctx.scale(sx * flipX, sy);
-      if (isTwin) {
-        ctx.shadowColor = '#4cf4ff';
-        ctx.shadowBlur = 14;
-      } else if (isFever || r.ability === 'giant') {
-        ctx.shadowColor = '#ffe052';
-        ctx.shadowBlur = 16;
-      }
-      ctx.drawImage(spriteImg, -36, -68, 72, 72);
-      ctx.restore();
-
-      // ランク1以上：黄金の月王冠（頭上にちょこんと載る！）
-      if ((r.rank || 0) >= 1) {
-        ctx.fillStyle = '#ffe04a';
-        ctx.strokeStyle = '#6c4d12';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-7.5, -24); ctx.lineTo(-9.5, -33); ctx.lineTo(-3.5, -29);
-        ctx.lineTo(0, -35); ctx.lineTo(3.5, -29); ctx.lineTo(9.5, -33); ctx.lineTo(7.5, -24);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ff4888';
-        ctx.beginPath(); ctx.arc(0, -28, 1.8, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // コミカル感情エフェクト（星キラキラ／びっくり汗＆！／ぐるぐる星）
-      if (mood === 'fever' || mood === 'proud') {
-        drawStar(ctx, -26, -24 + Math.sin(time * 9) * 3, 5.2, '#ffe45c');
-        drawStar(ctx,  26, -20 + Math.cos(time * 8) * 3, 4.4, '#72f8ff');
-      } else if (mood === 'shock') {
-        ctx.fillStyle = '#5ae8ff';
-        ctx.beginPath(); ctx.ellipse(24, -18, 2.8, 5.8, 0.3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffe052';
-        ctx.font = '900 15px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('!!', -22, -22);
-      } else if (mood === 'dizzy') {
-        drawStar(ctx, Math.cos(time * 9) * 18, -36, 4.6, '#ffe45c');
-        drawStar(ctx, -Math.cos(time * 9) * 18, -32, 3.8, '#72f8ff');
-      }
-      ctx.restore();
-      return;
-    }
-
-    // 4) 後ろからちょこんと覗くふわふわ丸尻尾
-    ctx.fillStyle = isTwin ? '#d6fbff' : '#fff4fa';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.arc(13.5, 16, 5.2, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-
-    // 5) なびく月色マフラーの尻尾（速度に合わせて風になびく！）
-    var scarfSway = Math.sin(time * 8.5) * 3.0 - vx * 0.65;
-    ctx.fillStyle = isFever ? '#ff4e92' : '#2cc6ff';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(8, 10);
-    ctx.quadraticCurveTo(18 + scarfSway * 0.5, 12, 23 + scarfSway, 19);
-    ctx.lineTo(17 + scarfSway * 0.8, 23);
-    ctx.quadraticCurveTo(13 + scarfSway * 0.4, 16, 6, 14);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    // 6) トコトコ走る小さなうさぎ足（丸っこい靴下風）
-    var footOff = Math.sin(r.runPhase || 0) * 4.5;
-    ctx.fillStyle = isTwin ? '#cef8ff' : '#fff4f9';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.1;
-    ctx.beginPath(); ctx.ellipse(-7.5, 22 + footOff * 0.45, 5.8, 4.0, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse( 7.5, 22 - footOff * 0.45, 5.8, 4.0,  0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // 7) ちびボディ（頭とは別のぷっくり胴体＋クリーム色のお腹）
-    var bodyGrad = ctx.createLinearGradient(0, 6, 0, 23);
-    bodyGrad.addColorStop(0, isTwin ? '#e4fdff' : '#ffffff');
-    bodyGrad.addColorStop(0.72, isTwin ? '#bcf3ff' : '#ffeef6');
-    bodyGrad.addColorStop(1, isTwin ? '#93e0f5' : '#e8d0ea');
-    ctx.fillStyle = bodyGrad;
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-11, 9);
-    ctx.bezierCurveTo(-15, 16, -13, 23, 0, 23);
-    ctx.bezierCurveTo(13, 23, 15, 16, 11, 9);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // ふわっと丸いお腹パッチ
-    ctx.fillStyle = isTwin ? 'rgba(255,255,255,0.55)' : '#fff9ee';
-    ctx.beginPath(); ctx.ellipse(0, 16.8, 7.2, 5.2, 0, 0, Math.PI * 2); ctx.fill();
-
-    // 8) 造形された長い耳（付け根が細く先がふっくら、右耳の先が可愛くしなる！）
-    var earBounce = (mood === 'shock') ? 0.04 : Math.sin(time * 8.5 + (r.runPhase || 0)) * 0.14;
-    var earL = -0.24 - earBounce + ((r.hop || 0) * 0.22);
-    var earR =  0.28 + earBounce - ((r.hop || 0) * 0.22);
-    var drawSculptedEar = function (ox, rot, bend) {
-      ctx.save();
-      ctx.translate(ox, -14.5);
-      ctx.rotate(rot);
-      var eg = ctx.createLinearGradient(0, 0, 0, -30);
-      eg.addColorStop(0, isTwin ? '#d6fbff' : '#fff8fc');
-      eg.addColorStop(1, isTwin ? '#aef0ff' : '#ffe5f2');
-      ctx.fillStyle = eg;
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-4.4, 2);
-      ctx.bezierCurveTo(-8.2, -10, -7.8 + bend, -26, 0 + bend * 1.4, -29);
-      ctx.bezierCurveTo(7.8 + bend, -26, 8.2, -10, 4.4, 2);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      // 桜ピンクの内耳グラデーション
-      var ig = ctx.createLinearGradient(0, -4, 0, -24);
-      ig.addColorStop(0, isTwin ? '#58e2ff' : '#ff89ba');
-      ig.addColorStop(1, isTwin ? '#b8f8ff' : '#ffc2de');
-      ctx.fillStyle = ig;
-      ctx.beginPath();
-      ctx.moveTo(-2.2, -2);
-      ctx.bezierCurveTo(-4.5, -10, -4.2 + bend * 0.8, -21, 0 + bend * 1.1, -23.5);
-      ctx.bezierCurveTo(4.2 + bend * 0.8, -21, 4.5, -10, 2.2, -2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    var st = {
+      time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,
+      isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: true
     };
-    drawSculptedEar(-8.5, earL, -1.2);
-    drawSculptedEar( 8.5, earR,  3.2);
-
-    // 9) ふっくら頬のチビキャラ頭部（下膨れの愛らしいベジェ輪郭＋アニメ調セル影）
-    var headGrad = ctx.createRadialGradient(-5, -10, 3, 0, -2, 22);
-    headGrad.addColorStop(0, isTwin ? '#f0feff' : '#ffffff');
-    headGrad.addColorStop(0.75, isTwin ? '#c8f5ff' : '#fff2f8');
-    headGrad.addColorStop(1, isTwin ? '#9adff2' : '#e6cee8');
-    ctx.fillStyle = headGrad;
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -17.5);
-    ctx.bezierCurveTo(13, -17.5, 19.5, -9, 19.2, 0.5);
-    ctx.bezierCurveTo(19.0, 8.5, 11.5, 11.5, 0, 11.5);
-    ctx.bezierCurveTo(-11.5, 11.5, -19.0, 8.5, -19.2, 0.5);
-    ctx.bezierCurveTo(-19.5, -9, -13, -17.5, 0, -17.5);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-
-    // 頭頂のぴょこんと可愛い前髪ふわ毛
-    ctx.fillStyle = isTwin ? '#e8feff' : '#ffffff';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.moveTo(-3.5, -16.8);
-    ctx.quadraticCurveTo(-1, -22.5, 3.2, -18.5);
-    ctx.quadraticCurveTo(1.5, -16.5, 4.2, -16.5);
-    ctx.stroke();
-
-    // 額の「黄金の三日月」チャームマーク（つきもりの象徴！）
-    drawCrescent(ctx, 0, -11.8, 3.4, '#ffc82e');
-
-    // ランク1以上：黄金の月王冠（宝石付き）
-    if ((r.rank || 0) >= 1) {
-      ctx.fillStyle = '#ffe04a';
-      ctx.strokeStyle = '#6c4d12';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-7.5, -16.5); ctx.lineTo(-9.5, -25.5); ctx.lineTo(-3.5, -21.5);
-      ctx.lineTo(0, -27.5); ctx.lineTo(3.5, -21.5); ctx.lineTo(9.5, -25.5); ctx.lineTo(7.5, -16.5);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ff4888';
-      ctx.beginPath(); ctx.arc(0, -20.5, 1.8, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // 10) 首元の月色スカーフ＆立体感のある金の鈴
-    ctx.fillStyle = isFever ? '#ff4e92' : '#2cc6ff';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.ellipse(0, 11.2, 12.2, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    var bellGrad = ctx.createRadialGradient(-1.2, 13.4, 0.6, 0, 14.5, 4.2);
-    bellGrad.addColorStop(0, '#fff7a8');
-    bellGrad.addColorStop(0.6, '#ffd230');
-    bellGrad.addColorStop(1, '#c28510');
-    ctx.fillStyle = bellGrad;
-    ctx.strokeStyle = '#5c3c0a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, 14.5, 3.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-2.5, 15.2); ctx.lineTo(2.5, 15.2); ctx.stroke();
-
-    // 11) ふわっと可愛いピンクほっぺ＋アニメ調チーク線（///）
-    var cheekG = ctx.createRadialGradient(-12, 2.5, 0.5, -12, 2.5, 5.2);
-    cheekG.addColorStop(0, 'rgba(255, 112, 166, 0.72)');
-    cheekG.addColorStop(1, 'rgba(255, 112, 166, 0)');
-    ctx.fillStyle = cheekG;
-    ctx.beginPath(); ctx.ellipse(-12, 2.5, 5.2, 3.3, 0, 0, Math.PI * 2); ctx.fill();
-    var cheekGR = ctx.createRadialGradient(12, 2.5, 0.5, 12, 2.5, 5.2);
-    cheekGR.addColorStop(0, 'rgba(255, 112, 166, 0.72)');
-    cheekGR.addColorStop(1, 'rgba(255, 112, 166, 0)');
-    ctx.fillStyle = cheekGR;
-    ctx.beginPath(); ctx.ellipse(12, 2.5, 5.2, 3.3, 0, 0, Math.PI * 2); ctx.fill();
-
-    // 12) 6種の生き生きとしたコミカル表情！
-    ctx.strokeStyle = '#2a1f45';
-    ctx.fillStyle = '#2a1f45';
-    ctx.lineWidth = 2.0;
-    ctx.lineCap = 'round';
-
-    if (mood === 'fever') {
-      drawStar(ctx, -7.2, -3.2, 5.4, '#ffb820');
-      drawStar(ctx,  7.2, -3.2, 5.4, '#ffb820');
-      ctx.fillStyle = '#ff6d9a';
-      ctx.beginPath(); ctx.arc(0, 3.2, 4.4, 0, Math.PI); ctx.fill(); ctx.stroke();
-    } else if (mood === 'shock') {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(-7.2, -3.2, 4.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc( 7.2, -3.2, 4.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#2a1f45';
-      ctx.beginPath(); ctx.arc(-7.2, -3.2, 1.7, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc( 7.2, -3.2, 1.7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff78a4';
-      ctx.beginPath(); ctx.ellipse(0, 4.8, 3.1, 4.0, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5ae8ff';
-      ctx.beginPath(); ctx.ellipse(18.5, -9, 2.5, 5.0, 0.3, 0, Math.PI * 2); ctx.fill();
-    } else if (mood === 'dizzy') {
-      for (var s = -1; s <= 1; s += 2) {
-        ctx.beginPath(); ctx.arc(s * 7.2, -3.2, 3.8, time * 10, time * 10 + Math.PI * 1.6); ctx.stroke();
-      }
-      ctx.beginPath(); ctx.moveTo(-3.2, 4.5); ctx.quadraticCurveTo(0, 1.8, 3.2, 4.5); ctx.stroke();
-      drawStar(ctx, Math.cos(time * 9) * 14, -23, 4.2, '#ffe45c');
-    } else if (mood === 'kick') {
-      ctx.beginPath(); ctx.moveTo(-11.5, -8.5); ctx.lineTo(-4.5, -6.2); ctx.moveTo(11.5, -8.5); ctx.lineTo(4.5, -6.2); ctx.stroke();
-      drawAnimeEye(ctx, -7.2, -2.8, lookX, false);
-      drawAnimeEye(ctx,  7.2, -2.8, lookX, false);
-      ctx.beginPath(); ctx.moveTo(-3.5, 4.6); ctx.quadraticCurveTo(0, 3.2, 3.5, 4.6); ctx.stroke();
-    } else if (mood === 'proud') {
-      ctx.beginPath(); ctx.arc(-7.2, -2.2, 3.8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      ctx.beginPath(); ctx.arc( 7.2, -2.2, 3.8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      ctx.fillStyle = '#ff6d9a';
-      ctx.beginPath(); ctx.arc(0, 3.0, 3.6, 0.08, Math.PI - 0.08); ctx.fill(); ctx.stroke();
-      drawStar(ctx, -19, -12, 4.4, '#ffe45c');
-      drawStar(ctx,  19, -10, 3.8, '#72f8ff');
-    } else {
-      // 通常：アニメ調の艶瞳＋ちっちゃいピンク鼻＋かわいい「ω」くち
-      drawAnimeEye(ctx, -7.2, -3.2, lookX, isFever);
-      drawAnimeEye(ctx,  7.2, -3.2, lookX, isFever);
-      ctx.fillStyle = '#ff78a8';
-      ctx.beginPath();
-      ctx.moveTo(-1.8, 0.6); ctx.lineTo(1.8, 0.6); ctx.lineTo(0, 2.5); ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      ctx.arc(-2.5, 3.6, 2.5, 0.05, Math.PI - 0.05);
-      ctx.arc( 2.5, 3.6, 2.5, 0.05, Math.PI - 0.05);
-      ctx.stroke();
-    }
-
-    // 13) ピンクの肉球つき前足（元気よくフリッパーを応援！）
-    var pawY = (mood === 'kick' || mood === 'fever') ? 4.5 : 13.5;
-    var drawPaw = function (px, py) {
-      ctx.fillStyle = isTwin ? '#e4fdff' : '#ffffff';
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.ellipse(px, py, 4.4, 3.8, px < 0 ? -0.35 : 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (mood === 'kick' || mood === 'fever' || mood === 'proud') {
-        ctx.fillStyle = '#ff96c0';
-        ctx.beginPath(); ctx.arc(px, py + 0.4, 1.8, 0, Math.PI * 2); ctx.fill();
-      }
-    };
-    drawPaw(-13.8, pawY);
-    drawPaw( 13.8, pawY);
+    // パス1：ステッカー白フチ輪郭（暗い盤面で圧倒的なキャラ立ち！）
+    drawKoroParts(ctx, st);
+    // パス2：本番セル塗り＋太主線＋ライブ表情＆アニメーション！
+    st.sticker = false;
+    drawKoroParts(ctx, st);
 
     ctx.restore();
   }
