@@ -32,7 +32,7 @@ test('Subtraction Constitution, 8-World board art shader, Play 1-line disclosure
   assert(Shaders.FRAG_SCENE.includes('uCoreMeta'), 'Lunar Core petal shield ring must be present');
   assert(Shaders.FRAG_SCENE.includes('uModeMeta'), 'WebGL2 glass floor mode reflection uniform must be present');
   assert(!/localStorage|sessionStorage|indexedDB/i.test(app), 'zero-storage constitution must be strictly enforced');
-  assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.12, 1.98, l)'), 'bloom threshold must prevent white blowout');
+  assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.22, 2.25, l)'), 'bloom threshold must prevent white blowout');
 });
 
 // 2) 8種類の月世界盤面テーブル＆4大ギミックモード検証

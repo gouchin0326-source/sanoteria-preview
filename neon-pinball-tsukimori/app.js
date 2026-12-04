@@ -168,6 +168,7 @@
 
   canvas.addEventListener('pointerdown', function (e) {
     if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
+    if (pinball.state.gameOver) { pinball.resetGame(); hideBanner(); syncHUD(); return; }
     var vw = window.innerWidth || 640, vh = window.innerHeight || 480;
     var isPlungerZone = pinball.state.balls.some(function (b) { return b.inLane; }) && (e.clientX > vw * 0.72 && e.clientY > vh * 0.55);
     activePointers.set(e.pointerId, {
