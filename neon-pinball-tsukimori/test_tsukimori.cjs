@@ -440,4 +440,38 @@ test('Ultimate Dance, 5s auto-reflect Moon Guard & Dodgeball catch-skid-throw', 
   assert(gb.vz < -20, 'reflected ball must launch strongly toward enemy side');
 });
 
+// 15) 商業品質 Lv.2.5 ポートレート（全6体×全表情＋2倍解像度パーツ自動キャッシュ）検証
+test('Lv.2.5 Commercial Portraits: all 6 characters, mood expressions & 2x offscreen part auto-caching', () => {
+  const Portraits = require('./gl/char_portraits.js');
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const makeMockCtx = () => ({
+    save: noop, restore: noop, translate: noop, scale: noop, rotate: noop, clip: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, bezierCurveTo: noop,
+    quadraticCurveTo: noop, arc: noop, arcTo: noop, ellipse: noop, rect: noop,
+    fill: noop, stroke: noop, fillRect: noop, strokeRect: noop, setLineDash: noop, drawImage: noop,
+    createLinearGradient: () => grad, createRadialGradient: () => grad
+  });
+  // Mock offscreen canvas cache creation
+  const prevDoc = global.document;
+  global.document = {
+    createElement: () => ({ width: 0, height: 0, getContext: makeMockCtx })
+  };
+  try {
+    const ctx = makeMockCtx();
+    const chars = ['koro', 'pin', 'luno', 'tobari', 'komari', 'yakumo'];
+    const moods = ['happy', 'excited', 'determined', 'surprised', 'smug', 'serious', 'tease', 'menace', 'calm'];
+    for (const c of chars) {
+      for (const m of moods) {
+        Portraits.drawPortrait(ctx, c, 200, 200, 1.0, 1.2, true, true, m, 'cheer');
+      }
+    }
+    const stats = Portraits.getCacheStats();
+    assert.strictEqual(stats.scale, 2, 'part cache must use 2x oversampling');
+    assert(stats.cachedParts >= 10, `expected >=10 cached high-res character parts, got ${stats.cachedParts}`);
+  } finally {
+    global.document = prevDoc;
+  }
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);
