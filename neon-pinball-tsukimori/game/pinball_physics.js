@@ -83,6 +83,21 @@
 
     var mochi = { active: false, x: -0.9, z: 9.8, spawnTimer: 4.5, pulse: 0 };
     var core = { hp: world.corePetals || 3, maxHp: world.corePetals || 3, flash: 0 };
+    var vs = { active: false, playerGoals: 0, moonGoals: 0, paddleX: PLAY_CX, paddleZ: -25.4, paddleHalfW: 2.35, paddleFlash: 0, goalFlash: 0 };
+    var bricks = [];
+
+    function buildBricks(w) {
+      bricks = [];
+      if (w.mode !== 'tower_break') return;
+      var xs = [-6.0, -2.6, 0.8, 4.2];
+      var zs = [-23.6, -19.6, -15.6];
+      var id = 0;
+      for (var r = 0; r < zs.length; r++) {
+        for (var c = 0; c < xs.length; c++) {
+          bricks.push({ id: id++, x: xs[c], z: zs[r], hw: 1.45, hh: 0.82, alive: true, row: r, flash: 0 });
+        }
+      }
+    }
 
     var state = {
       time: 0,
@@ -119,7 +134,9 @@
       flippers: flippers,
       rabbit: rabbit,
       mochi: mochi,
-      core: core
+      core: core,
+      vs: vs,
+      bricks: bricks
     };
 
     var ballUid = 1;
@@ -133,6 +150,10 @@
       core.maxHp = world.corePetals || 3;
       core.hp = core.maxHp;
       core.flash = 1.0;
+      vs.active = world.mode === 'vs_duel';
+      vs.playerGoals = 0; vs.moonGoals = 0; vs.paddleX = PLAY_CX; vs.paddleFlash = 0; vs.goalFlash = 0;
+      buildBricks(world);
+      state.bricks = bricks;
       buildBumpers(world, state.tableGrowth);
       state.bumpers = bumpers;
       state.shockwave = Math.max(state.shockwave, 0.55);
@@ -231,6 +252,10 @@
       core.maxHp = world.corePetals || 3;
       core.hp = core.maxHp;
       core.flash = 0;
+      vs.active = world.mode === 'vs_duel';
+      vs.playerGoals = 0; vs.moonGoals = 0; vs.paddleX = PLAY_CX; vs.paddleFlash = 0; vs.goalFlash = 0;
+      buildBricks(world);
+      state.bricks = bricks;
       buildBumpers(world, 0);
       state.bumpers = bumpers;
       for (var t = 0; t < targets.length; t++) { targets[t].up = true; targets[t].flash = 0; }
@@ -375,7 +400,32 @@
       spinner.flash = Math.max(0, spinner.flash - rawDt * 3.5);
       savePost.flash = Math.max(0, savePost.flash - rawDt * 4.0);
       core.flash = Math.max(0, core.flash - rawDt * 3.0);
+      vs.paddleFlash = Math.max(0, vs.paddleFlash - rawDt * 4.0);
+      vs.goalFlash = Math.max(0, vs.goalFlash - rawDt * 2.5);
       vortex.spin += rawDt * (state.feverTimer > 0 ? 5.8 : 2.4);
+
+      // 重力公転盤面：中央の3衛星バンパーがリアルタイムに公転！
+      if (world.mode === 'orbit_well' && bumpers.length >= 5) {
+        var oAng = state.time * 1.35;
+        for (var oi = 0; oi < 3; oi++) {
+          var a = oAng + oi * 2.0944;
+          bumpers[2 + oi].x = PLAY_CX + Math.cos(a) * 4.5;
+          bumpers[2 + oi].z = -11.5 + Math.sin(a) * 4.5;
+        }
+      }
+
+      // 1対1対戦盤面（月の門番）：AI月ガードパドルがボールを追尾して守備！
+      if (vs.active) {
+        var leadX = PLAY_CX;
+        var topZ = 99;
+        for (var vi = 0; vi < state.balls.length; vi++) {
+          var vb = state.balls[vi];
+          if (!vb.inLane && vb.z < topZ) { topZ = vb.z; leadX = vb.x; }
+        }
+        var aiSpd = (world.id === 2) ? 8.2 : 6.4; // 皆既月食ボスはより機敏！
+        var diffP = clamp(leadX, -5.6, 3.8) - vs.paddleX;
+        vs.paddleX = clamp(vs.paddleX + clamp(diffP * 4.0, -aiSpd, aiSpd) * rawDt, -5.6, 3.8);
+      }
 
       if (spinner.vel > 1.0) {
         spinner.vel *= Math.exp(-1.8 * rawDt);
@@ -591,6 +641,74 @@
             spinner.flash = 1.0;
           }
 
+          // モード別専用ギミック①：重力公転（中央重力井戸による軌道カーブ！）
+          if (world.mode === 'orbit_well') {
+            var gx = PLAY_CX - b.x, gz = -11.5 - b.z;
+            var gd = Math.hypot(gx, gz);
+            if (gd > 1.8 && gd < 10.5) {
+              var gPull = (36.0 / (gd + 1.5)) * subDt;
+              b.vx += (gx / gd) * gPull;
+              b.vz += (gz / gd) * gPull;
+            }
+          }
+
+          // モード別専用ギミック②：1対1対戦（月の門番AIパドル＆最上段ゴール門！）
+          if (vs.active) {
+            if (collideSegment(b, vs.paddleX - vs.paddleHalfW, vs.paddleZ, vs.paddleX + vs.paddleHalfW, vs.paddleZ, 0.85, 22.0)) {
+              b.vz = Math.max(24.0, Math.abs(b.vz));
+              b.vx += (b.x - vs.paddleX) * 5.0;
+              vs.paddleFlash = 1.0;
+              state.camShake = Math.max(state.camShake, 0.28);
+              events.push({ type: 'vs_block', x: b.x, z: vs.paddleZ });
+            }
+            // 相手の月ゴール門を突破（z < -28.0 & 中央幅9.0）→ 1点獲得！先取5点で勝利！
+            if (b.z < -28.0 && Math.abs(b.x - PLAY_CX) < 4.5 && b.vz < 0) {
+              b.z = -27.2;
+              b.vz = 22.0;
+              vs.playerGoals++;
+              vs.goalFlash = 1.0;
+              state.shockwave = 0.85;
+              state.camShake = 0.7;
+              var gPts = addScore(3000);
+              if (vs.playerGoals >= 5) {
+                var vPts = addScore(15000);
+                rabbit.rank = Math.min(2, rabbit.rank + 1);
+                rabbit.mood = 'fever'; rabbit.moodTimer = 2.2; rabbit.hop = 1.0;
+                events.push({ type: 'vs_victory', pts: vPts, x: PLAY_CX, z: -26.0 });
+                spawnMultiballs(3, events);
+                nextWorld(events);
+              } else {
+                events.push({ type: 'vs_goal', p: vs.playerGoals, m: vs.moonGoals, pts: gPts, x: b.x, z: -28.0 });
+              }
+            }
+          }
+
+          // モード別専用ギミック③：月塔ブレイク（12連クリスタルブロック崩し！）
+          if (world.mode === 'tower_break' && bricks.length > 0) {
+            var remBricks = 0;
+            for (var bk = 0; bk < bricks.length; bk++) {
+              var brk = bricks[bk];
+              if (!brk.alive) continue;
+              var dxK = b.x - brk.x, dzK = b.z - brk.z;
+              if (Math.abs(dxK) < brk.hw + BALL_R && Math.abs(dzK) < brk.hh + BALL_R) {
+                brk.alive = false;
+                if (Math.abs(dxK / brk.hw) > Math.abs(dzK / brk.hh)) b.vx = (dxK > 0 ? 1 : -1) * Math.max(16.0, Math.abs(b.vx));
+                else b.vz = (dzK > 0 ? 1 : -1) * Math.max(18.0, Math.abs(b.vz));
+                state.combo++; state.comboTimer = 3.0;
+                state.feverGauge = Math.min(1, state.feverGauge + 0.09);
+                state.camShake = Math.max(state.camShake, 0.28);
+                events.push({ type: 'brick_break', x: brk.x, z: brk.z, pts: addScore(1200), row: brk.row });
+                continue;
+              }
+              remBricks++;
+            }
+            if (remBricks === 0) {
+              var tcPts = addScore(12000);
+              events.push({ type: 'tower_collapse', pts: tcPts, x: PLAY_CX, z: -19.5 });
+              damageCore(core.hp, events);
+            }
+          }
+
           // 8〜10連ポップバンパー
           for (var k = 0; k < bumpers.length; k++) {
             var bmp = bumpers[k];
@@ -699,6 +817,23 @@
             if (state.ballSaveTimer > 0) {
               spawnBallInLane(); launchPlunger(0.95, events);
               events.push({ type: 'ball_saved', x: PLAY_CX, z: 13.0 });
+            } else if (vs.active) {
+              vs.moonGoals++;
+              state.combo = 0;
+              events.push({ type: 'vs_concede', p: vs.playerGoals, m: vs.moonGoals, x: PLAY_CX, z: 15.0 });
+              if (vs.moonGoals >= 5) {
+                vs.playerGoals = 0; vs.moonGoals = 0;
+                state.ballsLeft--;
+                if (state.ballsLeft <= 0) {
+                  state.gameOver = true;
+                  events.push({ type: 'game_over', score: state.score });
+                } else {
+                  spawnBallInLane();
+                  events.push({ type: 'ball_lost', ballsLeft: state.ballsLeft });
+                }
+              } else {
+                spawnBallInLane();
+              }
             } else {
               state.ballsLeft--; state.combo = 0;
               if (state.ballsLeft <= 0) {
@@ -731,6 +866,7 @@
       return {
         time: state.time,
         world: world,
+        mode: world.mode,
         balls: ballsOut,
         bumpers: bumpers,
         targets: targets,
@@ -743,6 +879,8 @@
         rabbit: rabbit,
         mochi: mochi,
         core: core,
+        vs: vs,
+        bricks: bricks,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: state.feverGauge,
         moonCharge: state.moonCharge,

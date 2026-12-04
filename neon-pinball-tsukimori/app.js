@@ -63,7 +63,7 @@
     var html = '';
     for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
-    worldTag.textContent = st.world.name + ' ▸';
+    worldTag.textContent = st.world.name + ' · ' + (st.world.modeLabel || '') + ' ▸';
   }
 
   function resize() {
@@ -224,7 +224,11 @@
       else if (ev.type === 'launch') { audio.playLaunch(); haptic('bumper'); }
       else if (ev.type === 'bumper') { audio.playBumper(ev.combo); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'slingshot') { audio.playSlingshot(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'target' || ev.type === 'core_hit') { audio.playTarget(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'target' || ev.type === 'core_hit' || ev.type === 'brick_break') { audio.playTarget(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'vs_block') { audio.playSlingshot(); haptic('bumper'); }
+      else if (ev.type === 'vs_goal') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'vs_concede') { audio.playBallLost(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'vs_victory' || ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
       else if (ev.type === 'hyper_rail' || ev.type === 'post_save') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }

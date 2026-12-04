@@ -147,6 +147,32 @@
         } else if (ev.type === 'ball_saved') {
           spawnRing(w * 0.5, h * 0.62, 140, '#62f8ff', 0.5);
           spawnPop(w * 0.5, h * 0.60, 'BALL SAVED!', '#62f8ff', true);
+        } else if (ev.type === 'vs_block') {
+          spawnBurst(sx, sy, 18, '#ff5c8a', 260, 0.36);
+          spawnRing(sx, sy, 76, '#ffe052', 0.3);
+        } else if (ev.type === 'vs_goal') {
+          spawnBurst(sx, sy, 44, '#62f8ff', 400, 0.72);
+          spawnRing(sx, sy, 190, '#ffe052', 0.6);
+          spawnPop(w * 0.5, h * 0.32, 'GOAL! ' + ev.p + ' - ' + ev.m, '#ffe052', true);
+        } else if (ev.type === 'vs_concede') {
+          spawnRing(w * 0.5, h * 0.72, 130, '#ff4f7a', 0.5);
+          spawnPop(w * 0.5, h * 0.66, 'MOON ' + ev.p + ' - ' + ev.m, '#ff7aa0', true);
+        } else if (ev.type === 'vs_victory') {
+          spawnBurst(w * 0.5, h * 0.34, 90, '#ffe052', 520, 1.0);
+          spawnBurst(w * 0.5, h * 0.34, 55, '#62f8ff', 440, 0.9);
+          spawnRing(w * 0.5, h * 0.34, 310, '#ffe052', 0.9);
+          spawnPop(w * 0.5, h * 0.34, 'VICTORY +' + ev.pts + '!!', '#ffe052', true);
+        } else if (ev.type === 'brick_break') {
+          var rowCols = ['#62f8ff', '#ff78d8', '#ffe052'];
+          var kc = rowCols[(ev.row || 0) % 3];
+          spawnBurst(sx, sy, 24, kc, 310, 0.5);
+          spawnRing(sx, sy, 78, kc, 0.35);
+          spawnPop(sx, sy - 12, '+' + ev.pts, kc, false);
+        } else if (ev.type === 'tower_collapse') {
+          spawnBurst(w * 0.5, h * 0.36, 80, '#ff78d8', 480, 0.95);
+          spawnBurst(w * 0.5, h * 0.36, 60, '#ffe052', 440, 0.9);
+          spawnRing(w * 0.5, h * 0.36, 290, '#ffe052', 0.85);
+          spawnPop(w * 0.5, h * 0.36, 'TOWER COLLAPSE +' + ev.pts + '!!', '#ffe052', true);
         }
       }
     }
@@ -159,6 +185,96 @@
       ctx.globalCompositeOperation = 'lighter';
 
       var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
+      var nowT = rs.time || 0;
+
+      // 0) モード別3Dギミック描画（対戦パドル＆ゴール門／重力井戸＆公転軌道／月塔12クリスタル）
+      if (rs.mode === 'vs_duel' && rs.vs) {
+        var vs = rs.vs;
+        var gL = projFn(-5.4, 0.55, -28.4), gR = projFn(3.6, 0.55, -28.4);
+        if (gL && gR) {
+          ctx.strokeStyle = vs.goalFlash > 0.05 ? '#ffe052' : '#ff4d88';
+          ctx.lineWidth = 5.5 + vs.goalFlash * 5.0;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.moveTo(gL.x, gL.y); ctx.lineTo(gR.x, gR.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.moveTo(gL.x, gL.y); ctx.lineTo(gR.x, gR.y); ctx.stroke();
+        }
+        var pL = projFn(vs.paddleX - vs.paddleHalfW, 0.65, vs.paddleZ);
+        var pR = projFn(vs.paddleX + vs.paddleHalfW, 0.65, vs.paddleZ);
+        if (pL && pR) {
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = vs.paddleFlash > 0.05 ? '#ffe878' : '#ff3d7f';
+          ctx.lineWidth = 11.0 + vs.paddleFlash * 4.0;
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+          ctx.strokeStyle = '#fff4c8'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        // 左右レール上のダイエジェティック5点先取スコアオーブ（左=自分シアン、右=月門番クリムゾン）
+        for (var gi = 0; gi < 5; gi++) {
+          var gz = -18.0 + gi * 4.2;
+          var lpOrb = projFn(-10.1, 0.7, gz);
+          var rpOrb = projFn(8.4, 0.7, gz);
+          if (lpOrb) {
+            var pLit = gi < vs.playerGoals;
+            ctx.globalAlpha = pLit ? 0.95 : 0.25;
+            ctx.fillStyle = pLit ? '#62f8ff' : '#3a6a82';
+            ctx.beginPath(); ctx.arc(lpOrb.x, lpOrb.y, pLit ? 5.6 : 3.2, 0, Math.PI * 2); ctx.fill();
+          }
+          if (rpOrb) {
+            var mLit = gi < vs.moonGoals;
+            ctx.globalAlpha = mLit ? 0.95 : 0.25;
+            ctx.fillStyle = mLit ? '#ff4d88' : '#7a344c';
+            ctx.beginPath(); ctx.arc(rpOrb.x, rpOrb.y, mLit ? 5.6 : 3.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (rs.mode === 'orbit_well') {
+        // 中央重力井戸の渦リング＋公転衛星の軌道リング
+        var gw = projFn(-0.9, 0.35, -11.5);
+        if (gw) {
+          for (var or = 0; or < 3; or++) {
+            var phase = (nowT * 0.9 + or * 0.33) % 1.0;
+            var rad = (1.0 - phase) * 58 + 10;
+            ctx.globalAlpha = phase * (1.0 - phase) * 1.6;
+            ctx.strokeStyle = or % 2 === 0 ? '#68f8ff' : '#c46cff';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.ellipse(gw.x, gw.y, rad, rad * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          // 衛星バンパーの公転軌道点線
+          ctx.globalAlpha = 0.32;
+          ctx.strokeStyle = '#8ef8ff'; ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (var oa = 0; oa <= 24; oa++) {
+            var ang = (oa / 24) * Math.PI * 2;
+            var op = projFn(-0.9 + Math.cos(ang) * 4.5, 0.4, -11.5 + Math.sin(ang) * 4.5);
+            if (!op) continue;
+            if (oa === 0) ctx.moveTo(op.x, op.y); else ctx.lineTo(op.x, op.y);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      } else if (rs.mode === 'tower_break' && rs.bricks && rs.bricks.length) {
+        // 12連クリスタルブロック（3Dパース投影）
+        var bCols = ['#52f4ff', '#ff6ed4', '#ffe052'];
+        for (var bi2 = 0; bi2 < rs.bricks.length; bi2++) {
+          var bk = rs.bricks[bi2];
+          if (!bk.alive) continue;
+          var c0 = projFn(bk.x - bk.hw, 0.72, bk.z - bk.hh);
+          var c1 = projFn(bk.x + bk.hw, 0.72, bk.z - bk.hh);
+          var c2 = projFn(bk.x + bk.hw, 0.72, bk.z + bk.hh);
+          var c3 = projFn(bk.x - bk.hw, 0.72, bk.z + bk.hh);
+          if (!c0 || !c1 || !c2 || !c3) continue;
+          var colB = bCols[bk.row % 3];
+          ctx.beginPath();
+          ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y);
+          ctx.closePath();
+          ctx.globalAlpha = 0.36; ctx.fillStyle = colB; ctx.fill();
+          ctx.globalAlpha = 0.92; ctx.strokeStyle = colB; ctx.lineWidth = 2.4; ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
 
       // 1) 最大6球の彗星トレイル
       var balls = rs.balls || [];
@@ -215,8 +331,8 @@
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       if (RabbitMod) {
-        RabbitMod.drawMochi(ctx, rs.mochi, projFn, rs.time || 0);
-        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, rs.time || 0, rs.moonCharge || 0, rs.fever > 0.5);
+        RabbitMod.drawMochi(ctx, rs.mochi, projFn, nowT);
+        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5);
       }
 
       // 4) フローティング・アーケードポップ
@@ -231,13 +347,23 @@
         ctx.fillText(pop.text, pop.x, pop.y - mt * 38);
       }
 
-      // 5) ボール待機時の発射光リング
+      // 5) 言葉ゼロ1秒理解：ボール待機時の発射光リング＆上昇ネオンシェブロン(▲▲▲)
       if (rs.ballInLane) {
         var lp = projFn(10.62, 0.8, 17.0);
         if (lp) {
-          var pulse = 0.55 + 0.45 * Math.sin((rs.time || 0) * 7.0);
-          ctx.globalAlpha = pulse; ctx.strokeStyle = '#62f8ff'; ctx.lineWidth = 2.2;
-          ctx.beginPath(); ctx.arc(lp.x, lp.y, 16 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
+          var pulse = 0.55 + 0.45 * Math.sin(nowT * 7.0);
+          ctx.globalAlpha = pulse; ctx.strokeStyle = '#62f8ff'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(lp.x, lp.y, 16 + pulse * 9, 0, Math.PI * 2); ctx.stroke();
+          for (var ch = 0; ch < 3; ch++) {
+            var cy = lp.y - 24 - ch * 14 - ((nowT * 28) % 14);
+            var ca = 0.35 + 0.65 * (1 - ch / 3);
+            ctx.globalAlpha = ca * (0.55 + 0.45 * Math.sin(nowT * 8.0 - ch * 1.1));
+            ctx.strokeStyle = ch === 0 ? '#ffe052' : '#62f8ff';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.moveTo(lp.x - 8, cy + 5); ctx.lineTo(lp.x, cy - 3); ctx.lineTo(lp.x + 8, cy + 5);
+            ctx.stroke();
+          }
         }
       }
 

@@ -33,19 +33,22 @@ test('Subtraction Constitution, 8-World board art shader, Play 1-line disclosure
   assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.12, 1.98, l)'), 'bloom threshold must prevent white blowout');
 });
 
-// 2) 8種類の月世界盤面テーブル検証
-test('8 distinct Moon Table Worlds with unique names, patterns (0..7) & bumper layouts', () => {
+// 2) 8種類の月世界盤面テーブル＆4大ギミックモード検証
+test('8 distinct Moon Table Worlds across 4 genuine mechanic modes (citadel/vs_duel/orbit_well/tower_break)', () => {
   assert.strictEqual(Worlds.COUNT, 8);
   const names = new Set();
   const patterns = new Set();
+  const modes = new Set();
   for (let i = 0; i < Worlds.COUNT; i++) {
     const w = Worlds.getWorld(i);
     names.add(w.name);
     patterns.add(w.pattern);
-    assert.strictEqual(w.bumpers.length, 8);
+    modes.add(w.mode);
+    assert(w.bumpers.length >= 4 && w.bumpers.length <= 8, `world ${i} bumpers out of range`);
   }
   assert.strictEqual(names.size, 8);
   assert.strictEqual(patterns.size, 8);
+  assert.strictEqual(modes.size, 4, 'must include all 4 mechanic modes');
 });
 
 // 3) コミカル月うさぎの3種アビリティ（giant -> magnet -> twin）＆巨大もちバウンド検証
@@ -84,7 +87,7 @@ test('LUNAR BREAK ranks up Rabbit (Crown), grows table & transforms into next Mo
   assert(sawGrow, 'table must grow with bonus golden bumper');
   assert(sawWorld, 'must shift to next Moon World');
   assert.strictEqual(pb.state.rabbit.rank, 1, 'rabbit must earn Golden Moon Crown (rank 1)');
-  assert.strictEqual(pb.state.bumpers.length, 9);
+  assert.strictEqual(pb.state.bumpers.length, Worlds.getWorld(1).bumpers.length + 1);
   assert.strictEqual(pb.state.worldIdx, 1);
 });
 
@@ -128,6 +131,47 @@ test('Codex PR #70 negative controls: natural short blink = 0 misfires, lighting
     if (o.longBlink) longCount++;
   }
   assert.strictEqual(longCount, 1, `intentional 400ms long blink must fire exactly once, got ${longCount}`);
+});
+
+// 6) 3大新ギミックモード実動テスト（vs_duel AI対戦／orbit_well 公転衛星／tower_break 12クリスタル崩し）
+test('Mechanic modes: vs_duel AI paddle & 5-goal victory, orbit_well revolving satellites, tower_break 12-brick collapse', () => {
+  const pb = PhysicsMod.createPinball();
+
+  // A) vs_duel (World 1)
+  pb.setWorld(1);
+  assert.strictEqual(pb.getRenderState().mode, 'vs_duel');
+  const b1 = pb.state.balls[0];
+  b1.inLane = false; b1.x = 3.0; b1.z = -15.0; b1.vx = 0; b1.vz = -10.0;
+  const startPaddleX = pb.state.vs.paddleX;
+  for (let i = 0; i < 15; i++) pb.step(0.016, {});
+  assert(Math.abs(pb.state.vs.paddleX - startPaddleX) > 0.2, 'VS AI paddle must actively track ball');
+  pb.state.vs.playerGoals = 4;
+  b1.x = -0.9; b1.z = -28.2; b1.vx = 0; b1.vz = -25.0;
+  const vsEvs = pb.step(0.016, {});
+  assert(vsEvs.some((e) => e.type === 'vs_victory'), '5th goal in vs_duel must trigger vs_victory');
+
+  // B) orbit_well (World 4)
+  pb.setWorld(4);
+  assert.strictEqual(pb.getRenderState().mode, 'orbit_well');
+  const sat0x = pb.state.bumpers[2].x;
+  for (let i = 0; i < 20; i++) pb.step(0.016, {});
+  assert(Math.abs(pb.state.bumpers[2].x - sat0x) > 0.2, 'orbit_well satellite bumpers must revolve in real time');
+
+  // C) tower_break (World 3)
+  pb.resetGame();
+  pb.setWorld(3);
+  assert.strictEqual(pb.getRenderState().mode, 'tower_break');
+  assert.strictEqual(pb.state.bricks.length, 12, 'tower_break must spawn 12 crystal bricks');
+  for (let k = 0; k < 11; k++) pb.state.bricks[k].alive = false;
+  const lastBk = pb.state.bricks[11];
+  const b3 = pb.state.balls[0];
+  b3.inLane = false; b3.x = lastBk.x; b3.z = lastBk.z + 1.0; b3.vx = 0; b3.vz = -24.0;
+  let sawCollapse = false;
+  for (let i = 0; i < 8; i++) {
+    const evs = pb.step(0.016, {});
+    if (evs.some((e) => e.type === 'tower_collapse')) sawCollapse = true;
+  }
+  assert(sawCollapse, 'clearing all 12 bricks must trigger tower_collapse');
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);
