@@ -83,7 +83,9 @@
 
     var mochi = { active: false, x: -0.9, z: 9.8, spawnTimer: 4.5, pulse: 0 };
     var core = { hp: world.corePetals || 3, maxHp: world.corePetals || 3, flash: 0 };
-    var vs = { active: false, playerGoals: 0, moonGoals: 0, paddleX: PLAY_CX, paddleZ: -25.4, paddleHalfW: 2.35, paddleFlash: 0, goalFlash: 0 };
+    var vs = { active: false, isBoss: false, playerGoals: 0, moonGoals: 0, paddleX: PLAY_CX, paddleZ: -25.4, paddleHalfW: 2.35, paddleFlash: 0, goalFlash: 0 };
+    var wind = { active: false, force: 0 };
+    var gate = { active: false, x: PLAY_CX, z: -12.0, ang: 0, flash: 0, cd: 0 };
     var bricks = [];
 
     function buildBricks(w) {
@@ -137,6 +139,8 @@
       mochi: mochi,
       core: core,
       vs: vs,
+      wind: wind,
+      gate: gate,
       bricks: bricks
     };
 
@@ -152,9 +156,13 @@
       core.hp = core.maxHp;
       core.flash = 1.0;
       vs.active = world.mode === 'vs_duel';
-      vs.isBoss = world.id === 2;
+      vs.isBoss = !!world.isBoss;
       vs.paddleHalfW = vs.isBoss ? 2.65 : 2.35;
       vs.playerGoals = 0; vs.moonGoals = 0; vs.paddleX = PLAY_CX; vs.paddleFlash = 0; vs.goalFlash = 0;
+      wind.active = world.mode === 'wind_storm';
+      wind.force = 0;
+      gate.active = world.mode === 'laser_gate';
+      gate.ang = 0; gate.flash = 0; gate.cd = 0;
       buildBricks(world);
       state.bricks = bricks;
       buildBumpers(world, state.tableGrowth);
@@ -430,6 +438,14 @@
         var aiSpd = vs.isBoss ? 9.4 : 6.2; // 皆既月食ボスはより機敏！
         var diffP = clamp(leadX, -5.6, 3.8) - vs.paddleX;
         vs.paddleX = clamp(vs.paddleX + clamp(diffP * 4.0, -aiSpd, aiSpd) * rawDt, -5.6, 3.8);
+      }
+      if (wind.active) {
+        wind.force = Math.sin(state.time * 0.85) * 14.0;
+      }
+      if (gate.active) {
+        gate.ang += rawDt * 1.15;
+        gate.flash = Math.max(0, gate.flash - rawDt * 3.0);
+        gate.cd = Math.max(0, gate.cd - rawDt);
       }
 
       if (spinner.vel > 1.0) {
@@ -742,6 +758,27 @@
             }
           }
 
+          // モード別専用ギミック④：旋風テーブル（周期的な横風がボール軌道を湾曲！）
+          if (wind.active && b.z > -26.0 && b.z < 12.0) {
+            b.vx += wind.force * subDt;
+          }
+
+          // モード別専用ギミック⑤：回転バリア門（外翼は反発、中央ゲート突破でブースト＋コアダメージ！）
+          if (gate.active) {
+            var gc = Math.cos(gate.ang), gs = Math.sin(gate.ang);
+            collideSegment(b, gate.x + gc * 2.4, gate.z + gs * 2.4, gate.x + gc * 6.0, gate.z + gs * 6.0, 0.85, 19.0);
+            collideSegment(b, gate.x - gc * 2.4, gate.z - gs * 2.4, gate.x - gc * 6.0, gate.z - gs * 6.0, 0.85, 19.0);
+            if (gate.cd <= 0 && Math.hypot(b.x - gate.x, b.z - gate.z) < 2.15) {
+              gate.cd = 0.65;
+              gate.flash = 1.0;
+              b.vz = -Math.max(30.0, Math.abs(b.vz) * 1.25);
+              state.combo++; state.comboTimer = 3.0;
+              state.shockwave = Math.max(state.shockwave, 0.55);
+              events.push({ type: 'gate_boost', x: gate.x, z: gate.z, pts: addScore(2500) });
+              damageCore(1, events);
+            }
+          }
+
           // 8〜10連ポップバンパー
           for (var k = 0; k < bumpers.length; k++) {
             var bmp = bumpers[k];
@@ -913,6 +950,8 @@
         mochi: mochi,
         core: core,
         vs: vs,
+        wind: wind,
+        gate: gate,
         bricks: bricks,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: state.feverGauge,

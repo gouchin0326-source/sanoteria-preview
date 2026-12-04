@@ -231,7 +231,7 @@
       else if (ev.type === 'vs_concede') { audio.playBallLost(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'vs_victory' || ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
-      else if (ev.type === 'hyper_rail' || ev.type === 'post_save') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'hyper_rail' || ev.type === 'post_save' || ev.type === 'gate_boost') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
       else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }

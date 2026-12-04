@@ -35,9 +35,9 @@ test('Subtraction Constitution, 8-World board art shader, Play 1-line disclosure
   assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.22, 2.25, l)'), 'bloom threshold must prevent white blowout');
 });
 
-// 2) 8種類の月世界盤面テーブル＆4大ギミックモード検証
-test('8 distinct Moon Table Worlds across 4 genuine mechanic modes (citadel/vs_duel/orbit_well/tower_break)', () => {
-  assert.strictEqual(Worlds.COUNT, 8);
+// 2) 24種類の月世界盤面テーブル＆6大ギミックモード＆16種プロシージャル美術検証
+test('24 distinct Moon Table Worlds across 6 genuine mechanic modes & 16 procedural board patterns', () => {
+  assert.strictEqual(Worlds.COUNT, 24);
   const names = new Set();
   const patterns = new Set();
   const modes = new Set();
@@ -48,9 +48,9 @@ test('8 distinct Moon Table Worlds across 4 genuine mechanic modes (citadel/vs_d
     modes.add(w.mode);
     assert(w.bumpers.length >= 4 && w.bumpers.length <= 8, `world ${i} bumpers out of range`);
   }
-  assert.strictEqual(names.size, 8);
-  assert.strictEqual(patterns.size, 8);
-  assert.strictEqual(modes.size, 4, 'must include all 4 mechanic modes');
+  assert.strictEqual(names.size, 24);
+  assert.strictEqual(patterns.size, 16, 'must include all 16 procedural board patterns');
+  assert.strictEqual(modes.size, 6, 'must include all 6 mechanic modes');
 });
 
 // 3) コミカル月うさぎの3種アビリティ（giant -> magnet -> twin）＆巨大もちバウンド検証
@@ -174,6 +174,27 @@ test('Mechanic modes: vs_duel AI paddle & 5-goal victory, orbit_well revolving s
     if (evs.some((e) => e.type === 'tower_collapse')) sawCollapse = true;
   }
   assert(sawCollapse, 'clearing all 12 bricks must trigger tower_collapse');
+
+  // D) wind_storm (World 8)
+  pb.resetGame();
+  pb.setWorld(8);
+  assert.strictEqual(pb.getRenderState().mode, 'wind_storm');
+  pb.state.time = 1.5;
+  const bw = pb.state.balls[0];
+  bw.inLane = false; bw.x = -0.9; bw.z = -10.0; bw.vx = 0; bw.vz = 0;
+  pb.step(0.03, {});
+  assert(Math.abs(bw.vx) > 0.05, 'wind_storm must deflect ball horizontally');
+
+  // E) laser_gate (World 12)
+  pb.resetGame();
+  pb.setWorld(12);
+  assert.strictEqual(pb.getRenderState().mode, 'laser_gate');
+  const startAng = pb.state.gate.ang;
+  const bg = pb.state.balls[0];
+  bg.inLane = false; bg.x = -0.9; bg.z = -12.0; bg.vx = 0; bg.vz = -10.0;
+  const gEvs = pb.step(0.03, {});
+  assert(pb.state.gate.ang > startAng, 'laser_gate must rotate in real time');
+  assert(gEvs.some((e) => e.type === 'gate_boost'), 'passing through laser_gate center must trigger gate_boost');
 });
 
 // 7) Issue #82 回帰テスト：放置（無操作）で必ず玉が減って1試合が終わる

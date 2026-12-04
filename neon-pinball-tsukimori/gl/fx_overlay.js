@@ -95,9 +95,9 @@
           spawnPop(w * 0.5, h * 0.36, '+' + ev.pts.toLocaleString(), '#ffe052', true);
         } else if (ev.type === 'table_grow') {
           spawnRing(sx, sy, 155, '#ffe052', 0.55);
-        } else if (ev.type === 'hyper_rail') {
-          spawnBurst(sx, sy, 22, '#58f8ff', 320, 0.48);
-          spawnRing(sx, sy, 105, '#ffe052', 0.38);
+        } else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost') {
+          spawnBurst(sx, sy, 26, '#ffe052', 340, 0.50);
+          spawnRing(sx, sy, 120, '#58f8ff', 0.40);
         } else if (ev.type === 'spin_tick') {
           spawnBurst(sx, sy, 5, '#58f4ff', 140, 0.22);
         } else if (ev.type === 'warp_portal') {
@@ -267,6 +267,46 @@
           ctx.globalAlpha = 0.36; ctx.fillStyle = colB; ctx.fill();
           ctx.globalAlpha = 0.92; ctx.strokeStyle = colB; ctx.lineWidth = 2.4; ctx.stroke();
         }
+        ctx.globalAlpha = 1;
+      } else if (rs.mode === 'wind_storm' && rs.wind) {
+        // 旋風テーブル：風向に合わせて盤面を横切る光の風帯
+        var wf = rs.wind.force || 0;
+        var wdir = wf >= 0 ? 1 : -1;
+        ctx.strokeStyle = '#7ef4ff';
+        ctx.lineWidth = 2.0;
+        for (var wi = 0; wi < 6; wi++) {
+          var wz = -22.0 + wi * 5.8;
+          var wx0 = ((nowT * 14.0 * wdir + wi * 3.7) % 18.0 + 18.0) % 18.0 - 9.8;
+          var p0 = projFn(wx0, 0.7, wz), p1 = projFn(wx0 + wdir * 3.4, 0.7, wz);
+          if (!p0 || !p1) continue;
+          ctx.globalAlpha = 0.22 + Math.min(0.55, Math.abs(wf) * 0.04);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (rs.mode === 'laser_gate' && rs.gate) {
+        // 回転バリア門：回転する双子光刃＋中央の黄金ブーストゲート
+        var gt = rs.gate;
+        var gc = Math.cos(gt.ang), gs = Math.sin(gt.ang);
+        var b1a = projFn(gt.x + gc * 2.4, 0.7, gt.z + gs * 2.4);
+        var b1b = projFn(gt.x + gc * 6.0, 0.7, gt.z + gs * 6.0);
+        var b2a = projFn(gt.x - gc * 2.4, 0.7, gt.z - gs * 2.4);
+        var b2b = projFn(gt.x - gc * 6.0, 0.7, gt.z - gs * 6.0);
+        var gMid = projFn(gt.x, 0.65, gt.z);
+        ctx.lineCap = 'round';
+        if (b1a && b1b) {
+          ctx.strokeStyle = '#62f8ff'; ctx.lineWidth = 6.5; ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.moveTo(b1a.x, b1a.y); ctx.lineTo(b1b.x, b1b.y); ctx.stroke();
+        }
+        if (b2a && b2b) {
+          ctx.strokeStyle = '#62f8ff'; ctx.lineWidth = 6.5; ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.moveTo(b2a.x, b2a.y); ctx.lineTo(b2b.x, b2b.y); ctx.stroke();
+        }
+        if (gMid) {
+          ctx.strokeStyle = gt.flash > 0.05 ? '#ffffff' : '#ffe052';
+          ctx.lineWidth = 2.6 + gt.flash * 2.4; ctx.globalAlpha = 0.88;
+          ctx.beginPath(); ctx.arc(gMid.x, gMid.y, 18 + gt.flash * 8, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
         ctx.globalAlpha = 1;
       }
 
