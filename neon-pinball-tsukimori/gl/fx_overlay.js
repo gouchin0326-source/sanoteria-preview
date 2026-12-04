@@ -59,120 +59,87 @@
 
         if (ev.type === 'bumper') {
           var bc = rgbStr(ev.col || [0.2, 0.95, 1.0]);
-          spawnBurst(sx, sy, 22, bc, 280, 0.48);
-          spawnRing(sx, sy, 85, bc, 0.38);
-          spawnPop(sx, sy - 14, ev.combo >= 3 ? ('CHAIN x' + ev.combo + ' +' + ev.pts) : ('+' + ev.pts), bc, ev.combo >= 5);
+          spawnBurst(sx, sy, 18, bc, 260, 0.44);
+          spawnRing(sx, sy, 78, bc, 0.34);
           if (ev.combo >= 2 && lastBumperPos) arcs.push({ x0: lastBumperPos.x, y0: lastBumperPos.y, x1: sx, y1: sy, age: 0, dur: 0.22, col: bc });
           lastBumperPos = { x: sx, y: sy };
         } else if (ev.type === 'slingshot') {
-          spawnBurst(sx, sy, 16, '#ff52b8', 240, 0.42);
-          spawnRing(sx, sy, 68, '#58f4ff', 0.32);
-          spawnPop(sx, sy - 10, '+' + ev.pts, '#ff8ad4', false);
+          spawnBurst(sx, sy, 14, '#ff52b8', 220, 0.38);
+          spawnRing(sx, sy, 62, '#58f4ff', 0.30);
         } else if (ev.type === 'target') {
-          spawnBurst(sx, sy, 24, '#38ff9c', 300, 0.5);
-          spawnRing(sx, sy, 92, '#38ff9c', 0.4);
-          spawnPop(sx, sy - 14, 'TARGET ' + (ev.downCount || 1) + '/' + (ev.total || 6) + '!', '#6effb8', true);
+          spawnBurst(sx, sy, 22, '#38ff9c', 280, 0.48);
+          spawnRing(sx, sy, 86, '#38ff9c', 0.38);
+          var cp = projectTable(-0.9, 0.8, -26.8, cam);
+          if (cp) arcs.push({ x0: sx, y0: sy, x1: cp.x, y1: cp.y, age: 0, dur: 0.28, col: '#48ffa8' });
         } else if (ev.type === 'vortex_in') {
-          spawnRing(sx, sy, 110, '#c864ff', 0.42);
-          spawnPop(sx, sy - 14, 'WARP ' + (ev.nextLock || 1) + '/2!', '#df94ff', true);
+          spawnRing(sx, sy, 105, '#c864ff', 0.42);
         } else if (ev.type === 'flipper_up') {
           var fp = projectTable(ev.side === 'left' ? -5.3 : 3.5, 0.5, 15.2, cam);
-          if (fp) spawnRing(fp.x, fp.y, ev.charged ? 76 : 48, ev.charged ? '#ffe052' : '#62f8ff', 0.26);
+          if (fp) spawnRing(fp.x, fp.y, ev.charged ? 72 : 44, ev.charged ? '#ffe052' : '#62f8ff', 0.24);
         } else if (ev.type === 'moon_counter') {
-          spawnBurst(sx, sy, 34, '#ffe052', 360, 0.55);
-          spawnRing(sx, sy, 150, '#ffe052', 0.46);
-          spawnPop(sx, sy - 18, '月返し +' + ev.pts + '!', '#ffe052', true);
-        } else if (ev.type === 'mochi_grab') {
-          spawnBurst(sx, sy, 28, '#ffe878', 300, 0.55);
-          spawnRing(sx, sy, 110, '#ffe878', 0.42);
-          spawnPop(sx, sy - 18, 'MOCHI +' + ev.pts + '!', '#ffe878', true);
+          spawnBurst(sx, sy, 30, '#ffe052', 340, 0.52);
+          spawnRing(sx, sy, 140, '#ffe052', 0.44);
+        } else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') {
+          spawnBurst(sx, sy, 26, '#ffe878', 300, 0.52);
+          spawnRing(sx, sy, 125, '#7af8ff', 0.42);
         } else if (ev.type === 'rabbit_bounce') {
-          spawnBurst(sx, sy, ev.giant ? 34 : 20, ev.giant ? '#ffe052' : '#ff9ed2', ev.giant ? 340 : 260, 0.48);
-          spawnRing(sx, sy, ev.giant ? 140 : 90, ev.giant ? '#ffe052' : '#ff9ed2', 0.38);
-          spawnPop(sx, sy - 20, ev.giant ? 'POYON!!' : (ev.twin ? 'TWIN BOUNCE!' : 'RABBIT BOUNCE!'), ev.giant ? '#ffe052' : '#ffb4e0', true);
-        } else if (ev.type === 'rabbit_ability') {
-          var abTxt = ev.ability === 'giant' ? '巨大もちバリア!!' : (ev.ability === 'magnet' ? '月光マグネット!!' : '分身うさぎ!!');
-          spawnBurst(sx, sy, 32, '#ffe052', 340, 0.6);
-          spawnRing(sx, sy, 150, '#7af8ff', 0.48);
-          spawnPop(sx, sy - 24, abTxt, '#ffe052', true);
+          spawnBurst(sx, sy, ev.giant ? 30 : 18, ev.giant ? '#ffe052' : '#68f4ff', ev.giant ? 320 : 240, 0.44);
+          spawnRing(sx, sy, ev.giant ? 128 : 84, ev.giant ? '#ffe052' : '#68f4ff', 0.34);
         } else if (ev.type === 'core_hit') {
-          spawnBurst(sx, sy, 30, '#ffe052', 340, 0.55);
-          spawnRing(sx, sy, 140, '#ffe052', 0.45);
-          spawnPop(sx, sy - 18, 'CORE ' + ev.hp + '/' + ev.maxHp + '!', '#ffe052', true);
-        } else if (ev.type === 'lunar_break') {
-          spawnBurst(w * 0.5, h * 0.36, 85, '#ffe052', 500, 1.0);
-          spawnBurst(w * 0.5, h * 0.36, 55, '#64f8ff', 420, 0.9);
-          spawnRing(w * 0.5, h * 0.36, 300, '#ffe052', 0.9);
-          spawnPop(w * 0.5, h * 0.36, 'LUNAR BREAK +' + ev.pts + '!!', '#ffe052', true);
+          spawnBurst(sx, sy, 28, '#ffe052', 320, 0.52);
+          spawnRing(sx, sy, 130, '#ffe052', 0.42);
+        } else if (ev.type === 'lunar_break' || ev.type === 'vs_victory' || ev.type === 'tower_collapse') {
+          spawnBurst(w * 0.5, h * 0.36, 75, '#ffe052', 460, 0.92);
+          spawnBurst(w * 0.5, h * 0.36, 48, '#64f8ff', 380, 0.84);
+          spawnRing(w * 0.5, h * 0.36, 280, '#ffe052', 0.85);
+          spawnPop(w * 0.5, h * 0.36, '+' + ev.pts.toLocaleString(), '#ffe052', true);
         } else if (ev.type === 'table_grow') {
-          spawnRing(sx, sy, 170, '#ffe052', 0.6);
-          spawnPop(sx, sy - 18, 'TABLE GROW +★!', '#ffe052', true);
+          spawnRing(sx, sy, 155, '#ffe052', 0.55);
         } else if (ev.type === 'hyper_rail') {
-          spawnBurst(sx, sy, 28, '#58f8ff', 360, 0.52);
-          spawnRing(sx, sy, 120, '#ffe052', 0.42);
-          spawnPop(sx, sy - 16, 'HYPER RAIL +' + ev.pts + '!', '#7af8ff', true);
+          spawnBurst(sx, sy, 22, '#58f8ff', 320, 0.48);
+          spawnRing(sx, sy, 105, '#ffe052', 0.38);
         } else if (ev.type === 'spin_tick') {
-          spawnBurst(sx, sy, 6, '#58f4ff', 150, 0.24);
-          spawnPop(sx, sy - 10, 'SPIN +' + ev.pts, '#8cfaff', false);
+          spawnBurst(sx, sy, 5, '#58f4ff', 140, 0.22);
         } else if (ev.type === 'warp_portal') {
           var tp = projectTable(ev.tx, 0.8, ev.tz, cam);
-          spawnRing(sx, sy, 110, '#62f8ff', 0.45);
+          spawnRing(sx, sy, 100, '#62f8ff', 0.42);
           if (tp) {
-            arcs.push({ x0: sx, y0: sy, x1: tp.x, y1: tp.y, age: 0, dur: 0.35, col: '#d870ff' });
-            spawnRing(tp.x, tp.y, 130, '#d870ff', 0.48);
-            spawnPop(tp.x, tp.y - 16, 'WARP PORTAL!!', '#e69aff', true);
+            arcs.push({ x0: sx, y0: sy, x1: tp.x, y1: tp.y, age: 0, dur: 0.32, col: '#d870ff' });
+            spawnRing(tp.x, tp.y, 120, '#d870ff', 0.44);
           }
         } else if (ev.type === 'post_save') {
-          spawnBurst(sx, sy, 26, '#ffe052', 320, 0.48);
-          spawnRing(sx, sy, 100, '#ffe052', 0.4);
-          spawnPop(sx, sy - 16, 'SAVE POST!!', '#ffe052', true);
-        } else if (ev.type === 'bank_clear') {
-          spawnBurst(sx, sy, 48, '#ffe052', 420, 0.78);
-          spawnRing(sx, sy, 210, '#ffe052', 0.65);
-          spawnPop(w * 0.5, h * 0.38, 'BANK CLEAR +' + ev.pts + '!', '#ffe052', true);
-        } else if (ev.type === 'jackpot') {
-          spawnBurst(sx, sy, 55, '#ffe052', 440, 0.85);
-          spawnRing(sx, sy, 220, '#ffe052', 0.72);
-          spawnPop(sx, sy - 18, 'JACKPOT +' + ev.pts + '!', '#ffe052', true);
+          spawnBurst(sx, sy, 22, '#ffe052', 290, 0.44);
+          spawnRing(sx, sy, 92, '#ffe052', 0.36);
+        } else if (ev.type === 'bank_clear' || ev.type === 'jackpot') {
+          spawnBurst(sx, sy, 44, '#ffe052', 400, 0.74);
+          spawnRing(sx, sy, 195, '#ffe052', 0.62);
+          spawnPop(sx, sy - 16, '+' + ev.pts.toLocaleString(), '#ffe052', true);
         } else if (ev.type === 'multiball') {
-          spawnBurst(w * 0.5, h * 0.42, 70, '#5ef8ff', 480, 0.95);
-          spawnBurst(w * 0.5, h * 0.42, 50, '#ff6ec7', 420, 0.9);
-          spawnRing(w * 0.5, h * 0.42, 280, '#ffe052', 0.85);
-          spawnPop(w * 0.5, h * 0.42, ev.count + '-BALL MULTIBALL!!', '#ffe052', true);
+          spawnBurst(w * 0.5, h * 0.42, 60, '#5ef8ff', 440, 0.88);
+          spawnBurst(w * 0.5, h * 0.42, 42, '#ff6ec7', 380, 0.82);
+          spawnRing(w * 0.5, h * 0.42, 250, '#ffe052', 0.78);
         } else if (ev.type === 'launch') {
-          spawnBurst(sx, sy, 20, '#58f4ff', 260, 0.4);
-          spawnRing(sx, sy, 80, '#58f4ff', 0.35);
+          spawnBurst(sx, sy, 16, '#58f4ff', 240, 0.36);
+          spawnRing(sx, sy, 74, '#58f4ff', 0.32);
         } else if (ev.type === 'flipper_hit') {
-          spawnBurst(sx, sy, 10, '#88faff', 190, 0.28);
+          spawnBurst(sx, sy, 8, '#88faff', 175, 0.25);
         } else if (ev.type === 'ball_saved') {
-          spawnRing(w * 0.5, h * 0.62, 140, '#62f8ff', 0.5);
-          spawnPop(w * 0.5, h * 0.60, 'BALL SAVED!', '#62f8ff', true);
+          spawnRing(w * 0.5, h * 0.62, 125, '#62f8ff', 0.45);
         } else if (ev.type === 'vs_block') {
-          spawnBurst(sx, sy, 18, '#ff5c8a', 260, 0.36);
-          spawnRing(sx, sy, 76, '#ffe052', 0.3);
+          spawnBurst(sx, sy, 16, '#ff5c8a', 240, 0.34);
+          spawnRing(sx, sy, 70, '#ffe052', 0.28);
         } else if (ev.type === 'vs_goal') {
-          spawnBurst(sx, sy, 44, '#62f8ff', 400, 0.72);
-          spawnRing(sx, sy, 190, '#ffe052', 0.6);
-          spawnPop(w * 0.5, h * 0.32, 'GOAL! ' + ev.p + ' - ' + ev.m, '#ffe052', true);
+          spawnBurst(sx, sy, 38, '#62f8ff', 380, 0.68);
+          spawnRing(sx, sy, 175, '#ffe052', 0.55);
+          spawnPop(w * 0.5, h * 0.32, ev.p + ' - ' + ev.m, '#ffe052', true);
         } else if (ev.type === 'vs_concede') {
-          spawnRing(w * 0.5, h * 0.72, 130, '#ff4f7a', 0.5);
-          spawnPop(w * 0.5, h * 0.66, 'MOON ' + ev.p + ' - ' + ev.m, '#ff7aa0', true);
-        } else if (ev.type === 'vs_victory') {
-          spawnBurst(w * 0.5, h * 0.34, 90, '#ffe052', 520, 1.0);
-          spawnBurst(w * 0.5, h * 0.34, 55, '#62f8ff', 440, 0.9);
-          spawnRing(w * 0.5, h * 0.34, 310, '#ffe052', 0.9);
-          spawnPop(w * 0.5, h * 0.34, 'VICTORY +' + ev.pts + '!!', '#ffe052', true);
+          spawnRing(w * 0.5, h * 0.72, 115, '#ff4f7a', 0.46);
+          spawnPop(w * 0.5, h * 0.66, ev.p + ' - ' + ev.m, '#ff7aa0', false);
         } else if (ev.type === 'brick_break') {
           var rowCols = ['#62f8ff', '#ff78d8', '#ffe052'];
           var kc = rowCols[(ev.row || 0) % 3];
-          spawnBurst(sx, sy, 24, kc, 310, 0.5);
-          spawnRing(sx, sy, 78, kc, 0.35);
-          spawnPop(sx, sy - 12, '+' + ev.pts, kc, false);
-        } else if (ev.type === 'tower_collapse') {
-          spawnBurst(w * 0.5, h * 0.36, 80, '#ff78d8', 480, 0.95);
-          spawnBurst(w * 0.5, h * 0.36, 60, '#ffe052', 440, 0.9);
-          spawnRing(w * 0.5, h * 0.36, 290, '#ffe052', 0.85);
-          spawnPop(w * 0.5, h * 0.36, 'TOWER COLLAPSE +' + ev.pts + '!!', '#ffe052', true);
+          spawnBurst(sx, sy, 20, kc, 280, 0.45);
+          spawnRing(sx, sy, 72, kc, 0.32);
         }
       }
     }
@@ -354,24 +321,24 @@
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * pa, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 3) 盤面上の月見団子＆コミカル月うさぎマスコット！
+      // 3) 盤面上の月見団子＆滑空モモンガ・コロ（世界の環境光に溶け込む描画）
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       if (RabbitMod) {
         RabbitMod.drawMochi(ctx, rs.mochi, projFn, nowT);
-        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5);
+        RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5, rs.world);
       }
 
-      // 4) フローティング・アーケードポップ
+      // 4) 極小マイルストーン数値ポップのみ（文字ノイズゼロ）
       ctx.textAlign = 'center';
       for (var m = pops.length - 1; m >= 0; m--) {
         var pop = pops[m]; pop.age += dt;
         if (pop.age >= pop.dur) { pops.splice(m, 1); continue; }
         var mt = pop.age / pop.dur;
-        ctx.globalAlpha = Math.min(1, (1 - mt) * 1.6);
-        ctx.font = (pop.big ? '900 18px' : '800 13px') + ' system-ui, sans-serif';
+        ctx.globalAlpha = Math.min(1, (1 - mt) * 1.5);
+        ctx.font = (pop.big ? '900 17px' : '800 13px') + ' system-ui, sans-serif';
         ctx.fillStyle = pop.col;
-        ctx.fillText(pop.text, pop.x, pop.y - mt * 38);
+        ctx.fillText(pop.text, pop.x, pop.y - mt * 34);
       }
 
       // 5) 言葉ゼロ1秒理解：ボール待機時の発射光リング＆上昇ネオンシェブロン(▲▲▲)
@@ -394,7 +361,7 @@
         }
       }
 
-      // 6) FACEカメラON時：開始4秒は極小ミラー円形レーダー、以降は「魔法の極小月光点」へ自動フェード！
+      // 6) FACEカメラON時：開始4秒は極小ミラー円形レーダー、以降は「魔法の極小月光点」へ自動フェード（文字なし！）
       if (faceVis && faceVis.on) {
         var tilt = faceVis.tilt || 0, blinkGlow = faceVis.blinkFlash || 0, eyeHold = faceVis.eyeHold || 0;
         var radarAlpha = typeof faceVis.radarAlpha === 'number' ? faceVis.radarAlpha : 1.0;
@@ -419,18 +386,9 @@
         ctx.lineWidth = blinkGlow > 0.1 ? 3.5 : 2.0;
         ctx.beginPath(); ctx.arc(pipX, pipY, pipR + blinkGlow * 4, 0, Math.PI * 2); ctx.stroke();
 
-        // 意図的長まばたきゲージ弧（0.36秒で発射！）
         if (eyeHold > 0.18) {
           ctx.strokeStyle = '#ffe052'; ctx.lineWidth = 3.2; ctx.globalAlpha = 0.95;
           ctx.beginPath(); ctx.arc(pipX, pipY, pipR + 5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * eyeHold); ctx.stroke();
-        }
-
-        var badge = blinkGlow > 0.1 ? 'LAUNCH!' : (rs.moonCharge > 0.72 ? '月返し!' : (tilt < -0.14 ? '◀' : (tilt > 0.14 ? '▶' : '')));
-        if (badge) {
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = (blinkGlow > 0.1 || rs.moonCharge > 0.72) ? '#ffe052' : '#7ef8ff';
-          ctx.font = '900 12px system-ui, sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText(badge, pipX, pipY - pipR - 6);
         }
 
         var barY = pipY + pipR + 8;

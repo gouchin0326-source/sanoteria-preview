@@ -61,11 +61,11 @@
   function syncHUD() {
     var st = pinball.state;
     scoreVal.textContent = String(st.score).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    if (bestVal) bestVal.textContent = st.highScore > 0 ? ('BEST ' + st.highScore.toLocaleString()) : '';
+    if (bestVal) bestVal.textContent = st.highScore > 0 ? ('★ ' + st.highScore.toLocaleString()) : '';
     var html = '';
     for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
-    worldTag.textContent = st.world.name + ' · ' + (st.world.modeLabel || '') + ' ▸';
+    worldTag.textContent = st.world.name + ' ▸';
   }
 
   function resize() {
@@ -115,7 +115,6 @@
       faceEngine.reset();
       btnFace.classList.add('on');
       if (!audio.isEnabled()) { audio.enable(); btnAudio.classList.add('on'); }
-      showBanner('FACE LINK', 'わずかな左右向きでフリッパー · 長まばたき/タップで発射', 2.0, false);
     } catch (_) {
       stopTracks(stream);
       if (mySession === camSessionId) stopCamera();
@@ -140,7 +139,7 @@
     audio.playWorldShift();
     haptic('bumper');
     syncHUD();
-    showBanner(pinball.state.world.name, pinball.state.world.sub, 1.5, false);
+    showBanner(pinball.state.world.name, '', 0.9, false);
   });
 
   btnFace.addEventListener('click', function (e) {
@@ -217,7 +216,6 @@
   window.addEventListener('pagehide', function () { stopCamera(); audio.disable(); });
 
   syncHUD();
-  showBanner('満月神殿', 'TSUKIMORI PINBALL', 1.6, false);
 
   function handleEvents(evs) {
     var hudDirty = false;
@@ -239,7 +237,7 @@
       else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'moon_counter' || ev.type === 'table_grow' || ev.type === 'lunar_break') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'clutch_slow') { haptic('bumper'); }
-      else if (ev.type === 'world_shift') { audio.playWorldShift(); hudDirty = true; showBanner(ev.world.name, ev.world.sub, 1.5, false); }
+      else if (ev.type === 'world_shift') { audio.playWorldShift(); hudDirty = true; showBanner(ev.world.name, '', 0.9, false); }
       else if (ev.type === 'jackpot' || ev.type === 'bank_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'multiball') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'nudge') { audio.playNudge(); haptic('bumper'); }
@@ -247,8 +245,8 @@
       else if (ev.type === 'game_over') {
         audio.playBallLost();
         hudDirty = true;
-        var bestTag = (ev.score > 0 && ev.score >= pinball.state.highScore) ? 'NEW BEST! ' : '';
-        showBanner('GAME OVER', bestTag + ev.score.toLocaleString() + ' — タップでもう一度', 0, true);
+        var star = (ev.score > 0 && ev.score >= pinball.state.highScore) ? '★ ' : '';
+        showBanner(star + ev.score.toLocaleString(), '↻', 0, true);
       }
     }
     if (hudDirty) syncHUD();

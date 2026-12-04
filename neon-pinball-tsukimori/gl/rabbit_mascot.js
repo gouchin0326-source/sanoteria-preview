@@ -10,17 +10,22 @@
   // ・巨大な三日月尻尾の揺れ／フリッパー模様の飛膜羽ばたき／整備士ゴーグル＋斜め光沢／赤スカーフなびき／
   //   工具ポーチ(スパナ＆回転歯車)／銀玉抱え／6種のコミカル表情＋王冠・星空マント進化までリアルタイム駆動！
 
-  var INK = '#1c2038';
-  var CREAM_EDGE = '#fff6de';
-  var FUR_DARK = '#2e3e56';
-  var FUR_CREAM = '#fff2d6';
-  var FUR_SHADE = '#e6cfa8';
-  var WING_TEAL = '#0f4c54';
+  var INK = 'rgba(20, 26, 52, 0.74)';
+  var FUR_DARK = '#2a3c58';
+  var FUR_CREAM = '#f7ebd4';
+  var FUR_SHADE = '#d5c2a4';
+  var WING_TEAL = '#105460';
   var GOLD = '#f5be36';
-  var GOLD_DARK = '#b87614';
-  var SCARF_RED = '#e83e26';
-  var SCARF_DARK = '#a82014';
-  var LEATHER = '#8c4b24';
+  var GOLD_DARK = '#a86b14';
+  var SCARF_RED = '#e8422a';
+  var SCARF_DARK = '#9e1f14';
+  var LEATHER = '#824724';
+  var glideTrail = [];
+
+  function worldRgb(col, alpha) {
+    if (!col) return 'rgba(110, 235, 255, ' + alpha + ')';
+    return 'rgba(' + Math.round(col[0] * 255) + ',' + Math.round(col[1] * 255) + ',' + Math.round(col[2] * 255) + ',' + alpha + ')';
+  }
 
   function drawStar(ctx, x, y, r, col) {
     ctx.fillStyle = col;
@@ -111,22 +116,12 @@
     var lookX = Math.max(-1.2, Math.min(1.2, vx * 0.07));
 
     function strokeFill(fillCol, lw) {
-      if (sticker) {
-        ctx.strokeStyle = CREAM_EDGE;
-        ctx.lineWidth = (lw || 2.2) + 5.2;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.stroke();
-        ctx.fillStyle = CREAM_EDGE;
-        ctx.fill();
-      } else {
-        if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = lw || 2.2;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      }
+      if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = (lw || 2.0) * 0.68;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
     }
 
     // 1) ランク2進化：星空マント
@@ -386,36 +381,45 @@
         ctx.beginPath(); ctx.arc(0, 1.0, 3.8, 0.05, Math.PI - 0.05); ctx.fill(); ctx.stroke();
         drawStar(ctx, -20, -15, 4.4, '#ffe45c');
         drawStar(ctx,  20, -13, 3.8, '#72f8ff');
+      } else if (mood === 'wink') {
+        var drawOpenEye = function (ex) {
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.ellipse(ex, -5.2, 3.8, 4.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2038'; ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 2.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex + lookX - 1.0, -6.4, 1.3, 0, Math.PI * 2); ctx.fill();
+        };
+        drawOpenEye(-6.2);
+        ctx.beginPath(); ctx.arc(6.2, -4.6, 3.4, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.fillStyle = '#e87878'; ctx.beginPath(); ctx.moveTo(-1.5, -2.0); ctx.lineTo(1.5, -2.0); ctx.lineTo(0, -0.4); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 1.2, 3.2, 0.1, Math.PI - 0.1); ctx.stroke();
       } else {
-        // 通常＆キック：大きな艶黒目＋白ハイライト＋小さなピンク鼻＋元気な「前歯つき」笑顔！
+        // 通常・滑空(glide)・フリック(flick)・キック(kick)
         var drawKoroEye = function (ex) {
           ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.ellipse(ex, -5.2, 4.0, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = INK;
-          ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.ellipse(ex, -5.2, 3.9, mood === 'glide' ? 3.8 : 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1b2038';
+          ctx.beginPath(); ctx.ellipse(ex + lookX, -5.0, 2.7, mood === 'glide' ? 3.0 : 3.5, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(ex + lookX - 1.1, -6.5, 1.35, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex + lookX - 1.1, -6.4, 1.3, 0, Math.PI * 2); ctx.fill();
         };
         drawKoroEye(-6.2);
         drawKoroEye( 6.2);
-        if (mood === 'kick') {
-          ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
-          ctx.beginPath(); ctx.moveTo(-10.5, -10.5); ctx.lineTo(-3.5, -8.5); ctx.moveTo(10.5, -10.5); ctx.lineTo(3.5, -8.5); ctx.stroke();
+        if (mood === 'kick' || mood === 'flick') {
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.7;
+          ctx.beginPath(); ctx.moveTo(-10.2, -10.2); ctx.lineTo(-3.6, -8.4); ctx.moveTo(10.2, -10.2); ctx.lineTo(3.6, -8.4); ctx.stroke();
         }
-        // ピンクの小さな鼻
         ctx.fillStyle = '#e87878';
-        ctx.beginPath(); ctx.moveTo(-1.6, -2.0); ctx.lineTo(1.6, -2.0); ctx.lineTo(0, -0.4); ctx.closePath(); ctx.fill();
-        // 元気な開口笑顔＋ちょこんと白い前歯！
-        ctx.fillStyle = '#d95b5b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-1.5, -2.0); ctx.lineTo(1.5, -2.0); ctx.lineTo(0, -0.4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#d95b5b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(-4.2, 0.5);
-        ctx.quadraticCurveTo(0, 1.4, 4.2, 0.5);
-        ctx.bezierCurveTo(3.8, 5.8, -3.8, 5.8, -4.2, 0.5);
+        ctx.moveTo(-4.0, 0.6);
+        ctx.quadraticCurveTo(0, 1.4, 4.0, 0.6);
+        ctx.bezierCurveTo(3.6, 5.4, -3.6, 5.4, -4.0, 0.6);
         ctx.closePath();
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-1.3, 0.9, 2.6, 1.9);
+        ctx.fillRect(-1.2, 0.9, 2.4, 1.8);
       }
     }
 
@@ -479,73 +483,126 @@
     strokeFill(FUR_CREAM, 1.8);
   }
 
-  function drawSingleRabbit(ctx, r, rx, rz, projFn, time, moonCharge, isFever, isTwin) {
-    var hopH = Math.sin((r.hop || 0) * Math.PI) * 1.9;
-    var p = projFn(rx, 0.5 + hopH, rz);
+  function drawSingleRabbit(ctx, r, rx, rz, projFn, time, moonCharge, isFever, isTwin, world) {
+    var alt = (typeof r.alt === 'number' ? r.alt : 0.85) + Math.sin(time * 3.8) * 0.16;
+    var pFloor = projFn(rx, 0.05, rz);
+    var p = projFn(rx, alt, rz);
     if (!p) return;
-    var giantMul = (!isTwin && r.ability === 'giant') ? 1.68 : 1.0;
-    var sc = Math.max(0.82, Math.min(1.55, p.s / 19.0)) * giantMul;
-    var bob = Math.abs(Math.sin(r.runPhase || 0)) * 4.2;
+    var giantMul = (!isTwin && r.ability === 'giant') ? 1.62 : 1.0;
+    var sc = Math.max(0.78, Math.min(1.48, p.s / 19.5)) * giantMul;
     var vx = r.vx || 0;
-    var lean = Math.max(-0.22, Math.min(0.22, vx * (isTwin ? -0.028 : 0.028)));
+    var bank = (typeof r.bank === 'number' ? r.bank : Math.max(-0.35, Math.min(0.35, vx * 0.04))) * (isTwin ? -1 : 1);
     var mood = r.mood || 'happy';
+    var railCol = world ? world.railCol : [0.22, 0.92, 1.0];
+    var moonCol = world ? world.moonCol : [1.0, 0.88, 0.55];
+
+    // 1) 滑空ウィンドリボン（盤面の上をスーッと飛ぶ滑らかな気流トレイル！）
+    if (!isTwin) {
+      glideTrail.push({ x: p.x, y: p.y + 4 * sc, sc: sc });
+      if (glideTrail.length > 12) glideTrail.shift();
+      if (glideTrail.length > 2) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var ti = 1; ti < glideTrail.length; ti++) {
+          var tf = ti / glideTrail.length;
+          ctx.strokeStyle = worldRgb(isFever ? moonCol : railCol, (tf * 0.28).toFixed(2));
+          ctx.lineWidth = (1.5 + tf * 9.0) * sc;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(glideTrail[ti - 1].x, glideTrail[ti - 1].y);
+          ctx.lineTo(glideTrail[ti].x, glideTrail[ti].y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2) ガラス盤面への柔らかい接地シャドウ＆月光リフレクション（盤面に溶け込む決め手！）
+    if (pFloor) {
+      var shScale = Math.max(0.45, 1.0 - alt * 0.14);
+      ctx.save();
+      ctx.translate(pFloor.x, pFloor.y);
+      ctx.scale(sc * shScale, sc * shScale);
+      var sg = ctx.createRadialGradient(0, 4, 2, 0, 4, 26);
+      sg.addColorStop(0, 'rgba(2, 6, 20, 0.52)');
+      sg.addColorStop(0.55, worldRgb(railCol, 0.14));
+      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 26, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.save();
-    ctx.translate(p.x, p.y - bob * sc);
+    ctx.translate(p.x, p.y);
     ctx.scale(sc, sc);
-    if (isTwin) ctx.globalAlpha = 0.78;
+    if (isTwin) ctx.globalAlpha = 0.72;
 
-    // 盤面への接地シャドウ
-    ctx.fillStyle = 'rgba(2, 6, 18, 0.52)';
-    ctx.beginPath();
-    ctx.ellipse(0, 27 + hopH * 4.5, 20 - hopH * 1.8, 6.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // アビリティ＆チャージ用オーラリング
+    // 3) 状態・アビリティの「言葉ゼロ」光学表現（オーラ／マグネット波紋）
     if (!isTwin && r.ability === 'magnet') {
       for (var mi = 0; mi < 2; mi++) {
-        var mr = 26 + ((time * 32 + mi * 18) % 34);
-        ctx.strokeStyle = 'rgba(255, 224, 96, ' + ((1 - (mr - 26) / 34) * 0.72).toFixed(2) + ')';
-        ctx.lineWidth = 2.0;
+        var mr = 24 + ((time * 30 + mi * 18) % 34);
+        ctx.strokeStyle = worldRgb(moonCol, ((1 - (mr - 24) / 34) * 0.55).toFixed(2));
+        ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.stroke();
       }
     }
     if (moonCharge > 0.12 || isFever || (!isTwin && r.ability === 'giant')) {
-      var aR = 34 + Math.sin(time * 10) * 2.5;
-      ctx.strokeStyle = (isFever || r.ability === 'giant') ? '#ffe052' : ('rgba(255, 228, 102, ' + (0.3 + moonCharge * 0.6).toFixed(2) + ')');
-      ctx.lineWidth = (isFever || r.ability === 'giant') ? 2.8 : 2.2;
+      var aR = 32 + Math.sin(time * 9) * 2.5;
+      ctx.strokeStyle = worldRgb(moonCol, (isFever || r.ability === 'giant') ? '0.82' : (0.28 + moonCharge * 0.55).toFixed(2));
+      ctx.lineWidth = (isFever || r.ability === 'giant') ? 2.4 : 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, aR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ((isFever || r.ability === 'giant') ? 1 : moonCharge));
       ctx.stroke();
     }
 
-    // ぷにぷにスクワッシュ＆ストレッチ＋滑空チルト
-    var breathe = Math.sin(time * 5.0) * 0.03;
-    var jumpStretch = (r.hop || 0) * 0.14 + (mood === 'kick' ? 0.08 : 0);
+    // 4) 滑らかな3Dバンク旋回＋ぷにぷに滑空伸縮＋環境光リムグロー（白フチ廃止→盤面の光に自然融合！）
+    var breathe = Math.sin(time * 4.5) * 0.028;
+    var jumpStretch = (r.hop || 0) * 0.13 + (r.flickFlash || 0) * 0.12;
     var sy = 1.0 + breathe + jumpStretch;
-    var sx = 1.0 - breathe * 0.8 - jumpStretch * 0.6;
-    ctx.rotate(lean);
+    var sx = 1.0 - breathe * 0.75 - jumpStretch * 0.5;
+    ctx.rotate(bank);
     ctx.scale(sx, sy);
+
+    ctx.shadowColor = worldRgb(isFever ? moonCol : railCol, isTwin ? 0.75 : 0.48);
+    ctx.shadowBlur = isFever ? 16 : 11;
 
     var st = {
       time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,
-      isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: true
+      isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: false
     };
-    // パス1：ステッカー白フチ輪郭（暗い盤面で圧倒的なキャラ立ち！）
     drawKoroParts(ctx, st);
-    // パス2：本番セル塗り＋太主線＋ライブ表情＆アニメーション！
-    st.sticker = false;
-    drawKoroParts(ctx, st);
+
+    // 5) 世界の月光リムハイライトをうっすら重ねて盤面と光学的に一体化！
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = 'lighter';
+    var rimG = ctx.createRadialGradient(0, -14, 2, 0, -4, 30);
+    rimG.addColorStop(0, worldRgb(moonCol, 0.16));
+    rimG.addColorStop(0.6, worldRgb(railCol, 0.08));
+    rimG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rimG;
+    ctx.beginPath(); ctx.arc(0, -4, 30, 0, Math.PI * 2); ctx.fill();
+
+    // 6) ウィング・フリック瞬間の三日月風斬りアーク！
+    if ((r.flickFlash || 0) > 0.05) {
+      var ff = r.flickFlash;
+      ctx.strokeStyle = worldRgb(moonCol, (ff * 0.92).toFixed(2));
+      ctx.lineWidth = 3.2 * ff;
+      ctx.beginPath();
+      ctx.arc(0, -4, 26 + (1 - ff) * 18, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
 
-  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever) {
+  function drawRabbit(ctx, r, projFn, time, moonCharge, isFever, world) {
     if (!r) return;
-    drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever, false);
+    drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever, false, world);
     if (r.ability === 'twin') {
       var twinX = -1.8 - r.x;
-      drawSingleRabbit(ctx, r, twinX, r.z - 0.8, projFn, time, moonCharge, isFever, true);
+      drawSingleRabbit(ctx, r, twinX, r.z - 0.8, projFn, time, moonCharge, isFever, true, world);
     }
   }
 

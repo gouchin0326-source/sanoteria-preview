@@ -477,8 +477,9 @@
         rabbit.abilityTimer -= rawDt;
         if (rabbit.abilityTimer <= 0) rabbit.ability = 'none';
       }
-      if (rabbit.hop > 0) rabbit.hop = Math.max(0, rabbit.hop - rawDt * 3.6);
+      if (rabbit.hop > 0) rabbit.hop = Math.max(0, rabbit.hop - rawDt * 3.2);
       if (rabbit.bounceCd > 0) rabbit.bounceCd = Math.max(0, rabbit.bounceCd - rawDt);
+      rabbit.flickFlash = Math.max(0, (rabbit.flickFlash || 0) - rawDt * 3.4);
       if (rabbit.moodTimer > 0) {
         rabbit.moodTimer -= rawDt;
         if (rabbit.moodTimer <= 0) rabbit.mood = state.feverTimer > 0 ? 'fever' : 'happy';
@@ -486,20 +487,40 @@
         rabbit.mood = state.feverTimer > 0 ? 'fever' : 'happy';
       }
 
-      var rabTargetX = PLAY_CX + state.gravTilt * 5.2;
-      var rabTargetZ = 11.8;
+      // 盤面の上を滑らかに滑空！顔向き(gravTilt)やフリッパー・接近ボールへ自在にバンク旋回＆フリック！
+      var steerX = state.gravTilt;
+      var rabTargetX = PLAY_CX + steerX * 8.2;
+      var rabTargetZ = 10.8 - Math.abs(steerX) * 4.4;
+      var rabTargetAlt = 0.85 + Math.abs(steerX) * 1.15;
       if (rabbit.ability === 'giant') {
-        rabTargetX = PLAY_CX; rabTargetZ = 13.8;
-      } else if (flippers.left.pressed && !flippers.right.pressed) rabTargetX = -4.6;
-      else if (flippers.right.pressed && !flippers.left.pressed) rabTargetX = 2.8;
-      else if (mochi.active) rabTargetX = mochi.x;
+        rabTargetX = PLAY_CX + steerX * 3.5; rabTargetZ = 13.4; rabTargetAlt = 0.7;
+      } else if (Math.abs(steerX) > 0.10) {
+        if (rabbit.moodTimer <= 0) rabbit.mood = 'glide';
+      } else if (flippers.left.pressed && !flippers.right.pressed) {
+        rabTargetX = -5.4; rabTargetZ = 9.2; rabTargetAlt = 1.45;
+      } else if (flippers.right.pressed && !flippers.left.pressed) {
+        rabTargetX = 3.6; rabTargetZ = 9.2; rabTargetAlt = 1.45;
+      } else if (mochi.active) {
+        rabTargetX = mochi.x; rabTargetZ = clamp(mochi.z, 5.5, 13.0); rabTargetAlt = 1.25;
+      } else if (state.balls.length > 0 && !state.balls[0].inLane && state.balls[0].z > 1.5 && state.balls[0].z < 15.0) {
+        rabTargetX = clamp(state.balls[0].x, -7.2, 5.4);
+        rabTargetZ = clamp(state.balls[0].z + 1.4, 5.8, 12.8);
+        rabTargetAlt = 1.3;
+      }
       var rdx = rabTargetX - rabbit.x;
-      rabbit.vx = clamp(rdx * 3.8, -7.5, 7.5);
-      rabbit.x = clamp(rabbit.x + rabbit.vx * rawDt, -6.4, 4.6);
-      rabbit.z += (rabTargetZ - rabbit.z) * Math.min(1, rawDt * 6.0);
-      if (Math.abs(rabbit.vx) > 0.35) {
-        rabbit.dir = rabbit.vx > 0 ? 1 : -1;
-        rabbit.runPhase += rawDt * 16.0;
+      var rdz = rabTargetZ - rabbit.z;
+      var tgtVx = clamp(rdx * 4.6, -12.5, 12.5);
+      var tgtVz = clamp(rdz * 4.2, -9.5, 9.5);
+      rabbit.vx += (tgtVx - rabbit.vx) * Math.min(1, rawDt * 8.5);
+      rabbit.vz = (rabbit.vz || 0) + (tgtVz - (rabbit.vz || 0)) * Math.min(1, rawDt * 8.5);
+      rabbit.x = clamp(rabbit.x + rabbit.vx * rawDt, -7.6, 5.8);
+      rabbit.z = clamp(rabbit.z + rabbit.vz * rawDt, 4.2, 14.2);
+      rabbit.alt = (rabbit.alt || 0.85) + (rabTargetAlt + rabbit.hop * 1.4 - (rabbit.alt || 0.85)) * Math.min(1, rawDt * 7.5);
+      var tgtBank = clamp(rabbit.vx * 0.048, -0.46, 0.46);
+      rabbit.bank = (rabbit.bank || 0) + (tgtBank - (rabbit.bank || 0)) * Math.min(1, rawDt * 9.0);
+      if (Math.abs(rabbit.vx) > 0.35 || Math.abs(rabbit.vz) > 0.35) {
+        rabbit.dir = rabbit.vx >= 0 ? 1 : -1;
+        rabbit.runPhase += rawDt * (10.0 + Math.hypot(rabbit.vx, rabbit.vz) * 0.85);
       }
 
       if (mochi.active && Math.hypot(rabbit.x - mochi.x, rabbit.z - mochi.z) < 2.2) {
@@ -590,7 +611,7 @@
           }
           if (b.inLane) continue;
 
-          // ギリギリの一瞬スロー発動！（真ん中ドレイン直前でうさぎがびっくり顔＆スロー！）
+          // ギリギリの一瞬スロー発動！（真ん中ドレイン直前でびっくり顔＆スロー！）
           if (state.slowMoCd <= 0 && b.z > 13.8 && b.z < 16.4 && b.vz > 7.0 && Math.abs(b.x - PLAY_CX) < 3.4) {
             state.slowMo = 1.0;
             state.slowMoCd = 4.0;
@@ -598,26 +619,28 @@
             events.push({ type: 'clutch_slow', x: b.x, z: b.z });
           }
 
-          // うさぎ3種アビリティの物理作用（巨大もちバリア / 月光マグネット / 分身うさぎ）
+          // コロの滑空ウィング・フリック＆3種アビリティ物理作用
           if (rabbit.ability === 'magnet') {
             b.vz -= 16.0 * subDt;
             b.vx += (PLAY_CX - b.x) * 1.4 * subDt;
           }
-          var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.55;
+          var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.75;
           if (rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
-            rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.7;
-            b.vz = -Math.max(rabbit.ability === 'giant' ? 30.0 : 20.0, Math.abs(b.vz) * 1.15);
-            b.vx += (b.x - rabbit.x) * 8.0;
-            rabbit.mood = (rabbit.ability === 'giant') ? 'proud' : 'dizzy';
-            rabbit.moodTimer = 0.8; rabbit.hop = 1.0;
+            rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.52;
+            b.vz = -Math.max(rabbit.ability === 'giant' ? 32.0 : 24.0, Math.abs(b.vz) * 1.18);
+            b.vx += (b.x - rabbit.x) * 7.5 + rabbit.vx * 0.75;
+            rabbit.flickFlash = 1.0;
+            rabbit.mood = (rabbit.ability === 'giant') ? 'proud' : (Math.abs(rabbit.vx) > 2.2 ? 'flick' : 'wink');
+            rabbit.moodTimer = 0.75; rabbit.hop = 1.0;
             events.push({ type: 'rabbit_bounce', giant: rabbit.ability === 'giant', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
           }
           if (rabbit.ability === 'twin') {
             var twinX = PLAY_CX * 2 - rabbit.x;
-            if (rabbit.bounceCd <= 0 && Math.hypot(b.x - twinX, b.z - rabbit.z) < 1.55) {
-              rabbit.bounceCd = 0.45;
-              b.vz = -Math.max(22.0, Math.abs(b.vz) * 1.1);
-              b.vx += (b.x - twinX) * 8.0;
+            if (rabbit.bounceCd <= 0 && Math.hypot(b.x - twinX, b.z - rabbit.z) < 1.75) {
+              rabbit.bounceCd = 0.42;
+              b.vz = -Math.max(24.0, Math.abs(b.vz) * 1.15);
+              b.vx += (b.x - twinX) * 7.5 - rabbit.vx * 0.75;
+              rabbit.flickFlash = 0.9;
               events.push({ type: 'rabbit_bounce', twin: true, x: twinX, z: rabbit.z, pts: addScore(800) });
             }
           }
