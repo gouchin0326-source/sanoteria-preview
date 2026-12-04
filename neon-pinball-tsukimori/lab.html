@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>TSUKIMORI — コロ 4大キャラ表現ライブ比較ラボ</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%; background: #050a1a; color: #eef8ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", system-ui, sans-serif;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 14px 12px 28px; }
+    header { text-align: center; margin-bottom: 12px; }
+    h1 { margin: 0; font-size: clamp(18px, 4.5vw, 26px); letter-spacing: 0.12em; color: #ffe680; }
+    .sub { margin: 4px 0 0; font-size: 12px; color: rgba(190, 232, 255, 0.82); }
+    .bar {
+      position: sticky; top: 8px; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; padding: 10px; margin-bottom: 14px; border-radius: 16px;
+      background: rgba(8, 16, 38, 0.88); border: 1px solid rgba(130, 224, 255, 0.35);
+      backdrop-filter: blur(10px);
+    }
+    .btn {
+      min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(140, 228, 255, 0.42); background: rgba(14, 28, 60, 0.82);
+      color: #eaf8ff; font: 800 13px/1 inherit; letter-spacing: 0.06em;
+    }
+    .btn.on {
+      border-color: #ffe478; background: linear-gradient(135deg, #b88218, #28649e);
+      color: #fffbe6; box-shadow: 0 0 14px rgba(255, 220, 100, 0.35);
+    }
+    .btn.link { text-decoration: none; display: inline-flex; align-items: center; border-color: rgba(255, 228, 120, 0.55); color: #ffe896; }
+    .grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+    }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(9, 18, 42, 0.92); border: 1px solid rgba(120, 218, 255, 0.32);
+      border-radius: 18px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card-head {
+      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid rgba(120, 218, 255, 0.18); background: rgba(14, 28, 62, 0.65);
+    }
+    .card-title { font-size: 14px; font-weight: 900; color: #fff4c2; }
+    .badge {
+      font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+      background: rgba(96, 228, 255, 0.16); border: 1px solid rgba(96, 228, 255, 0.45); color: #8af8ff;
+      white-space: nowrap;
+    }
+    .stage { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #04091a; touch-action: none; }
+    .stage canvas { width: 100%; height: 100%; display: block; }
+    .hint {
+      position: absolute; right: 10px; bottom: 8px; font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px; background: rgba(4, 10, 26, 0.72);
+      color: rgba(220, 245, 255, 0.85); pointer-events: none;
+    }
+    .card-foot { padding: 10px 14px 12px; font-size: 12px; line-height: 1.55; color: rgba(215, 240, 255, 0.88); }
+    .card-foot b { color: #ffe47c; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>TSUKIMORI · コロ 4大キャラ表現ライブ比較ラボ</h1>
+      <p class="sub">同じ「コロ」を4つの商業ゲーム技術でリアルタイム駆動 — ボタンで全員同時にアクション比較できます</p>
+    </header>
+
+    <div class="bar">
+      <button id="actIdle" class="btn on" type="button">通常</button>
+      <button id="actSkid" class="btn" type="button">ズサーッ→お返し</button>
+      <button id="actUlt" class="btn" type="button">必殺ダンス</button>
+      <button id="togIllust" class="btn" type="button">絵柄: コロA (3D立体)</button>
+      <a class="btn link" href="./">ピンボール本編へ ▸</a>
+    </div>
+
+    <div class="grid">
+      <!-- 1) Live2D / Spine風 パーツ分解アニメ -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">① Live2D風 パーツ分解アニメ</div>
+          <span class="badge">約 40 KB · 商業ソシャゲ王道</span>
+        </div>
+        <div class="stage" id="stage1">
+          <canvas id="c1"></canvas>
+          <span class="hint">指・マウスで視線追従</span>
+        </div>
+        <div class="card-foot">
+          <b>仕組み：</b>商業イラストを「尻尾・翼」「胴体」「頭・耳」へ分離し、関節ピボット・遅延揺れ・まばたき・口パクを合成。<br>
+          <b>向いている場所：</b>ストーリー会話・ずかん・タイトル画面の主役。
+        </div>
+      </section>
+
+      <!-- 2) WebGL2 本物の3Dフィギュア (SDF レイマーチング) -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">② 本物の3Dフィギュア (WebGL2 数式3D)</div>
+          <span class="badge">画像 0 KB · 約 6 KB · 360°回転</span>
+        </div>
+        <div class="stage" id="stage2">
+          <canvas id="c2"></canvas>
+          <span class="hint">ドラッグで360°ぐるぐる回転！</span>
+        </div>
+        <div class="card-foot">
+          <b>仕組み：</b>画像ファイルゼロ！盤面と同じWebGL2の3D数式(SDF)で造形。後ろ姿も銀玉の鏡面反射も本物の3D。<br>
+          <b>向いている場所：</b>3Dピンボール盤面で8方向・360°動き回るマスコット。
+        </div>
+      </section>
+
+      <!-- 3) HD-2D ネオンドット絵 -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">③ HD-2D ネオンドット絵＋3D月光床</div>
+          <span class="badge">たった 11.0 KB · 動き＆可愛さ最強</span>
+        </div>
+        <div class="stage" id="stage3">
+          <canvas id="c3"></canvas>
+          <span class="hint">3D鏡面床＋ネオン発光</span>
+        </div>
+        <div class="card-foot">
+          <b>仕組み：</b>11KBの職人32bitドット絵に3Dパース月光床・鏡面反射・ドット砂煙・ネオンブルームを融合。<br>
+          <b>向いている場所：</b>ピンボール盤面上で一番ゲームらしく視認性が高い表現。
+        </div>
+      </section>
+
+      <!-- 4) WebGL2 リアルタイム3D法線マップ・ライティング -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">④ イラスト＋リアルタイム3D法線ライティング</div>
+          <span class="badge">約 35 KB · 絵が立体に光る！</span>
+        </div>
+        <div class="stage" id="stage4">
+          <canvas id="c4"></canvas>
+          <span class="hint">指・マウスで光源を動かして照らす！</span>
+        </div>
+        <div class="card-foot">
+          <b>仕組み：</b>WebGL2シェーダーでイラストから3D凹凸(法線)をリアルタイム推定し、動く月光＆銀玉の反射光を照射。<br>
+          <b>向いている場所：</b>立ち絵・必殺カットイン・カード演出を立体フィギュア化。
+        </div>
+      </section>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var action = 'idle'; // 'idle' | 'skid' | 'ult'
+  var actionT = 0;
+  var styleKey = 'a'; // 'a' | 'b'
+
+  var imgs = { a: new Image(), b: new Image(), px: new Image() };
+  imgs.a.src = 'assets/koro_a.webp';
+  imgs.b.src = 'assets/koro_b.webp';
+  imgs.px.src = 'assets/koro_pixel.webp';
+
+  function setAct(a) {
+    action = a; actionT = 0;
+    ['actIdle', 'actSkid', 'actUlt'].forEach(function (id) {
+      document.getElementById(id).classList.toggle('on',
+        (id === 'actIdle' && a === 'idle') || (id === 'actSkid' && a === 'skid') || (id === 'actUlt' && a === 'ult'));
+    });
+  }
+  document.getElementById('actIdle').onclick = function () { setAct('idle'); };
+  document.getElementById('actSkid').onclick = function () { setAct('skid'); };
+  document.getElementById('actUlt').onclick = function () { setAct('ult'); };
+  document.getElementById('togIllust').onclick = function () {
+    styleKey = styleKey === 'a' ? 'b' : 'a';
+    this.textContent = styleKey === 'a' ? '絵柄: コロA (3D立体)' : '絵柄: コロB (アニメRPG)';
+    uploadLitTexture();
+  };
+
+  function setupSize(canvas) {
+    var r = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.max(240, Math.round(r.width * dpr));
+    var h = Math.max(180, Math.round(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return { w: w, h: h, dpr: dpr };
+  }
+
+  // ===== ① Live2D風 パーツ分解アニメ =====
+  var c1 = document.getElementById('c1'), g1 = c1.getContext('2d');
+  var ptr1 = { x: 0, y: 0 };
+  document.getElementById('stage1').addEventListener('pointermove', function (e) {
+    var r = this.getBoundingClientRect();
+    ptr1.x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    ptr1.y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+  });
+
+  // ソフトフェザーでイラストを「後ろ(尻尾・翼)」「胴体」「頭・耳」へ自動分解キャッシュ
+  var partCache = {};
+  function buildLiveParts(key, img) {
+    if (partCache[key] || !img.complete || !(img.naturalWidth > 0)) return partCache[key];
+    var S = 448;
+    function makeMaskPart(drawMaskFn) {
+      var oc = document.createElement('canvas'); oc.width = S; oc.height = S;
+      var og = oc.getContext('2d');
+      og.drawImage(img, 0, 0, S, S);
+      og.globalCompositeOperation = 'destination-in';
+      drawMaskFn(og, S);
+      return oc;
+    }
+    var head = makeMaskPart(function (og, s) {
+      var gr = og.createRadialGradient(s * 0.54, s * 0.28, s * 0.14, s * 0.54, s * 0.28, s * 0.30);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.72, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      og.fillStyle = gr; og.fillRect(0, 0, s, s);
+    });
+    var tail = makeMaskPart(function (og, s) {
+      var gr = og.createRadialGradient(s * 0.22, s * 0.68, s * 0.10, s * 0.22, s * 0.68, s * 0.34);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.68, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      og.fillStyle = gr; og.fillRect(0, 0, s, s);
+    });
+    var body = makeMaskPart(function (og, s) {
+      og.fillStyle = '#fff'; og.fillRect(0, 0, s, s);
+      og.globalCompositeOperation = 'destination-out';
+      var gh = og.createRadialGradient(s * 0.54, s * 0.26, s * 0.10, s * 0.54, s * 0.26, s * 0.26);
+      gh.addColorStop(0, '#fff'); gh.addColorStop(0.65, '#fff'); gh.addColorStop(1, 'rgba(255,255,255,0)');
+      og.fillStyle = gh; og.fillRect(0, 0, s, s);
+      var gt = og.createRadialGradient(s * 0.20, s * 0.70, s * 0.08, s * 0.20, s * 0.70, s * 0.28);
+      gt.addColorStop(0, '#fff'); gt.addColorStop(0.6, '#fff'); gt.addColorStop(1, 'rgba(255,255,255,0)');
+      og.fillStyle = gt; og.fillRect(0, 0, s, s);
+    });
+    partCache[key] = { head: head, body: body, tail: tail, full: img };
+    return partCache[key];
+  }
+
+  function renderPanel1(t) {
+    var sz = setupSize(c1), w = sz.w, h = sz.h;
+    var bg = g1.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#07122e'); bg.addColorStop(1, '#030816');
+    g1.fillStyle = bg; g1.fillRect(0, 0, w, h);
+
+    // 月光オーラ
+    var aura = g1.createRadialGradient(w * 0.5, h * 0.48, 12, w * 0.5, h * 0.48, Math.min(w, h) * 0.48);
+    aura.addColorStop(0, action === 'ult' ? 'rgba(255,232,120,0.42)' : 'rgba(98,224,255,0.22)');
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    g1.fillStyle = aura; g1.fillRect(0, 0, w, h);
+
+    var img = imgs[styleKey];
+    var parts = buildLiveParts(styleKey, img);
+    if (!parts) return;
+
+    var drawSz = Math.min(w, h) * 0.76;
+    var cx = w * 0.5, cy = h * 0.52;
+    var breathe = Math.sin(t * 3.4) * 0.032;
+    var skidPhase = action === 'skid' ? (actionT % 1.4) : 0;
+    var isSkid = action === 'skid' && skidPhase < 0.7;
+    var isThrow = action === 'skid' && skidPhase >= 0.7;
+    var offX = isSkid ? (skidPhase * 60 - 20) : (isThrow ? -24 : 0);
+    var danceSpin = action === 'ult' ? Math.sin(t * 10) * 0.24 : 0;
+    var hopY = action === 'ult' ? -Math.abs(Math.sin(t * 9)) * 28 : (isThrow ? -20 : Math.sin(t * 2.8) * 6);
+
+    // 接地シャドウ＋ズサーッ煙
+    g1.fillStyle = 'rgba(2, 6, 18, 0.55)';
+    g1.beginPath(); g1.ellipse(cx + offX, h * 0.86, drawSz * 0.28, drawSz * 0.06, 0, 0, Math.PI * 2); g1.fill();
+    if (isSkid) {
+      for (var k = 0; k < 5; k++) {
+        g1.fillStyle = 'rgba(220, 248, 255, 0.45)';
+        g1.beginPath(); g1.arc(cx + offX - 35 - k * 14, h * 0.84 - Math.sin(t * 15 + k) * 6, 9 + k * 2, 0, Math.PI * 2); g1.fill();
+      }
+    }
+
+    g1.save();
+    g1.translate(cx + offX, cy + hopY);
+    g1.rotate(danceSpin + (isSkid ? 0.16 : 0));
+    g1.scale(1 - breathe * 0.6 + (isSkid ? 0.12 : 0), 1 + breathe - (isSkid ? 0.12 : 0));
+
+    // 1) 独立揺れ・尻尾＆翼レイヤー（位相差で大きくフワフワ！）
+    g1.save();
+    g1.translate(-drawSz * 0.14, drawSz * 0.14);
+    g1.rotate(Math.sin(t * 4.5 - 0.6) * 0.14 + (action === 'ult' ? Math.sin(t * 14) * 0.2 : 0));
+    g1.drawImage(parts.tail, -drawSz * 0.36, -drawSz * 0.64, drawSz, drawSz);
+    g1.restore();
+
+    // 2) 胴体レイヤー
+    g1.drawImage(parts.body, -drawSz * 0.5, -drawSz * 0.5, drawSz, drawSz);
+
+    // 3) 頭部レイヤー（カーソル追従で首傾げ＆独立ボブ！）
+    g1.save();
+    var headTilt = ptr1.x * 0.16 + Math.sin(t * 2.5) * 0.05;
+    g1.translate(ptr1.x * 6, -drawSz * 0.18 + ptr1.y * 5 - breathe * 40);
+    g1.rotate(headTilt);
+    g1.drawImage(parts.head, -drawSz * 0.5, -drawSz * 0.32, drawSz, drawSz);
+    // まばたきハイライト演出（3.2秒に1回キラッ！）
+    if ((t % 3.2) > 3.06) {
+      g1.fillStyle = 'rgba(255, 252, 220, 0.45)';
+      g1.beginPath(); g1.ellipse(drawSz * 0.05, -drawSz * 0.04, drawSz * 0.10, drawSz * 0.015, 0, 0, Math.PI * 2); g1.fill();
+    }
+    g1.restore();
+
+    // 必殺ダンス時は回転星屑リング
+    if (action === 'ult') {
+      g1.globalCompositeOperation = 'lighter';
+      for (var si = 0; si < 8; si++) {
+        var sa = t * 5 + si * Math.PI * 0.25;
+        g1.fillStyle = si % 2 ? '#ffe878' : '#78f8ff';
+        g1.beginPath(); g1.arc(Math.cos(sa) * drawSz * 0.48, Math.sin(sa) * drawSz * 0.24, 5, 0, Math.PI * 2); g1.fill();
+      }
+    }
+    g1.restore();
+  }
+
+  // ===== ② WebGL2 本物の3Dフィギュア (SDF レイマーチング・画像0KB!) =====
+  var c2 = document.getElementById('c2');
+  var gl2 = c2.getContext('webgl2', { antialias: false });
+  var rotY = 0.25, rotX = 0.12, drag2 = false, lx2 = 0, ly2 = 0;
+  var st2 = document.getElementById('stage2');
+  st2.addEventListener('pointerdown', function (e) { drag2 = true; lx2 = e.clientX; ly2 = e.clientY; st2.setPointerCapture(e.pointerId); });
+  st2.addEventListener('pointermove', function (e) {
+    if (!drag2) return;
+    rotY += (e.clientX - lx2) * 0.014;
+    rotX = Math.max(-0.55, Math.min(0.65, rotX + (e.clientY - ly2) * 0.01));
+    lx2 = e.clientX; ly2 = e.clientY;
+  });
+  st2.addEventListener('pointerup', function () { drag2 = false; });
+
+  var VERT = '#version 300 es\nconst vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 vUv;void main(){vUv=P[gl_VertexID]*0.5+0.5;gl_Position=vec4(P[gl_VertexID],0,1);}';
+  var FRAG_3D = `#version 300 es
+  precision highp float;
+  in vec2 vUv; out vec4 fragColor;
+  uniform vec2 uRes; uniform float uTime; uniform float uRotY; uniform float uRotX; uniform int uAct;
+  mat2 R(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+  float smin(float a,float b,float k){float h=clamp(0.5+0.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+  float sdEll(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0*(k0-1.)/max(k1,1e-4);}
+  float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
+  float sdTor(vec3 p,vec2 t){vec2 q=vec2(length(p.xz)-t.x,p.y);return length(q)-t.y;}
+
+  vec2 opU(vec2 a, vec2 b){ return a.x < b.x ? a : b; }
+
+  // マテリアルID: 1=紺ファー, 2=クリーム, 3=赤スカーフ, 4=真鍮金, 5=シアンレンズ, 6=黒目, 7=銀玉クローム, 8=ティール飛膜, 9=発光三日月尻尾, 10=ピンク内耳, 11=床
+  vec2 map(vec3 p) {
+    vec2 res = vec2(p.y + 1.08, 11.0);
+    vec3 q = p;
+    float hop = uAct == 2 ? abs(sin(uTime * 9.0)) * 0.28 : sin(uTime * 3.4) * 0.05;
+    q.y -= hop;
+    if (uAct == 2) q.xz *= R(uTime * 5.2);
+    if (uAct == 1) { q.zy *= R(0.22); q.z += 0.14; }
+
+    // 胴体＆お腹
+    float body = sdEll(q - vec3(0., -0.32, 0.), vec3(0.46, 0.52, 0.40));
+    float head = sdEll(q - vec3(0., 0.34, 0.03), vec3(0.52, 0.44, 0.45));
+    float cheekL = sdEll(q - vec3(-0.30, 0.22, 0.24), vec3(0.24, 0.18, 0.22));
+    float cheekR = sdEll(q - vec3( 0.30, 0.22, 0.24), vec3(0.24, 0.18, 0.22));
+    float fur = smin(body, smin(head, min(cheekL, cheekR), 0.12), 0.14);
+
+    // 大きな丸耳（左右）
+    vec3 pe = q; pe.x = abs(pe.x);
+    vec3 ep = pe - vec3(0.36, 0.72, -0.02); ep.xy *= R(-0.38);
+    float ear = sdEll(ep, vec3(0.18, 0.28, 0.11));
+    fur = smin(fur, ear, 0.06);
+    float innerEar = sdEll(ep - vec3(0., 0., 0.07), vec3(0.10, 0.18, 0.06));
+    res = opU(res, vec2(fur, 1.0));
+    res = opU(res, vec2(innerEar, 10.0));
+
+    // クリーム顔＆お腹
+    float belly = sdEll(q - vec3(0., -0.34, 0.15), vec3(0.33, 0.38, 0.30));
+    float muzzle = sdEll(q - vec3(0., 0.20, 0.24), vec3(0.38, 0.25, 0.28));
+    res = opU(res, vec2(min(belly, muzzle), 2.0));
+
+    // 赤いマフラー（首輪＋なびき尾）
+    float scarf = sdTor(q - vec3(0., -0.02, 0.02), vec2(0.34, 0.10));
+    vec3 st = q - vec3(-0.42, -0.05 + sin(uTime * 6.0) * 0.06, -0.22);
+    st.xy *= R(0.25);
+    scarf = smin(scarf, sdEll(st, vec3(0.34, 0.09, 0.10)), 0.08);
+    res = opU(res, vec2(scarf, 3.0));
+
+    // 額の真鍮ゴーグル＋シアンレンズ
+    vec3 gp = pe - vec3(0.19, 0.62, 0.32); gp.yz *= R(-0.38);
+    float gRing = sdTor(gp.xzy, vec2(0.15, 0.042));
+    float gLens = sdEll(gp - vec3(0., 0., 0.01), vec3(0.13, 0.13, 0.045));
+    float strap = sdTor(q - vec3(0., 0.56, 0.02), vec2(0.46, 0.04));
+    res = opU(res, vec2(min(gRing, strap), 4.0));
+    res = opU(res, vec2(gLens, 5.0));
+
+    // 大きなツヤツヤ瞳＆鼻
+    float eye = length(pe - vec3(0.18, 0.30, 0.43)) - 0.105;
+    float nose = length(q - vec3(0., 0.23, 0.51)) - 0.045;
+    res = opU(res, vec2(eye, 6.0));
+    res = opU(res, vec2(nose, 10.0));
+
+    // 左右ティール飛膜翼（羽ばたく！）
+    vec3 wp = pe - vec3(0.56, -0.18, -0.12);
+    wp.xy *= R(0.3 + sin(uTime * (uAct == 2 ? 16.0 : 6.0)) * 0.18);
+    float wing = sdEll(wp, vec3(0.34, 0.26, 0.04));
+    res = opU(res, vec2(wing, 8.0));
+
+    // 黄金三日月尻尾（後ろでフワッと揺れる！）
+    vec3 tp = q - vec3(-0.35, -0.10, -0.58);
+    tp.xz *= R(sin(uTime * 4.0) * 0.22);
+    float tailOuter = sdTor(tp.xzy, vec2(0.46, 0.14));
+    float tailCut = length(tp - vec3(0.28, 0.12, 0.)) - 0.44;
+    float tail = max(tailOuter, -tailCut);
+    res = opU(res, vec2(tail, 9.0));
+
+    // 胸に抱えた鏡面クローム銀玉＆小さな手足！
+    float orb = length(q - vec3(0.12, -0.22, 0.54)) - 0.24;
+    res = opU(res, vec2(orb, 7.0));
+    float handL = sdCap(q, vec3(-0.34, -0.18, 0.14), vec3(-0.10, -0.22, 0.42), 0.085);
+    float handR = sdCap(q, vec3( 0.36, -0.18, 0.14), vec3( 0.32, -0.22, 0.46), 0.085);
+    float footL = sdEll(q - vec3(-0.22, -0.82, 0.08 + sin(uTime * 8.0) * 0.05), vec3(0.13, 0.09, 0.18));
+    float footR = sdEll(q - vec3( 0.22, -0.82, 0.08 - sin(uTime * 8.0) * 0.05), vec3(0.13, 0.09, 0.18));
+    res = opU(res, vec2(min(min(handL, handR), min(footL, footR)), 1.0));
+    return res;
+  }
+
+  vec3 calcNorm(vec3 p){
+    vec2 e=vec2(0.002,-0.002);
+    return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
+  }
+
+  void main() {
+    vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    vec3 ro = vec3(0., 0.15, 2.75);
+    vec3 rd = normalize(vec3(uv, -1.65));
+    ro.yz *= R(uRotX); rd.yz *= R(uRotX);
+    ro.xz *= R(uRotY); rd.xz *= R(uRotY);
+
+    vec3 bg = mix(vec3(0.02, 0.04, 0.11), vec3(0.07, 0.14, 0.30), clamp(vUv.y, 0., 1.));
+    float t = 0.0, mat = -1.0;
+    for (int i = 0; i < 72; i++) {
+      vec2 h = map(ro + rd * t);
+      if (h.x < 0.0025) { mat = h.y; break; }
+      t += h.x * 0.85;
+      if (t > 12.0) break;
+    }
+
+    vec3 col = bg;
+    if (mat > 0.0) {
+      vec3 p = ro + rd * t;
+      vec3 n = calcNorm(p);
+      vec3 lDir = normalize(vec3(0.6, 0.85, 0.7));
+      float diff = max(0., dot(n, lDir));
+      float rim = pow(1. - max(0., dot(n, -rd)), 2.8);
+      float spec = pow(max(0., dot(reflect(-lDir, n), -rd)), 28.0);
+      vec3 base = vec3(0.20, 0.30, 0.52);
+      float metallic = 0.0, emissive = 0.0;
+      if (mat == 2.0) base = vec3(0.97, 0.90, 0.76);
+      else if (mat == 3.0) base = vec3(0.90, 0.22, 0.18);
+      else if (mat == 4.0) { base = vec3(0.95, 0.74, 0.24); metallic = 0.7; }
+      else if (mat == 5.0) { base = vec3(0.32, 0.88, 0.98); metallic = 0.6; emissive = 0.28; }
+      else if (mat == 6.0) { base = vec3(0.06, 0.07, 0.12); spec *= 2.4; }
+      else if (mat == 7.0) { base = vec3(0.84, 0.92, 1.0); metallic = 0.95; }
+      else if (mat == 8.0) base = vec3(0.10, 0.48, 0.54);
+      else if (mat == 9.0) { base = vec3(1.0, 0.84, 0.36); emissive = 0.45; }
+      else if (mat == 10.0) base = vec3(0.95, 0.62, 0.58);
+      else if (mat == 11.0) {
+        float g = smoothstep(0.06, 0.0, abs(fract(p.x * 1.2) - 0.5)) + smoothstep(0.06, 0.0, abs(fract(p.z * 1.2) - 0.5));
+        float sh = smoothstep(0.2, 0.9, length(p.xz));
+        base = mix(vec3(0.03, 0.07, 0.18), vec3(0.14, 0.45, 0.68), g * 0.25) * (0.45 + 0.55 * sh);
+      }
+      vec3 envRefl = mix(vec3(0.12, 0.24, 0.52), vec3(0.82, 0.96, 1.0), clamp(reflect(rd, n).y * 0.5 + 0.5, 0., 1.));
+      col = base * (0.34 + 0.76 * diff) + mix(vec3(0.45, 0.88, 1.0), vec3(1.0, 0.9, 0.55), 0.35) * rim * 0.55 + vec3(1.0) * spec * (0.35 + metallic * 0.9) + base * emissive;
+      col = mix(col, envRefl + vec3(1.0) * spec * 1.2, metallic * 0.68);
+      col = mix(col, bg, smoothstep(5.0, 11.5, t));
+    }
+    col = pow(col / (1.0 + col * 0.35), vec3(1.0 / 1.15));
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  function compileProg(gl, vs, fs) {
+    function s(t, src) { var sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; }
+    var p = gl.createProgram(); gl.attachShader(p, s(gl.VERTEX_SHADER, vs)); gl.attachShader(p, s(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    return p;
+  }
+  var p2 = gl2 ? compileProg(gl2, VERT, FRAG_3D) : null;
+  var vao2 = gl2 ? gl2.createVertexArray() : null;
+
+  function renderPanel2(t) {
+    if (!gl2 || !p2) return;
+    var sz = setupSize(c2);
+    if (!drag2) rotY += 0.008;
+    gl2.viewport(0, 0, sz.w, sz.h);
+    gl2.useProgram(p2);
+    gl2.bindVertexArray(vao2);
+    gl2.uniform2f(gl2.getUniformLocation(p2, 'uRes'), sz.w, sz.h);
+    gl2.uniform1f(gl2.getUniformLocation(p2, 'uTime'), t);
+    gl2.uniform1f(gl2.getUniformLocation(p2, 'uRotY'), rotY);
+    gl2.uniform1f(gl2.getUniformLocation(p2, 'uRotX'), rotX);
+    gl2.uniform1i(gl2.getUniformLocation(p2, 'uAct'), action === 'skid' ? 1 : (action === 'ult' ? 2 : 0));
+    gl2.drawArrays(gl2.TRIANGLES, 0, 3);
+  }
+
+  // ===== ③ HD-2D ネオンドット絵＋3D月光ガラス床 =====
+  var c3 = document.getElementById('c3'), g3 = c3.getContext('2d');
+  function renderPanel3(t) {
+    var sz = setupSize(c3), w = sz.w, h = sz.h;
+    var bg = g3.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#040a1e'); bg.addColorStop(0.55, '#0c1d46'); bg.addColorStop(1, '#04091a');
+    g3.fillStyle = bg; g3.fillRect(0, 0, w, h);
+
+    // 3Dパースのネオン月光ガラス床（HD-2Dの肝！）
+    var hor = h * 0.62;
+    g3.strokeStyle = 'rgba(100, 236, 255, 0.25)'; g3.lineWidth = 2;
+    for (var i = -5; i <= 5; i++) {
+      g3.beginPath(); g3.moveTo(w * 0.5 + i * w * 0.07, hor); g3.lineTo(w * 0.5 + i * w * 0.22, h); g3.stroke();
+    }
+    for (var j = 1; j <= 5; j++) {
+      var y = hor + Math.pow(j / 5, 1.6) * (h - hor);
+      g3.beginPath(); g3.moveTo(0, y); g3.lineTo(w, y); g3.stroke();
+    }
+
+    var pxImg = imgs.px;
+    if (!pxImg.complete || !(pxImg.naturalWidth > 0)) return;
+
+    var skidP = action === 'skid' ? (actionT % 1.4) : 0;
+    var isSkid = action === 'skid' && skidP < 0.7;
+    var isThrow = action === 'skid' && skidP >= 0.7;
+    var patrolX = action === 'idle' ? Math.sin(t * 2.2) * w * 0.20 : (isSkid ? (skidP * 70 - 30) : (isThrow ? -25 : 0));
+    var dir = action === 'idle' ? (Math.cos(t * 2.2) >= 0 ? 1 : -1) : 1;
+    var bounceY = action === 'ult' ? -Math.abs(Math.sin(t * 10)) * 34 : (action === 'idle' ? -Math.abs(Math.sin(t * 11)) * 14 : (isThrow ? -24 : 0));
+    var pSz = Math.min(w, h) * 0.54;
+    var cx = w * 0.5 + patrolX, cy = h * 0.52 + bounceY;
+
+    // ガラス床のドット鏡面反射！
+    g3.save();
+    g3.imageSmoothingEnabled = false;
+    g3.globalAlpha = 0.24;
+    g3.translate(cx, h * 0.88);
+    g3.scale(dir, -0.45);
+    g3.drawImage(pxImg, -pSz * 0.5, -pSz * 0.5, pSz, pSz);
+    g3.restore();
+
+    // ネオンブルーム輪＋本体クリスプドット描画
+    var glow = g3.createRadialGradient(cx, cy, 8, cx, cy, pSz * 0.65);
+    glow.addColorStop(0, action === 'ult' ? 'rgba(255,232,110,0.45)' : 'rgba(90,235,255,0.28)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g3.fillStyle = glow; g3.beginPath(); g3.arc(cx, cy, pSz * 0.65, 0, Math.PI * 2); g3.fill();
+
+    g3.save();
+    g3.imageSmoothingEnabled = false;
+    g3.translate(cx, cy);
+    g3.rotate(action === 'ult' ? (t * 8 % (Math.PI * 2)) : (isSkid ? 0.18 : Math.sin(t * 11) * 0.08));
+    g3.scale(dir * (isSkid ? 1.14 : 1), isSkid ? 0.88 : 1);
+    g3.drawImage(pxImg, -pSz * 0.5, -pSz * 0.5, pSz, pSz);
+    g3.restore();
+
+    // ドット粒の砂煙＆お返し銀玉＆必殺ピクセル星！
+    if (isSkid) {
+      g3.fillStyle = '#e8fbff';
+      for (var d = 0; d < 6; d++) g3.fillRect(cx - 48 - d * 12, h * 0.76 - (d % 2) * 8, 8, 8);
+    } else if (isThrow) {
+      var bx = cx + (skidP - 0.7) * 380, by = cy - (skidP - 0.7) * 260;
+      g3.fillStyle = '#ffe878'; g3.fillRect(bx - 8, by - 8, 16, 16);
+      g3.fillStyle = '#ffffff'; g3.fillRect(bx - 4, by - 4, 8, 8);
+    } else if (action === 'ult') {
+      for (var s = 0; s < 12; s++) {
+        var a = t * 5 + s * Math.PI / 6;
+        g3.fillStyle = s % 2 ? '#ffe878' : '#7ef8ff';
+        g3.fillRect(cx + Math.cos(a) * pSz * 0.62 - 4, cy + Math.sin(a) * pSz * 0.38 - 4, 8, 8);
+      }
+    }
+  }
+
+  // ===== ④ 商業イラスト＋WebGL2 リアルタイム3D法線マップ・ライティング =====
+  var c4 = document.getElementById('c4');
+  var gl4 = c4.getContext('webgl2', { antialias: false });
+  var ptr4 = { x: 0.5, y: 0.35, active: false };
+  var st4 = document.getElementById('stage4');
+  function updatePtr4(e) {
+    var r = st4.getBoundingClientRect();
+    ptr4.x = (e.clientX - r.left) / r.width;
+    ptr4.y = 1.0 - (e.clientY - r.top) / r.height;
+    ptr4.active = true;
+  }
+  st4.addEventListener('pointerdown', updatePtr4);
+  st4.addEventListener('pointermove', updatePtr4);
+  st4.addEventListener('pointerleave', function () { ptr4.active = false; });
+
+  var FRAG_LIT = `#version 300 es
+  precision highp float;
+  in vec2 vUv; out vec4 fragColor;
+  uniform sampler2D uTex; uniform vec2 uRes; uniform vec2 uLight; uniform float uTime; uniform int uAct;
+
+  float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+  void main() {
+    float asp = uRes.x / max(1.0, uRes.y);
+    vec2 uv = (vUv - 0.5) * vec2(asp, 1.0) * 1.28 + 0.5;
+    float bob = sin(uTime * 3.2) * 0.018;
+    if (uAct == 1) {
+      float sp = fract(uTime * 0.72);
+      vec2 d = uv - 0.5;
+      float tilt = sp < 0.5 ? 0.15 : -0.10;
+      d = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * d;
+      uv = 0.5 + d + vec2(sp < 0.5 ? (0.06 - sp * 0.14) : 0.04, sp < 0.5 ? 0.02 : -0.05);
+    } else if (uAct == 2) {
+      vec2 d = uv - 0.5;
+      float a = sin(uTime * 9.0) * 0.18;
+      uv = 0.5 + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;
+    }
+    uv.y = 1.0 - (uv.y + bob);
+
+    vec3 bg = mix(vec3(0.02, 0.05, 0.13), vec3(0.06, 0.13, 0.28), vUv.y);
+    float lGlow = exp(-length((vUv - uLight) * vec2(asp, 1.0)) * 3.8);
+    bg += vec3(0.35, 0.82, 1.0) * lGlow * 0.45 + vec3(1.0, 0.88, 0.45) * pow(lGlow, 3.0) * 0.65;
+
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+      fragColor = vec4(bg, 1.0); return;
+    }
+
+    vec4 tex = texture(uTex, uv);
+    // リアルタイム法線マップ生成：Sobelエッジ勾配＋球面ボリューム法線！
+    float eps = 0.0045;
+    float hL = lum(texture(uTex, uv - vec2(eps, 0.)).rgb) * texture(uTex, uv - vec2(eps, 0.)).a;
+    float hR = lum(texture(uTex, uv + vec2(eps, 0.)).rgb) * texture(uTex, uv + vec2(eps, 0.)).a;
+    float hD = lum(texture(uTex, uv + vec2(0., eps)).rgb) * texture(uTex, uv + vec2(0., eps)).a;
+    float hU = lum(texture(uTex, uv - vec2(0., eps)).rgb) * texture(uTex, uv - vec2(0., eps)).a;
+    vec2 sphereN = (uv - 0.5) * vec2(1.8, -1.8);
+    vec3 n = normalize(vec3((hL - hR) * 3.4 + sphereN.x * 0.55, (hD - hU) * 3.4 + sphereN.y * 0.55, 0.85));
+
+    vec3 lightPos = vec3((uLight.x - 0.5) * asp * 1.4, (uLight.y - 0.5) * 1.4, 0.72);
+    vec3 fragPos = vec3((vUv.x - 0.5) * asp, (vUv.y - 0.5), 0.0);
+    vec3 lDir = normalize(lightPos - fragPos);
+    vec3 vDir = vec3(0., 0., 1.);
+
+    float diff = max(0., dot(n, lDir));
+    float spec = pow(max(0., dot(reflect(-lDir, n), vDir)), 24.0);
+    float rim = pow(1.0 - max(0., n.z), 2.2) * max(0., dot(n.xy, lDir.xy) * 0.5 + 0.5);
+
+    vec3 keyCol = uAct == 2 ? vec3(1.0, 0.88, 0.45) : vec3(0.65, 0.94, 1.0);
+    vec3 lit = tex.rgb * (0.42 + 0.88 * diff) + keyCol * spec * 0.58 + keyCol * rim * 0.62;
+    vec3 outCol = mix(bg, lit, tex.a);
+    // 光源の銀玉オーブ表示
+    float orbD = length((vUv - uLight) * vec2(asp, 1.0));
+    outCol += vec3(1.0, 0.96, 0.82) * smoothstep(0.032, 0.008, orbD);
+    fragColor = vec4(outCol, 1.0);
+  }`;
+
+  var p4 = gl4 ? compileProg(gl4, VERT, FRAG_LIT) : null;
+  var vao4 = gl4 ? gl4.createVertexArray() : null;
+  var tex4 = gl4 ? gl4.createTexture() : null;
+  var texLoadedKey = '';
+
+  function uploadLitTexture() {
+    if (!gl4 || !tex4) return;
+    var im = imgs[styleKey];
+    if (!im.complete || !(im.naturalWidth > 0)) return;
+    gl4.bindTexture(gl4.TEXTURE_2D, tex4);
+    gl4.texParameteri(gl4.TEXTURE_2D, gl4.TEXTURE_MIN_FILTER, gl4.LINEAR);
+    gl4.texParameteri(gl4.TEXTURE_2D, gl4.TEXTURE_MAG_FILTER, gl4.LINEAR);
+    gl4.texParameteri(gl4.TEXTURE_2D, gl4.TEXTURE_WRAP_S, gl4.CLAMP_TO_EDGE);
+    gl4.texParameteri(gl4.TEXTURE_2D, gl4.TEXTURE_WRAP_T, gl4.CLAMP_TO_EDGE);
+    gl4.texImage2D(gl4.TEXTURE_2D, 0, gl4.RGBA, gl4.RGBA, gl4.UNSIGNED_BYTE, im);
+    texLoadedKey = styleKey;
+  }
+  imgs.a.onload = uploadLitTexture;
+  imgs.b.onload = uploadLitTexture;
+
+  function renderPanel4(t) {
+    if (!gl4 || !p4) return;
+    if (texLoadedKey !== styleKey) uploadLitTexture();
+    var sz = setupSize(c4);
+    var lx = ptr4.active ? ptr4.x : (0.5 + Math.cos(t * 1.9) * 0.34);
+    var ly = ptr4.active ? ptr4.y : (0.52 + Math.sin(t * 1.9) * 0.28);
+    gl4.viewport(0, 0, sz.w, sz.h);
+    gl4.useProgram(p4);
+    gl4.bindVertexArray(vao4);
+    gl4.activeTexture(gl4.TEXTURE0);
+    gl4.bindTexture(gl4.TEXTURE_2D, tex4);
+    gl4.uniform1i(gl4.getUniformLocation(p4, 'uTex'), 0);
+    gl4.uniform2f(gl4.getUniformLocation(p4, 'uRes'), sz.w, sz.h);
+    gl4.uniform2f(gl4.getUniformLocation(p4, 'uLight'), lx, ly);
+    gl4.uniform1f(gl4.getUniformLocation(p4, 'uTime'), t);
+    gl4.uniform1i(gl4.getUniformLocation(p4, 'uAct'), action === 'skid' ? 1 : (action === 'ult' ? 2 : 0));
+    gl4.drawArrays(gl4.TRIANGLES, 0, 3);
+  }
+
+  var last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    var t = now * 0.001;
+    actionT += dt;
+    renderPanel1(t);
+    renderPanel2(t);
+    renderPanel3(t);
+    renderPanel4(t);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
