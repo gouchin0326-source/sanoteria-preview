@@ -109,8 +109,9 @@
   function drawKoroParts(ctx, st) {
     var sticker = st.sticker;
     var time = st.time, mood = st.mood, vx = st.vx, hop = st.hop, runPhase = st.runPhase;
-    var isTwin = st.isTwin, isFever = st.isFever, rank = st.rank;
-    var wingLift = (mood === 'kick' ? -0.22 : 0) + Math.sin(time * 9.5 + runPhase) * 0.09 - hop * 0.28;
+    var isTwin = st.isTwin, isFever = st.isFever, rank = st.rank, gait = st.gait || 'glide';
+    var wingFold = gait === 'dash' ? 0.58 : (gait === 'walk' ? 0.72 : 1.0);
+    var wingLift = (mood === 'kick' ? -0.22 : 0) + Math.sin(time * 9.5 + runPhase) * (gait === 'glide' ? 0.11 : 0.05) - hop * 0.28 + (gait === 'dash' ? 0.25 : 0);
     var tailSway = Math.sin(time * 4.8) * 0.08 - vx * 0.012;
     var scarfSway = Math.sin(time * 9.0) * 3.2 - vx * 0.5;
     var lookX = Math.max(-1.2, Math.min(1.2, vx * 0.07));
@@ -570,7 +571,7 @@
 
     var st = {
       time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,
-      isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: false
+      gait: r.gait || 'glide', isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: false
     };
     drawKoroParts(ctx, st);
 
@@ -597,6 +598,69 @@
     ctx.restore();
   }
 
+  // ライバル「クロ」＆テーマ別本格ボス3体（月食フクロウ皇／カラクリ提灯大将／氷晶ナイト）
+  function drawRivalBoss(ctx, vs, world, projFn, time) {
+    if (!vs || !vs.active) return;
+    var p = projFn(vs.paddleX, 0.95, vs.paddleZ);
+    if (!p) return;
+    var sc = Math.max(0.75, Math.min(1.35, p.s / 21.0));
+    var pat = world ? world.pattern : 1;
+    var hurt = (vs.goalFlash || 0) > 0.05;
+    var flap = Math.sin(time * 9.0) * 0.14 + (vs.paddleFlash || 0) * 0.25;
+
+    ctx.save();
+    ctx.translate(p.x, p.y - 12 * sc);
+    ctx.scale(sc, sc);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowColor = vs.isBoss ? 'rgba(255, 70, 110, 0.65)' : 'rgba(130, 90, 255, 0.55)';
+    ctx.shadowBlur = 12;
+
+    // 翼／ガード腕
+    for (var s = -1; s <= 1; s += 2) {
+      ctx.save();
+      ctx.scale(s, 1);
+      ctx.rotate(-flap);
+      ctx.fillStyle = vs.isBoss ? (pat === 8 ? '#285e8c' : '#581228') : '#22183a';
+      ctx.strokeStyle = vs.isBoss ? '#ffd858' : '#ff4d88';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(8, 2); ctx.quadraticCurveTo(22, -10, 30, 4); ctx.quadraticCurveTo(20, 12, 8, 9); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 胴体・兜（ライバル・クロ／月食フクロウ／提灯大将／氷晶ナイト）
+    ctx.fillStyle = vs.isBoss ? (pat === 8 ? '#18385c' : (pat === 10 ? '#8c1c14' : '#2a0d22')) : '#1b1a30';
+    ctx.strokeStyle = vs.isBoss ? '#ffe052' : '#ff528e';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, vs.isBoss ? 15.5 : 13.0, vs.isBoss ? 13.5 : 11.5, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // 角・耳・王冠
+    ctx.fillStyle = vs.isBoss ? '#ffe052' : '#ff427a';
+    ctx.beginPath();
+    ctx.moveTo(-11, -9); ctx.lineTo(-15, -21); ctx.lineTo(-4, -12);
+    ctx.lineTo(0, vs.isBoss ? -22 : -14);
+    ctx.lineTo(4, -12); ctx.lineTo(15, -21); ctx.lineTo(11, -9);
+    ctx.closePath(); ctx.fill();
+
+    // 表情（ゴールされると >< 悔しがり、通常は鋭く光るライバルアイ！）
+    ctx.strokeStyle = '#ffe052'; ctx.fillStyle = vs.isBoss ? '#ff5268' : '#7ef8ff'; ctx.lineWidth = 2.0;
+    if (hurt) {
+      ctx.beginPath();
+      ctx.moveTo(-7, -3); ctx.lineTo(-3, 0); ctx.lineTo(-7, 3);
+      ctx.moveTo( 7, -3); ctx.lineTo( 3, 0); ctx.lineTo( 7, 3);
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.ellipse(-5.2, -1, 3.2, 2.2, 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse( 5.2, -1, 3.2, 2.2, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-4.8, -1.6, 1.0, 0, Math.PI * 2); ctx.arc(4.8, -1.6, 1.0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawRabbit(ctx, r, projFn, time, moonCharge, isFever, world) {
     if (!r) return;
     drawSingleRabbit(ctx, r, r.x, r.z, projFn, time, moonCharge, isFever, false, world);
@@ -606,5 +670,5 @@
     }
   }
 
-  return { drawRabbit: drawRabbit, drawMochi: drawMochi };
+  return { drawRabbit: drawRabbit, drawMochi: drawMochi, drawRivalBoss: drawRivalBoss };
 }));

@@ -310,11 +310,49 @@
         ctx.globalAlpha = 1;
       }
 
-      // 1) 最大6球の彗星トレイル
+      // 1) 2階建て透明スカイランプ（上空を横切る立体交差レール！）
+      ctx.strokeStyle = 'rgba(110, 238, 255, 0.28)';
+      ctx.lineWidth = 5.0;
+      ctx.beginPath();
+      for (var ri = 0; ri <= 16; ri++) {
+        var rt = ri / 16, u1 = 1 - rt;
+        var rxR = u1 * u1 * (-9.6) + 2 * u1 * rt * (-0.5) + rt * rt * 7.8;
+        var rzR = u1 * u1 * (-17.5) + 2 * u1 * rt * (-27.8) + rt * rt * (-7.2);
+        var ryR = 0.5 + Math.sin(rt * Math.PI) * 3.4;
+        var rp = projFn(rxR, ryR, rzR);
+        if (!rp) continue;
+        if (ri === 0) ctx.moveTo(rp.x, rp.y); else ctx.lineTo(rp.x, rp.y);
+      }
+      ctx.stroke();
+
+      // 1.2) 伸縮するコイルバネ式プランジャー（右レーン下端）
+      var plTopZ = 18.0 + (rs.plungerCharge || 0) * 1.5;
+      var plA = projFn(10.62, 0.55, plTopZ), plB = projFn(10.62, 0.55, 19.9);
+      if (plA && plB) {
+        ctx.strokeStyle = (rs.plungerCharge || 0) > 0.1 ? '#ffe052' : '#7ef4ff';
+        ctx.lineWidth = 2.2; ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        for (var ci = 0; ci <= 6; ci++) {
+          var cf = ci / 6;
+          var cx = plA.x + (plB.x - plA.x) * cf + ((ci % 2 === 0 ? -1 : 1) * (ci > 0 && ci < 6 ? 5 : 0));
+          var cy = plA.y + (plB.y - plA.y) * cf;
+          if (ci === 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // 1.5) 最大6球の彗星トレイル（スカイランプ上空の玉は立体光輪も表示！）
       var balls = rs.balls || [];
       for (var bi = 0; bi < balls.length; bi++) {
-        var bp = projFn(balls[bi].x, 0.64, balls[bi].z);
+        var elev = balls[bi].elev || 0;
+        var bp = projFn(balls[bi].x, 0.64 + elev, balls[bi].z);
         if (!bp) continue;
+        if (elev > 0.25) {
+          ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.92;
+          ctx.beginPath(); ctx.arc(bp.x, bp.y, 7.5 + elev * 0.8, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
         if (!trails[bi]) trails[bi] = [];
         trails[bi].push({ x: bp.x, y: bp.y });
         if (trails[bi].length > 10) trails[bi].shift();
@@ -361,10 +399,13 @@
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * pa, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 3) 盤面上の月見団子＆滑空モモンガ・コロ（世界の環境光に溶け込む描画）
+      // 3) 盤面上の月見団子＆滑空モモンガ・コロ＆ライバル/ボスキャラ
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       if (RabbitMod) {
+        if (RabbitMod.drawRivalBoss && rs.mode === 'vs_duel') {
+          RabbitMod.drawRivalBoss(ctx, rs.vs, rs.world, projFn, nowT);
+        }
         RabbitMod.drawMochi(ctx, rs.mochi, projFn, nowT);
         RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5, rs.world);
       }

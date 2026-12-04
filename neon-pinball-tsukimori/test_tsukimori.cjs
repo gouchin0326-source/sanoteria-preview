@@ -231,4 +231,52 @@ test('Issue #82: FACE/SOUND buttons >= 48dp & 360x640 portrait fits table bottom
   }
 });
 
+// 9) One-Euro適応フィルタ＆「ちょっと下を向く(nodFlip)」フリッパー発動テスト
+test('Face DSP: One-Euro filter & discreet downward look (nodFlip) triggers flipper cleanly', () => {
+  const fp = FaceMod.createFacePinball();
+  const w = 128, h = 80;
+  const makeFace = (cyFrac) => {
+    const lum = new Uint8Array(w * h).fill(30);
+    const cy = Math.floor(h * cyFrac);
+    for (let y = Math.max(12, cy - 12); y < Math.min(h - 10, cy + 12); y++) {
+      for (let x = Math.floor(w * 0.32); x < Math.floor(w * 0.68); x++) lum[y * w + x] = 190;
+    }
+    return lum;
+  };
+  fp.step({ w, h, lum: makeFace(0.42) }, null, 0.016, 100);
+  let sawNod = false;
+  for (let i = 0; i < 12; i++) {
+    const o = fp.step({ w, h, lum: makeFace(0.56) }, null, 0.016, 150 + i * 16);
+    if (o.nodFlip) sawNod = true;
+  }
+  assert.strictEqual(sawNod, true, 'discreet downward look must trigger nodFlip');
+});
+
+// 10) 2階建て透明スカイランプ＆2.5秒スタック自動救出テスト
+test('2nd-floor Sky Ramp flight & 2.5s anti-stuck auto-rescue guarantee zero freeze', () => {
+  const pb = PhysicsMod.createPinball();
+  const b = pb.state.balls[0];
+  b.inLane = false; b.x = -9.4; b.z = -17.5; b.vx = 0; b.vz = -26.0;
+  let maxElev = 0, sawRamp = false;
+  for (let i = 0; i < 80; i++) {
+    const evs = pb.step(0.016, {});
+    const rs = pb.getRenderState();
+    if (rs.balls[0] && rs.balls[0].elev > maxElev) maxElev = rs.balls[0].elev;
+    if (evs.some((e) => e.type === 'sky_ramp')) sawRamp = true;
+  }
+  assert(maxElev > 2.5 && sawRamp, `Sky Ramp must elevate ball (>2.5) and emit sky_ramp, got maxElev=${maxElev}`);
+
+  // スタック自動救出：2.5秒動けない玉を自動突風で救出
+  pb.resetGame();
+  const bs = pb.state.balls[0];
+  bs.inLane = false; bs.x = -0.9; bs.z = -5.0; bs.vx = 0; bs.vz = 0; bs.lastX = -0.9; bs.lastZ = -5.0;
+  let sawRescue = false;
+  for (let i = 0; i < 190; i++) {
+    bs.x = -0.9; bs.z = -5.0; bs.vx = 0; bs.vz = 0;
+    const evs = pb.step(0.016, {});
+    if (evs.some((e) => e.type === 'rescue_gust')) { sawRescue = true; break; }
+  }
+  assert.strictEqual(sawRescue, true, 'ball stuck >= 2.5s must trigger automatic rescue_gust');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

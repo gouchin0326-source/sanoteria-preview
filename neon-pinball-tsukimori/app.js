@@ -231,7 +231,7 @@
       else if (ev.type === 'vs_concede') { audio.playBallLost(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'vs_victory' || ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
-      else if (ev.type === 'hyper_rail' || ev.type === 'post_save' || ev.type === 'gate_boost') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'hyper_rail' || ev.type === 'post_save' || ev.type === 'gate_boost' || ev.type === 'sky_ramp') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
       else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'rabbit_bounce') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
@@ -284,6 +284,11 @@
         eyeHold = fo.eyeHold || 0;
         if (faceTilt < -0.14) faceLeft = true;
         if (faceTilt >  0.14) faceRight = true;
+        if (fo.nodFlip) {
+          if (faceTilt < -0.08) faceLeft = true;
+          else if (faceTilt > 0.08) faceRight = true;
+          else { faceLeft = true; faceRight = true; }
+        }
         if (fo.longBlink && pinball.state.balls.some(function (b) { return b.inLane; })) {
           pendingLaunch = true;
           blinkFlash = 1.0;

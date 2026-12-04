@@ -206,6 +206,7 @@
         id: ballUid++,
         x: 10.62, z: 17.4, vx: 0, vz: 0,
         inLane: true, vortexHold: 0, railCd: 0,
+        rampT: 0, elev: 0, stuckSec: 0, lastX: 10.62, lastZ: 17.4,
         hue: (ballUid * 0.27) % 1.0
       });
       state.ballSaveTimer = 7.0;
@@ -223,6 +224,7 @@
           vx: Math.cos(ang) * 20.0 + (Math.random() - 0.5) * 6.0,
           vz: 15.0 + Math.random() * 6.0,
           inLane: false, vortexHold: 0, railCd: 0,
+          rampT: 0, elev: 0, stuckSec: 0, lastX: vortex.x, lastZ: vortex.z + 2.0,
           hue: (ballUid * 0.31) % 1.0
         });
         spawned++;
@@ -387,7 +389,11 @@
       input = input || {};
       var events = [];
 
-      // ギリギリの一瞬スロー（ドレイン直前のドラマチック救済スロー！）
+      // ギリギリの一瞬スロー＆22msヒットストップ（打撃の気持ちよさ！）
+      if ((state.hitStop || 0) > 0) {
+        state.hitStop = Math.max(0, state.hitStop - rawDt);
+        return events;
+      }
       if (state.slowMoCd > 0) state.slowMoCd = Math.max(0, state.slowMoCd - rawDt);
       if (state.slowMo > 0) state.slowMo = Math.max(0, state.slowMo - rawDt * 2.8);
       var timeScale = state.slowMo > 0.05 ? (1.0 - state.slowMo * 0.56) : 1.0;
@@ -542,9 +548,13 @@
       rabbit.alt = (rabbit.alt || 0.85) + (rabTargetAlt + rabbit.hop * 1.4 - (rabbit.alt || 0.85)) * Math.min(1, rawDt * 7.5);
       var tgtBank = clamp(rabbit.vx * 0.048, -0.46, 0.46);
       rabbit.bank = (rabbit.bank || 0) + (tgtBank - (rabbit.bank || 0)) * Math.min(1, rawDt * 9.0);
-      if (Math.abs(rabbit.vx) > 0.35 || Math.abs(rabbit.vz) > 0.35) {
+      var rSpd = Math.hypot(rabbit.vx, rabbit.vz);
+      if (Math.abs(steerX) > 0.12 || rabbit.alt > 1.25 || rabbit.hop > 0.15) rabbit.gait = 'glide';
+      else if (rSpd > 3.2) rabbit.gait = 'dash';
+      else rabbit.gait = 'walk';
+      if (rSpd > 0.25) {
         rabbit.dir = rabbit.vx >= 0 ? 1 : -1;
-        rabbit.runPhase += rawDt * (10.0 + Math.hypot(rabbit.vx, rabbit.vz) * 0.85);
+        rabbit.runPhase += rawDt * (rabbit.gait === 'dash' ? 20.0 : 11.0 + rSpd * 0.7);
       }
 
       if (mochi.active && Math.hypot(rabbit.x - mochi.x, rabbit.z - mochi.z) < 2.2) {
@@ -598,6 +608,22 @@
             continue;
           }
 
+          // 2階建て透明スカイランプ（上空を弧を描いて横断！）
+          if (b.rampT > 0) {
+            b.rampT += subDt * 1.45;
+            var rt = Math.min(1, b.rampT);
+            var u1 = 1 - rt;
+            b.x = u1 * u1 * (-9.6) + 2 * u1 * rt * (-0.5) + rt * rt * 7.8;
+            b.z = u1 * u1 * (-17.5) + 2 * u1 * rt * (-27.8) + rt * rt * (-7.2);
+            b.elev = Math.sin(rt * Math.PI) * 3.4;
+            b.stuckSec = 0;
+            if (b.rampT >= 1.0) {
+              b.rampT = 0; b.elev = 0; b.vx = -6.0; b.vz = 14.0; b.railCd = 1.1;
+              events.push({ type: 'sky_ramp', x: b.x, z: b.z, pts: addScore(2000) });
+            }
+            continue;
+          }
+
           // 潮の引力（わずかな顔向きでやさしくボールが曲がる）
           b.vx += (b.inLane ? 0 : state.gravTilt * 10.5) * subDt;
           b.vz += GRAV_Z * subDt;
@@ -609,7 +635,27 @@
           b.x += b.vx * subDt;
           b.z += b.vz * subDt;
 
+          // バグゼロ防衛：スタック自動救出（どの盤面でも2.5秒以上動けなくなったら突風で自動救出！）
+          if (!b.inLane) {
+            if (Math.hypot(b.x - (b.lastX || 0), b.z - (b.lastZ || 0)) < 0.05) {
+              b.stuckSec = (b.stuckSec || 0) + subDt;
+              if (b.stuckSec >= 2.5) {
+                b.stuckSec = 0;
+                b.vx = (PLAY_CX - b.x) * 2.5 + (Math.random() - 0.5) * 6.0;
+                b.vz = -19.0;
+                events.push({ type: 'rescue_gust', x: b.x, z: b.z });
+              }
+            } else {
+              b.stuckSec = 0; b.lastX = b.x; b.lastZ = b.z;
+            }
+          }
+
           if (b.inLane && b.z < -20.8) { b.inLane = false; b.vx -= 12.0; }
+          // 左上スカイランプ入口へ高速突入 → 2階建て上空レールへ！
+          if (!b.inLane && b.railCd <= 0 && b.x < -8.8 && b.z < -16.0 && b.z > -19.5 && b.vz < -16.0) {
+            b.rampT = 0.01; b.elev = 0.3; state.railFlash = 1.0;
+            continue;
+          }
 
           if (b.z < -20.5) {
             var ax = b.x / 11.5, az = (b.z + 20.5) / 11.5;
@@ -928,7 +974,7 @@
         var maxZ = -32.0;
         for (var i = 0; i < state.balls.length; i++) {
           var b = state.balls[i];
-          ballsOut.push({ x: b.x, z: b.z, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
+          ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
           if (!b.inLane && b.z > maxZ) maxZ = b.z;
         }
         focusZ = maxZ > -31.0 ? clamp(maxZ, -22.0, 12.0) : 6.0;
