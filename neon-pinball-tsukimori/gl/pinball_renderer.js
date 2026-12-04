@@ -47,7 +47,7 @@
       uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
       uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
       uEclipse: gl.getUniformLocation(pS, 'uEclipse'), uPattern: gl.getUniformLocation(pS, 'uPattern'),
-      uCoreMeta: gl.getUniformLocation(pS, 'uCoreMeta'),
+      uCoreMeta: gl.getUniformLocation(pS, 'uCoreMeta'), uModeMeta: gl.getUniformLocation(pS, 'uModeMeta'),
       uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
       uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
       uSkyA: gl.getUniformLocation(pS, 'uSkyA'), uSkyB: gl.getUniformLocation(pS, 'uSkyB'),
@@ -158,6 +158,15 @@
       gl.uniform1f(uS.uPattern, w.pattern || 0);
       var cm = rs.core || { hp: 3, maxHp: 3, flash: 0 };
       gl.uniform4f(uS.uCoreMeta, cm.hp, cm.maxHp, cm.flash || 0, 0);
+      var mId = rs.mode === 'vs_duel' ? 1.0 : (rs.mode === 'orbit_well' ? 2.0 : (rs.mode === 'tower_break' ? 3.0 : 0.0));
+      var mY = 0, mZ = 0, mW = 0;
+      if (mId === 1.0 && rs.vs) {
+        mY = rs.vs.paddleX; mZ = rs.vs.paddleHalfW || 2.35; mW = Math.max(rs.vs.paddleFlash || 0, rs.vs.goalFlash || 0);
+      } else if (mId === 3.0 && rs.bricks && rs.bricks.length) {
+        var alv = 0; for (var bi3 = 0; bi3 < rs.bricks.length; bi3++) if (rs.bricks[bi3].alive) alv++;
+        mY = alv / rs.bricks.length;
+      }
+      gl.uniform4f(uS.uModeMeta, mId, mY, mZ, mW);
       gl.uniform3f(uS.uCamPos, cam.cx, cam.cy, cam.cz);
       gl.uniform3f(uS.uCamForward, cam.fwd[0], cam.fwd[1], cam.fwd[2]);
       gl.uniform3f(uS.uCamRight, cam.right[0], cam.right[1], cam.right[2]);

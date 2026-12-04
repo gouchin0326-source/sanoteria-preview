@@ -151,6 +151,8 @@
       core.hp = core.maxHp;
       core.flash = 1.0;
       vs.active = world.mode === 'vs_duel';
+      vs.isBoss = world.id === 2;
+      vs.paddleHalfW = vs.isBoss ? 2.65 : 2.35;
       vs.playerGoals = 0; vs.moonGoals = 0; vs.paddleX = PLAY_CX; vs.paddleFlash = 0; vs.goalFlash = 0;
       buildBricks(world);
       state.bricks = bricks;
@@ -422,7 +424,7 @@
           var vb = state.balls[vi];
           if (!vb.inLane && vb.z < topZ) { topZ = vb.z; leadX = vb.x; }
         }
-        var aiSpd = (world.id === 2) ? 8.2 : 6.4; // 皆既月食ボスはより機敏！
+        var aiSpd = vs.isBoss ? 9.4 : 6.2; // 皆既月食ボスはより機敏！
         var diffP = clamp(leadX, -5.6, 3.8) - vs.paddleX;
         vs.paddleX = clamp(vs.paddleX + clamp(diffP * 4.0, -aiSpd, aiSpd) * rawDt, -5.6, 3.8);
       }

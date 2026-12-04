@@ -27,6 +27,7 @@
     'uniform vec3 uCamPos, uCamForward, uCamRight, uCamUp;',
     'uniform vec3 uSkyA, uSkyB, uMoonCol, uRailCol, uGlassCol;',
     'uniform vec4 uCoreMeta;',       // x=hp, y=maxHp, z=flash, w=unused
+    'uniform vec4 uModeMeta;',       // x=modeId(0..3), y=paddleX/brickRatio, z=paddleHalfW, w=flash
     'uniform vec4 uBalls[6];',
     'uniform vec4 uBumpers[10];',    // x, z, r (0=inactive), flash
     'uniform vec3 uBumperCols[10];',
@@ -203,6 +204,22 @@
     '          if(uSavePost.z > 0.5){',
     '            float dP = length(p - uSavePost.xy);',
     '            glass += mix(vec3(1.0, 0.84, 0.22), vec3(2.4), uSavePost.w) * (exp(-abs(dP - 0.98) * 5.0) * 1.8 + exp(-dP * 1.8) * 1.2);',
+    '          }',
+    '          if(uModeMeta.x > 0.5 && uModeMeta.x < 1.5){',
+    '            float dGoal = sdSeg(p, vec2(-5.4, -28.4), vec2(3.6, -28.4));',
+    '            float dPad = sdSeg(p, vec2(uModeMeta.y - uModeMeta.z, -25.4), vec2(uModeMeta.y + uModeMeta.z, -25.4));',
+    '            glass += vec3(1.0, 0.24, 0.52) * exp(-dGoal * 1.45) * (1.2 + uModeMeta.w * 1.8);',
+    '            glass += mix(vec3(1.0, 0.22, 0.48), vec3(1.0, 0.88, 0.32), uModeMeta.w) * exp(-dPad * 1.35) * (1.35 + uModeMeta.w * 2.0);',
+    '            glass += railCol * exp(-abs(p.y + 11.5) * 4.5) * 0.35;',
+    '          } else if(uModeMeta.x > 1.5 && uModeMeta.x < 2.5){',
+    '            vec2 gwc = p - vec2(-0.9, -11.5); float gwr = length(gwc); float gwa = atan(gwc.y, gwc.x);',
+    '            float sw = 0.5 + 0.5 * sin(gwa * 3.0 + gwr * 2.2 - uTime * 4.5);',
+    '            glass += mix(vec3(0.18, 0.96, 1.0), vec3(0.76, 0.32, 1.0), sw) * exp(-gwr * 0.28) * (0.42 + 0.72 * sw);',
+    '            glass += vec3(0.45, 0.95, 1.0) * exp(-abs(gwr - 4.5) * 3.8) * 0.48;',
+    '          } else if(uModeMeta.x > 2.5){',
+    '            vec2 tc = p - vec2(-0.9, -19.6);',
+    '            float tBox = max(abs(tc.x) - 6.8, abs(tc.y) - 4.8);',
+    '            glass += mix(vec3(0.24, 0.92, 1.0), vec3(1.0, 0.42, 0.86), 0.5 + 0.5 * sin(uTime * 2.2)) * exp(-max(tBox, 0.0) * 0.65) * (0.22 + 0.55 * uModeMeta.y);',
     '          }',
 
     '          for(int t = 0; t < 6; t++){',

@@ -30,6 +30,8 @@ test('Subtraction Constitution, 8-World board art shader, Play 1-line disclosure
   assert(app.includes('camSessionId'), 'camera session race guard must be present');
   assert(Shaders.FRAG_SCENE.includes('evalBoardArt('), '8-pattern procedural board etching must be present');
   assert(Shaders.FRAG_SCENE.includes('uCoreMeta'), 'Lunar Core petal shield ring must be present');
+  assert(Shaders.FRAG_SCENE.includes('uModeMeta'), 'WebGL2 glass floor mode reflection uniform must be present');
+  assert(!/localStorage|sessionStorage|indexedDB/i.test(app), 'zero-storage constitution must be strictly enforced');
   assert(Shaders.FRAG_BLOOM.includes('smoothstep(1.12, 1.98, l)'), 'bloom threshold must prevent white blowout');
 });
 

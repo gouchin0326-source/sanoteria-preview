@@ -16,6 +16,7 @@
       pointer-events: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
     }
     .score { font-size: clamp(20px, 5.5vw, 28px); font-weight: 900; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: #d8f8ff; }
+    .best { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; color: rgba(255, 228, 130, 0.82); margin-top: 1px; font-variant-numeric: tabular-nums; min-height: 12px; }
     .ball-dots { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 232, 130, 0.95); box-shadow: 0 0 8px rgba(255, 224, 110, 0.85); }
     .dot.off { background: rgba(255, 255, 255, 0.16); box-shadow: none; }
@@ -65,6 +66,7 @@
   <!-- 引き算の憲法：画面98%は純粋な3D月光ガラス盤面＆コミカル月うさぎ。隅に極小スコア・盤面切替と2粒のスイッチのみ -->
   <div class="hud-whisper">
     <div id="scoreVal" class="score">000,000</div>
+    <div id="bestVal" class="best"></div>
     <div id="ballDots" class="ball-dots"></div>
     <div id="worldTag" class="world-tag" role="button" tabindex="0">満月神殿 ▸</div>
   </div>

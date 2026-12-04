@@ -7,6 +7,7 @@
   var camCanvas = document.getElementById('camCanvas');
   var camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
   var scoreVal = document.getElementById('scoreVal');
+  var bestVal = document.getElementById('bestVal');
   var ballDots = document.getElementById('ballDots');
   var worldTag = document.getElementById('worldTag');
   var btnFace = document.getElementById('btnFace');
@@ -60,6 +61,7 @@
   function syncHUD() {
     var st = pinball.state;
     scoreVal.textContent = String(st.score).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (bestVal) bestVal.textContent = st.highScore > 0 ? ('BEST ' + st.highScore.toLocaleString()) : '';
     var html = '';
     for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
@@ -244,7 +246,8 @@
       else if (ev.type === 'game_over') {
         audio.playBallLost();
         hudDirty = true;
-        showBanner('GAME OVER', ev.score.toLocaleString() + ' — タップでもう一度', 0, true);
+        var bestTag = (ev.score > 0 && ev.score >= pinball.state.highScore) ? 'NEW BEST! ' : '';
+        showBanner('GAME OVER', bestTag + ev.score.toLocaleString() + ' — タップでもう一度', 0, true);
       }
     }
     if (hudDirty) syncHUD();

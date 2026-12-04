@@ -203,13 +203,40 @@
         var pR = projFn(vs.paddleX + vs.paddleHalfW, 0.65, vs.paddleZ);
         if (pL && pR) {
           ctx.lineCap = 'round';
-          ctx.strokeStyle = vs.paddleFlash > 0.05 ? '#ffe878' : '#ff3d7f';
+          ctx.strokeStyle = vs.paddleFlash > 0.05 ? '#ffe878' : (vs.isBoss ? '#ff2a55' : '#ff3d7f');
           ctx.lineWidth = 11.0 + vs.paddleFlash * 4.0;
           ctx.globalAlpha = 0.92;
           ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
           ctx.strokeStyle = '#fff4c8'; ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
           ctx.lineCap = 'butt';
+          // 月の門番エンブレム（目線が動き、ゴールされると >< 顔で悔しがる！）
+          var pmx = (pL.x + pR.x) * 0.5, pmy = (pL.y + pR.y) * 0.5 - 10;
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 0.96;
+          ctx.fillStyle = vs.isBoss ? '#2c0816' : '#0b1e36';
+          ctx.strokeStyle = vs.isBoss ? '#ffe052' : '#7ef8ff';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(pmx, pmy, vs.isBoss ? 11.5 : 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (vs.isBoss) {
+            ctx.fillStyle = '#ffe052';
+            ctx.beginPath();
+            ctx.moveTo(pmx - 7, pmy - 9); ctx.lineTo(pmx - 4, pmy - 16); ctx.lineTo(pmx, pmy - 11);
+            ctx.lineTo(pmx + 4, pmy - 16); ctx.lineTo(pmx + 7, pmy - 9); ctx.closePath(); ctx.fill();
+          }
+          ctx.strokeStyle = vs.isBoss ? '#ff6278' : '#7ef8ff';
+          ctx.fillStyle = vs.isBoss ? '#ffe052' : '#7ef8ff';
+          ctx.lineWidth = 1.8;
+          if (vs.goalFlash > 0.05) {
+            ctx.beginPath();
+            ctx.moveTo(pmx - 5, pmy - 2); ctx.lineTo(pmx - 2, pmy + 1); ctx.lineTo(pmx - 5, pmy + 3);
+            ctx.moveTo(pmx + 5, pmy - 2); ctx.lineTo(pmx + 2, pmy + 1); ctx.lineTo(pmx + 5, pmy + 3);
+            ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(pmx - 3.6, pmy - 0.5, 1.8, 0, Math.PI * 2); ctx.arc(pmx + 3.6, pmy - 0.5, 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
         }
         // 左右レール上のダイエジェティック5点先取スコアオーブ（左=自分シアン、右=月門番クリムゾン）
         for (var gi = 0; gi < 5; gi++) {
