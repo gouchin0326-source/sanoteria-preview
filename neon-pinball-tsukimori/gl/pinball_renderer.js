@@ -8,6 +8,27 @@
   function normalize(x, y, z) { var l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 
+  function calcCamera(outW, outH, rs, smoothFocusZ) {
+    var aspect = outW / Math.max(1, outH);
+    var isCompactPortrait = aspect < 0.75;
+    var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.48;
+    var time = (rs && rs.time) || 0;
+    var gravTilt = (rs && rs.gravTilt) || 0;
+    var panZ = smoothFocusZ * (isCompactPortrait ? 0.08 : 0.42);
+    var camX = sh * Math.sin(time * 67.0) + gravTilt * 1.3;
+    var camY = isCompactPortrait ? 41.5 : 29.0;
+    var camZ = (isCompactPortrait ? 28.4 : 18.5) + panZ + sh * Math.cos(time * 53.0);
+    var tgtZ = (isCompactPortrait ? -1.0 : -4.5) + panZ * (isCompactPortrait ? 0.5 : 0.85);
+    var fwd = normalize(-camX, -camY, tgtZ - camZ);
+    var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
+    var up = normalize.apply(null, cross(right, fwd));
+    var dist = Math.hypot(-camX, -camY, tgtZ - camZ);
+    var fov = isCompactPortrait
+      ? Math.min(0.84, (0.5 * aspect * dist) / 14.2)
+      : Math.min(1.04, (0.5 * aspect * dist) / 12.8);
+    return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
+  }
+
   function createRenderer(canvas, Shaders) {
     var gl = canvas && canvas.getContext ? canvas.getContext('webgl2', {
       antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false
@@ -93,21 +114,9 @@
     }
 
     function computeCamera(rs, dt) {
-      var aspect = outW / Math.max(1, outH);
       var tgtF = typeof rs.focusZ === 'number' ? rs.focusZ : 2.0;
       smoothFocusZ += (tgtF - smoothFocusZ) * Math.min(1, (dt || 0.016) * 4.5);
-      var sh = (rs.camShake || 0) * 0.48;
-      var panZ = smoothFocusZ * 0.42;
-      var camX = sh * Math.sin((rs.time || 0) * 67.0) + (rs.gravTilt || 0) * 1.3;
-      var camY = aspect < 0.75 ? 32.5 : 29.0;
-      var camZ = (aspect < 0.75 ? 20.0 : 18.5) + panZ + sh * Math.cos((rs.time || 0) * 53.0);
-      var tgtZ = -4.5 + panZ * 0.85;
-      var fwd = normalize(-camX, -camY, tgtZ - camZ);
-      var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
-      var up = normalize.apply(null, cross(right, fwd));
-      var dist = Math.hypot(-camX, -camY, tgtZ - camZ);
-      var fov = Math.min(1.04, (0.5 * aspect * dist) / 12.8);
-      return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
+      return calcCamera(outW, outH, rs, smoothFocusZ);
     }
 
     function render(rs, dt) {
@@ -210,5 +219,5 @@
     return { resize: resize, render: render, computeCamera: computeCamera };
   }
 
-  return { createRenderer: createRenderer };
+  return { createRenderer: createRenderer, calcCamera: calcCamera };
 }));

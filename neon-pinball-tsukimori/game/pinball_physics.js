@@ -61,8 +61,8 @@
     var savePost = { x: PLAY_CX, z: 17.0, r: 0.98, active: false, flash: 0 };
 
     var flippers = {
-      left:  { px: -5.3, pz: 15.2, len: 4.05, r: 0.40, rest: 0.46, active: -0.58, ang: 0.46, angVel: 0, pressed: false },
-      right: { px:  3.5, pz: 15.2, len: 4.05, r: 0.40, rest: Math.PI - 0.46, active: Math.PI + 0.58, ang: Math.PI - 0.46, angVel: 0, pressed: false },
+      left:  { px: -5.3, pz: 15.2, len: 3.45, r: 0.40, rest: 0.46, active: -0.58, ang: 0.46, angVel: 0, pressed: false },
+      right: { px:  3.5, pz: 15.2, len: 3.45, r: 0.40, rest: Math.PI - 0.46, active: Math.PI + 0.58, ang: Math.PI - 0.46, angVel: 0, pressed: false },
       upper: { px:  8.6, pz: -3.2, len: 3.20, r: 0.36, rest: Math.PI - 0.42, active: Math.PI + 0.62, ang: Math.PI - 0.42, angVel: 0, pressed: false }
     };
 
@@ -122,6 +122,7 @@
       railFlash: 0,
       shockwave: 0,
       camShake: 0,
+      idleSec: 0,
       gameOver: false,
       balls: [],
       bumpers: bumpers,
@@ -203,6 +204,7 @@
     }
 
     function spawnMultiballs(count, events) {
+      if (state.idleSec >= 4.0) return;
       var spawned = 0;
       for (var i = 0; i < count && state.balls.length < MAX_BALLS; i++) {
         var ang = -Math.PI * 0.5 + (i - (count - 1) * 0.5) * 0.55;
@@ -249,6 +251,7 @@
       state.railFlash = 0;
       state.shockwave = 0;
       state.camShake = 0;
+      state.idleSec = 0;
       state.gameOver = false;
       state.balls = [];
       core.maxHp = world.corePetals || 3;
@@ -442,10 +445,13 @@
 
       if (state.gameOver) return events;
 
-      // 顔の微細左右向き（潮の引力）＆正面静止（月返し）
+      // 顔の微細左右向き（潮の引力）＆正面静止（月返し）＋無操作(AFK)判定
       state.gravTilt = clamp(input.gravTilt || 0, -1, 1);
+      var hasActiveInput = !!(input.left || input.right || input.plungerHold || input.launchPulse || input.nudgeX || Math.abs(state.gravTilt) > 0.08);
+      if (hasActiveInput) state.idleSec = 0;
+      else state.idleSec += rawDt;
       if (typeof input.moonCharge === 'number') state.moonCharge = Math.max(state.moonCharge * 0.98, clamp(input.moonCharge, 0, 1));
-      savePost.active = state.feverTimer > 0 || state.ballSaveTimer > 0;
+      savePost.active = (state.feverTimer > 0 || state.ballSaveTimer > 0) && state.idleSec < 5.0;
 
       // 3連フリッパー入力
       var prevL = flippers.left.pressed;
@@ -487,12 +493,14 @@
         rabbit.mood = state.feverTimer > 0 ? 'fever' : 'happy';
       }
 
-      // 盤面の上を滑らかに滑空！顔向き(gravTilt)やフリッパー・接近ボールへ自在にバンク旋回＆フリック！
+      // 盤面の上を滑らかに滑空！操作中は積極的にアシストし、無操作放置時は脇で待機して自然なドレインを妨げない
       var steerX = state.gravTilt;
       var rabTargetX = PLAY_CX + steerX * 8.2;
       var rabTargetZ = 10.8 - Math.abs(steerX) * 4.4;
       var rabTargetAlt = 0.85 + Math.abs(steerX) * 1.15;
-      if (rabbit.ability === 'giant') {
+      if (state.idleSec >= 2.2) {
+        rabTargetX = -6.2; rabTargetZ = 8.4; rabTargetAlt = 0.85;
+      } else if (rabbit.ability === 'giant') {
         rabTargetX = PLAY_CX + steerX * 3.5; rabTargetZ = 13.4; rabTargetAlt = 0.7;
       } else if (Math.abs(steerX) > 0.10) {
         if (rabbit.moodTimer <= 0) rabbit.mood = 'glide';
@@ -619,13 +627,13 @@
             events.push({ type: 'clutch_slow', x: b.x, z: b.z });
           }
 
-          // コロの滑空ウィング・フリック＆3種アビリティ物理作用
-          if (rabbit.ability === 'magnet') {
+          // コロの滑空ウィング・フリック＆3種アビリティ物理作用（操作中のみ発動：放置で無限継続しない）
+          if (rabbit.ability === 'magnet' && state.idleSec < 2.5) {
             b.vz -= 16.0 * subDt;
             b.vx += (PLAY_CX - b.x) * 1.4 * subDt;
           }
           var rabHitR = (rabbit.ability === 'giant') ? 2.65 : 1.75;
-          if (rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
+          if (state.idleSec < 2.5 && rabbit.bounceCd <= 0 && Math.hypot(b.x - rabbit.x, b.z - rabbit.z) < rabHitR) {
             rabbit.bounceCd = (rabbit.ability === 'giant') ? 0.35 : 0.52;
             b.vz = -Math.max(rabbit.ability === 'giant' ? 32.0 : 24.0, Math.abs(b.vz) * 1.18);
             b.vx += (b.x - rabbit.x) * 7.5 + rabbit.vx * 0.75;
@@ -634,7 +642,7 @@
             rabbit.moodTimer = 0.75; rabbit.hop = 1.0;
             events.push({ type: 'rabbit_bounce', giant: rabbit.ability === 'giant', x: rabbit.x, z: rabbit.z, pts: addScore(800) });
           }
-          if (rabbit.ability === 'twin') {
+          if (state.idleSec < 2.5 && rabbit.ability === 'twin') {
             var twinX = PLAY_CX * 2 - rabbit.x;
             if (rabbit.bounceCd <= 0 && Math.hypot(b.x - twinX, b.z - rabbit.z) < 1.75) {
               rabbit.bounceCd = 0.42;
@@ -839,10 +847,10 @@
         if (state.balls[d].z > 20.6) {
           state.balls.splice(d, 1);
           if (state.balls.length === 0) {
-            if (state.ballSaveTimer > 0) {
+            if (state.ballSaveTimer > 0 && state.idleSec < 4.0) {
               spawnBallInLane(); launchPlunger(0.95, events);
               events.push({ type: 'ball_saved', x: PLAY_CX, z: 13.0 });
-            } else if (vs.active) {
+            } else if (vs.active && state.idleSec < 4.0) {
               vs.moonGoals++;
               state.combo = 0;
               events.push({ type: 'vs_concede', p: vs.playerGoals, m: vs.moonGoals, x: PLAY_CX, z: 15.0 });

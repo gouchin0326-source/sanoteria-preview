@@ -176,4 +176,38 @@ test('Mechanic modes: vs_duel AI paddle & 5-goal victory, orbit_well revolving s
   assert(sawCollapse, 'clearing all 12 bricks must trigger tower_collapse');
 });
 
+// 7) Issue #82 回帰テスト：放置（無操作）で必ず玉が減って1試合が終わる
+test('Issue #82: hands-off play drains all 3 balls and ends match cleanly (gameOver)', () => {
+  const pb = PhysicsMod.createPinball();
+  for (let ballNum = 0; ballNum < 8 && !pb.state.gameOver; ballNum++) {
+    // 発射して以降は一切触らずに放置
+    pb.step(0.016, { launchPulse: true });
+    let leftLane = false;
+    for (let f = 0; f < 2400 && !pb.state.gameOver; f++) {
+      pb.step(0.03, {});
+      const inLaneNow = pb.state.balls.some((b) => b.inLane);
+      if (!inLaneNow) leftLane = true;
+      else if (leftLane) break;
+    }
+  }
+  assert.strictEqual(pb.state.ballsLeft, 0, `expected 0 ballsLeft after AFK, got ${pb.state.ballsLeft}`);
+  assert.strictEqual(pb.state.gameOver, true, 'match MUST reach gameOver when left untouched');
+});
+
+// 8) Issue #82 回帰テスト：48dpタッチ領域＆360x640dpでフリッパー下端が切れない
+test('Issue #82: FACE/SOUND buttons >= 48dp & 360x640 portrait fits table bottom inside safe area', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert(html.includes('min-width: 48px') && html.includes('min-height: 48px'), '.pill must be >= 48x48dp');
+  const RendererMod = require('./gl/pinball_renderer.js');
+  for (const fz of [-20, -5, 2, 12]) {
+    const cam = RendererMod.calcCamera(360, 640, { time: 0, camShake: 0, gravTilt: 0 }, fz);
+    // テーブル下端 (0, 0, 20.2) をスクリーンYへ投影
+    const dx = 0 - cam.cx, dy = 0 - cam.cy, dz = 20.2 - cam.cz;
+    const zc = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+    const yc = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
+    const screenY = 640 * 0.5 - (yc / zc) * cam.fov * 640;
+    assert(screenY <= 640 * 0.92, `360x640 bottom cut off at focusZ=${fz}: screenY=${screenY.toFixed(1)}`);
+  }
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);
