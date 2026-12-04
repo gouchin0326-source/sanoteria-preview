@@ -66,8 +66,26 @@
       color: #ffe27a; font-variant-numeric: tabular-nums;
     }
     .trial-timer.show { display: block; }
-    body.in-title .hud-whisper, body.in-cutscene .hud-whisper,
-    body.in-title #btnMenu, body.in-cutscene #btnMenu { opacity: 0; pointer-events: none; }
+    body.in-title .hud-whisper, body.in-cutscene .hud-whisper, body.in-zukan .hud-whisper,
+    body.in-title #btnMenu, body.in-cutscene #btnMenu, body.in-zukan #btnMenu { opacity: 0; pointer-events: none; }
+    .skip-btn {
+      position: fixed; right: 14px; top: max(12px, env(safe-area-inset-top)); z-index: 8;
+      display: none; min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 999px;
+      border: 1px solid rgba(255, 226, 122, 0.72); background: rgba(8, 18, 42, 0.82);
+      color: #ffe896; font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.12em; cursor: pointer;
+    }
+    body.in-cutscene .skip-btn { display: inline-flex; align-items: center; justify-content: center; }
+    .zukan-bar {
+      position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      z-index: 8; display: none; gap: 10px; width: min(320px, 90vw);
+    }
+    body.in-zukan .zukan-bar { display: flex; }
+    .zukan-btn {
+      flex: 1; min-height: 48px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(140, 228, 255, 0.5); background: rgba(8, 18, 42, 0.88);
+      color: #eefaff; font: 800 13px/1 -apple-system, "Hiragino Sans", system-ui, sans-serif;
+    }
+    .zukan-btn.back { border-color: rgba(255, 226, 122, 0.78); color: #ffe896; }
     .title-overlay {
       position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column;
       align-items: center; justify-content: center; padding: 24px 20px;
@@ -92,7 +110,7 @@
       min-height: 18px; margin-bottom: 14px; font-size: 11px; font-weight: 700;
       letter-spacing: 0.08em; color: rgba(190, 240, 255, 0.84); font-variant-numeric: tabular-nums;
     }
-    .menu-stack { display: flex; flex-direction: column; gap: 10px; width: min(260px, 82vw); }
+    .menu-stack { display: flex; flex-direction: column; gap: 9px; width: min(260px, 82vw); }
     .menu-btn {
       min-height: 48px; width: 100%; border-radius: 999px; cursor: pointer;
       border: 1px solid rgba(150, 232, 255, 0.42); background: rgba(8, 18, 42, 0.68);
@@ -148,6 +166,14 @@
     <button id="btnAudio" class="pill" type="button">SOUND</button>
   </div>
 
+  <button id="btnSkip" class="skip-btn" type="button">SKIP ▸▸</button>
+
+  <div id="zukanBar" class="zukan-bar">
+    <button id="btnZukanPrev" class="zukan-btn" type="button">◂ まえ</button>
+    <button id="btnZukanBack" class="zukan-btn back" type="button">もどる</button>
+    <button id="btnZukanNext" class="zukan-btn" type="button">つぎ ▸</button>
+  </div>
+
   <!-- フル版オープニング画面（ライブ3D月光盤面の上に重ねる透明ガラスUI） -->
   <div id="titleOverlay" class="title-overlay">
     <div class="title-moon" aria-hidden="true"></div>
@@ -159,6 +185,7 @@
       <button id="btnStory" class="menu-btn primary" type="button">ストーリー</button>
       <button id="btnVs" class="menu-btn" type="button">たいせん</button>
       <button id="btnTrial" class="menu-btn" type="button">とらいある</button>
+      <button id="btnZukan" class="menu-btn" type="button">ずかん</button>
       <button id="btnSettings" class="menu-btn" type="button">せってい</button>
     </div>
   </div>

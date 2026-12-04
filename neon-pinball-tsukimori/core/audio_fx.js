@@ -111,6 +111,24 @@
         tone(659.25, 0.12, 'sine', 0.07, 987.77);
         tone(987.77, 0.18, 'triangle', 0.06, 1318.51, 0.05);
       },
+      playCritical: function () {
+        tone(880, 0.09, 'triangle', 0.08, 1760);
+        tone(1318.5, 0.16, 'sine', 0.07, 2093, 0.04);
+      },
+      playVoice: function (speaker) {
+        var map = {
+          koro:   { f: 660, r: 160, t: 'triangle', d: 0.045, g: 0.042 },
+          pin:    { f: 980, r: 240, t: 'sine',     d: 0.038, g: 0.036 },
+          luno:   { f: 520, r: 110, t: 'sine',     d: 0.055, g: 0.042 },
+          tobari: { f: 165, r: 35,  t: 'sawtooth', d: 0.065, g: 0.032 },
+          komari: { f: 840, r: 190, t: 'sine',     d: 0.050, g: 0.036 },
+          yakumo: { f: 125, r: 28,  t: 'sawtooth', d: 0.075, g: 0.038 },
+          all:    { f: 740, r: 180, t: 'triangle', d: 0.050, g: 0.040 }
+        };
+        var p = map[speaker] || map.koro;
+        var hz = p.f + (Math.random() - 0.5) * p.r;
+        tone(hz, p.d, p.t, p.g, hz * 1.08);
+      },
       playFlipper: function (charged) {
         tone(charged ? 260 : 185, charged ? 0.12 : 0.045, charged ? 'sawtooth' : 'square', 0.05, charged ? 640 : 72);
       },

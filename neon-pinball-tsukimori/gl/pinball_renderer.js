@@ -23,9 +23,10 @@
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
     var dist = Math.hypot(-camX, -camY, tgtZ - camZ);
-    var fov = isCompactPortrait
+    var zoom = 1.0 + Math.max(0, Math.min(1, (rs && rs.zoomPulse) || 0)) * 0.08;
+    var fov = (isCompactPortrait
       ? Math.min(0.84, (0.5 * aspect * dist) / 14.2)
-      : Math.min(1.04, (0.5 * aspect * dist) / 12.8);
+      : Math.min(1.04, (0.5 * aspect * dist) / 12.8)) * zoom;
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 

@@ -10,6 +10,7 @@
     var w = 640, h = 480, dpr = 1;
     var particles = [], rings = [], arcs = [], pops = [], trails = {};
     var lastBumperPos = null;
+    var screenFlash = 0;
 
     function resize(cssW, cssH, ratio) {
       dpr = Math.min(ratio || 1, 2);
@@ -89,10 +90,16 @@
           spawnBurst(sx, sy, 28, '#ffe052', 320, 0.52);
           spawnRing(sx, sy, 130, '#ffe052', 0.42);
         } else if (ev.type === 'lunar_break' || ev.type === 'vs_victory' || ev.type === 'tower_collapse') {
+          screenFlash = 0.65;
           spawnBurst(w * 0.5, h * 0.36, 75, '#ffe052', 460, 0.92);
           spawnBurst(w * 0.5, h * 0.36, 48, '#64f8ff', 380, 0.84);
           spawnRing(w * 0.5, h * 0.36, 280, '#ffe052', 0.85);
           spawnPop(w * 0.5, h * 0.36, '+' + ev.pts.toLocaleString(), '#ffe052', true);
+        } else if (ev.type === 'perfect_flip') {
+          screenFlash = Math.max(screenFlash, 0.32);
+          spawnBurst(sx, sy, 28, '#ffe26a', 340, 0.48);
+          spawnRing(sx, sy, 128, '#ffe26a', 0.38);
+          spawnPop(sx, sy - 14, '★ CRITICAL', '#ffe26a', true);
         } else if (ev.type === 'table_grow') {
           spawnRing(sx, sy, 155, '#ffe052', 0.55);
         } else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost' || ev.type === 'luno_ring') {
@@ -148,7 +155,7 @@
       }
     }
 
-    function render(rs, cam, dt, faceVis, cutsceneState, saveData) {
+    function render(rs, cam, dt, faceVis, cutsceneState, saveData, zukanState) {
       if (!ctx) return;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -346,26 +353,48 @@
         ctx.globalAlpha = 1;
       }
 
-      // 1.5) 最大6球の彗星トレイル（スカイランプ上空の玉は立体光輪も表示！）
+      // 1.5) 最大6球の速度連動オーラトレイル（シアン→黄金→虹色）＆スカイランプ飛行中の立体影！
       var balls = rs.balls || [];
       for (var bi = 0; bi < balls.length; bi++) {
         var elev = balls[bi].elev || 0;
+        var spd = balls[bi].speed || 0;
+        if (elev > 0.25) {
+          var shP = projFn(balls[bi].x, 0.12, balls[bi].z);
+          if (shP) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = 'rgba(2, 6, 18, 0.56)';
+            ctx.beginPath(); ctx.ellipse(shP.x, shP.y, 11 + elev * 1.2, 6 + elev * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+        }
         var bp = projFn(balls[bi].x, 0.64 + elev, balls[bi].z);
         if (!bp) continue;
+        // 玉の視認性アップ：白光リム＆スカイランプ上空の立体球
+        ctx.strokeStyle = spd > 34 ? '#ffe878' : 'rgba(225, 252, 255, 0.85)';
+        ctx.lineWidth = elev > 0.25 ? 2.4 : 1.5;
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, (elev > 0.25 ? 8.2 : 6.4) + elev * 0.7, 0, Math.PI * 2); ctx.stroke();
         if (elev > 0.25) {
           ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.92;
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, 7.5 + elev * 0.8, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
+          ctx.beginPath(); ctx.arc(bp.x, bp.y, 7.2 + elev * 0.7, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.globalAlpha = 1;
         if (!trails[bi]) trails[bi] = [];
         trails[bi].push({ x: bp.x, y: bp.y });
-        if (trails[bi].length > 10) trails[bi].shift();
+        if (trails[bi].length > 11) trails[bi].shift();
         var tr = trails[bi];
         for (var ti = 1; ti < tr.length; ti++) {
           var tf = ti / tr.length;
-          ctx.strokeStyle = rs.fever > 0.5 ? ('rgba(255, 224, 90, ' + (tf * 0.65).toFixed(2) + ')')
-            : ('rgba(120, 240, 255, ' + (tf * 0.55).toFixed(2) + ')');
-          ctx.lineWidth = 1.5 + tf * 7.0;
+          if (spd > 38) {
+            var hue = Math.round((nowT * 260 + ti * 28) % 360);
+            ctx.strokeStyle = 'hsla(' + hue + ', 96%, 68%, ' + (tf * 0.72).toFixed(2) + ')';
+          } else if (rs.fever > 0.5 || spd > 28) {
+            ctx.strokeStyle = 'rgba(255, 224, 90, ' + (tf * 0.68).toFixed(2) + ')';
+          } else {
+            ctx.strokeStyle = 'rgba(120, 240, 255, ' + (tf * 0.55).toFixed(2) + ')';
+          }
+          ctx.lineWidth = 1.6 + tf * (spd > 28 ? 8.5 : 7.0);
           ctx.beginPath();
           ctx.moveTo(tr[ti - 1].x, tr[ti - 1].y);
           ctx.lineTo(tr[ti].x, tr[ti].y);
@@ -484,11 +513,39 @@
         ctx.beginPath(); ctx.arc(pipX + Math.max(-1, Math.min(1, tilt)) * 22, barY, 4.2, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 7) OP・幕間・グランドエンディング演出（コードキャラ直接描画）
+      // 6.5) コンボ中コロの星粒＆大技ヒット時の月光ビネットフラッシュ
+      if ((rs.combo || 0) >= 3 && rs.rabbit) {
+        var rp2 = projFn(rs.rabbit.x, 1.4, rs.rabbit.z);
+        if (rp2) {
+          ctx.fillStyle = '#ffe878';
+          for (var si = 0; si < 3; si++) {
+            var sa = nowT * 4.5 + si * 2.094;
+            ctx.globalAlpha = 0.55 + 0.4 * Math.sin(nowT * 8 + si);
+            ctx.beginPath(); ctx.arc(rp2.x + Math.cos(sa) * 26, rp2.y + Math.sin(sa) * 16 - 10, 2.6, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+      if (screenFlash > 0.01) {
+        screenFlash = Math.max(0, screenFlash - dt * 2.4);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        var fg = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.15, w * 0.5, h * 0.45, Math.max(w, h) * 0.7);
+        fg.addColorStop(0, 'rgba(255, 240, 170, 0)');
+        fg.addColorStop(1, 'rgba(255, 224, 110, ' + (screenFlash * 0.42).toFixed(2) + ')');
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      // 7) OP・幕間・グランドエンディング演出（専用立ち絵シアター）＆ずかんモード
       if (cutsceneState && cutsceneState.beat && typeof window !== 'undefined' && window.NeonTsukimoriStory && window.NeonTsukimoriStory.renderCutscene) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;
         window.NeonTsukimoriStory.renderCutscene(ctx, w, h, cutsceneState, RabbitMod, nowT, saveData);
+      } else if (zukanState && zukanState.open && typeof window !== 'undefined' && window.NeonTsukimoriStory && window.NeonTsukimoriStory.renderZukan) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        window.NeonTsukimoriStory.renderZukan(ctx, w, h, zukanState, nowT, saveData);
       }
 
       ctx.restore();

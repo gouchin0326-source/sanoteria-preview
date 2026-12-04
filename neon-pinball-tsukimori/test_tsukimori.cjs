@@ -355,4 +355,40 @@ test('Full Edition: on-device auto-save round-trip & Opening/Chapter/Ending cuts
   assert.strictEqual(endDone, true, 'skip() must complete ending cleanly');
 });
 
+// 13) 品質ポリッシュ：ジャスト返し(perfect_flip)・喋り声・1タップ全文表示・月図鑑＆実績テスト
+test('Quality Polish: critical flipper shot, voice blips, 1-tap instant reveal & Zukan achievements', () => {
+  const StoryMod = require('./core/save_story.js');
+  const voices = [];
+  const cs = StoryMod.createCutscenePlayer((sp) => voices.push(sp));
+  cs.start('prologue', () => {});
+  for (let i = 0; i < 6; i++) cs.step(0.05);
+  assert(voices.length > 0, 'typewriter must emit character voice blips');
+  assert.strictEqual(cs.tapAdvance(), 'revealed', 'first tap mid-typing must reveal full line');
+  assert.strictEqual(cs.tapAdvance(), 'advanced', 'second tap must advance to next beat');
+  assert.strictEqual(cs.getState().idx, 1);
+
+  assert.strictEqual(StoryMod.ZUKAN_CAST.length, 6, 'Zukan must contain all 6 characters');
+  const badges = StoryMod.getBadges({ clearedCount: 12, vsWins: 2, perfectFlips: 6, trialBest: 7200, endingSeen: true });
+  assert.strictEqual(badges.filter((b) => b.ok).length, 6, 'all 6 achievement badges must unlock');
+
+  // フリッパー先端のジャスト返し（perfect_flip）検証
+  const pb = PhysicsMod.createPinball();
+  pb.resetGame();
+  const b = pb.state.balls[0];
+  b.inLane = false;
+  // 左フリッパー先端付近に玉を置き、上昇スイングで命中させる
+  const fl = pb.state.flippers.left;
+  b.x = fl.px + Math.cos(fl.rest) * (fl.len * 0.85);
+  b.z = fl.pz + Math.sin(fl.rest) * (fl.len * 0.85) - 0.9;
+  b.vx = 0; b.vz = 14.0;
+  let sawCrit = false, sawZoom = false;
+  for (let i = 0; i < 8; i++) {
+    const evs = pb.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'perfect_flip')) sawCrit = true;
+    if (pb.getRenderState().zoomPulse > 0.1) sawZoom = true;
+  }
+  assert.strictEqual(sawCrit, true, 'flipper tip hit must trigger perfect_flip critical shot');
+  assert.strictEqual(sawZoom, true, 'critical hit must trigger dynamic camera zoomPulse');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

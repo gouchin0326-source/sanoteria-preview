@@ -17,6 +17,7 @@
       highScore: 0,
       trialBest: 0,
       vsWins: 0,
+      perfectFlips: 0,
       endingSeen: false,
       settings: {
         sound: true,
@@ -119,17 +120,17 @@
     return null;
   }
 
-  function createCutscenePlayer() {
-    var activeKey = null, beats = [], idx = 0, elapsed = 0, onDone = null;
+  function createCutscenePlayer(onVoice) {
+    var activeKey = null, beats = [], idx = 0, elapsed = 0, lastChar = 0, onDone = null;
     function start(key, cb) {
       var list = SCENES[key];
       if (!list || !list.length) { if (cb) cb(); return false; }
-      activeKey = key; beats = list; idx = 0; elapsed = 0; onDone = cb || null;
+      activeKey = key; beats = list; idx = 0; elapsed = 0; lastChar = 0; onDone = cb || null;
       return true;
     }
     function advance() {
       if (!activeKey) return false;
-      idx++; elapsed = 0;
+      idx++; elapsed = 0; lastChar = 0;
       if (idx >= beats.length) {
         var done = onDone;
         activeKey = null; beats = []; idx = 0; onDone = null;
@@ -137,16 +138,38 @@
       }
       return true;
     }
+    function tapAdvance() {
+      if (!activeKey) return false;
+      var beat = beats[idx];
+      var fullLen = (beat && beat.line) ? beat.line.length : 0;
+      var shown = Math.floor(elapsed * 26) + 2;
+      if (shown < fullLen) {
+        elapsed = fullLen / 26 + 0.1;
+        lastChar = fullLen;
+        return 'revealed';
+      }
+      advance();
+      return 'advanced';
+    }
     function skip() {
       if (!activeKey) return;
       var done = onDone;
-      activeKey = null; beats = []; idx = 0; onDone = null;
+      activeKey = null; beats = []; idx = 0; lastChar = 0; onDone = null;
       if (done) done();
     }
     function step(dt) {
       if (!activeKey) return null;
       elapsed += Math.min(0.05, dt || 0.016);
       var beat = beats[idx];
+      var fullLen = beat.line ? beat.line.length : 0;
+      var shown = Math.min(fullLen, Math.floor(elapsed * 26) + 2);
+      if (shown > lastChar) {
+        if (onVoice && shown % 2 === 0) {
+          var ch = beat.line[shown - 1];
+          if (ch && ch !== ' ' && ch !== '、' && ch !== '。' && ch !== '・') onVoice(beat.speaker);
+        }
+        lastChar = shown;
+      }
       if (elapsed >= beat.dur) {
         advance();
         return activeKey ? beats[idx] : null;
@@ -158,7 +181,7 @@
       if (!activeKey) return null;
       return { key: activeKey, beat: beats[idx], idx: idx, total: beats.length, t: elapsed };
     }
-    return { start: start, advance: advance, skip: skip, step: step, isPlaying: isPlaying, getState: getState };
+    return { start: start, advance: advance, tapAdvance: tapAdvance, skip: skip, step: step, isPlaying: isPlaying, getState: getState };
   }
 
   function wrapLines(ctx, text, maxW) {
@@ -646,14 +669,16 @@
     var chars = Math.min(fullLine.length, Math.max(1, Math.floor((cs.t || 0) * 26) + 2));
     var typing = chars < fullLine.length;
 
+    var shakeAmt = (beat.emote === '!' && (cs.t || 0) < 0.28) ? (1 - (cs.t || 0) / 0.28) * 6 : 0;
     ctx.save();
+    if (shakeAmt > 0.2) ctx.translate(Math.sin(time * 95) * shakeAmt, Math.cos(time * 82) * shakeAmt * 0.7);
     // 1) ピンボールが一切透けない 100%不透明の専用・月夜シアター背景！
     var sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, isEnd ? '#0a1638' : '#050b20');
     sky.addColorStop(0.58, isEnd ? '#162858' : '#0b183a');
     sky.addColorStop(1, '#040918');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(-10, -10, w + 20, h + 20);
 
     // 2) 瞬く星空（24個の月星）
     for (var si = 0; si < 24; si++) {
@@ -662,6 +687,35 @@
       var sa = 0.25 + 0.65 * Math.abs(Math.sin(time * (1.2 + (si % 5) * 0.4) + si));
       ctx.fillStyle = si % 4 === 0 ? 'rgba(255, 232, 140, ' + sa.toFixed(2) + ')' : 'rgba(185, 238, 255, ' + sa.toFixed(2) + ')';
       ctx.beginPath(); ctx.arc(sx, sy, (si % 3 === 0) ? 2.1 : 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2.5) キャラ連動の環境パーティクル（ルノ=白い羽根／コマリ=雪結晶／ヤクモ=紅い火の粉／ピン=黄金ホタル）
+    var pKind = beat.castRight || beat.speaker;
+    for (var pi = 0; pi < 12; pi++) {
+      var px = (((pi * 89 + time * (pKind === 'komari' ? 22 : 16) * (pi % 2 ? 1 : -0.6)) % w) + w) % w;
+      var py = pKind === 'yakumo'
+        ? (((h - (pi * 53 + time * 48) % h) + h) % h)
+        : (((pi * 61 + time * (pKind === 'komari' ? 36 : 20)) % (h * 0.72) + h * 0.72) % (h * 0.72));
+      ctx.save();
+      ctx.translate(px, py);
+      if (pKind === 'luno') {
+        ctx.rotate(Math.sin(time * 2 + pi) * 0.8);
+        ctx.fillStyle = 'rgba(215, 245, 255, 0.55)';
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (pKind === 'komari') {
+        ctx.strokeStyle = 'rgba(185, 244, 255, 0.62)'; ctx.lineWidth = 1.4;
+        for (var sk = 0; sk < 3; sk++) {
+          var a = sk * Math.PI / 3 + time * 0.8 + pi;
+          ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 5, -Math.sin(a) * 5); ctx.lineTo(Math.cos(a) * 5, Math.sin(a) * 5); ctx.stroke();
+        }
+      } else if (pKind === 'yakumo') {
+        ctx.fillStyle = isEnd ? 'rgba(255, 232, 130, 0.65)' : 'rgba(255, 108, 78, 0.68)';
+        ctx.beginPath(); ctx.arc(0, 0, 2.5 + (pi % 3), 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(255, 234, 130, ' + (0.3 + 0.5 * Math.abs(Math.sin(time * 3 + pi))).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     // 3) 大きな満月＆流れる夜雲＆月光テラス（水面反射）
@@ -696,13 +750,11 @@
     var leftX = w * (w < 460 ? 0.27 : 0.31);
     var rightX = w * (w < 460 ? 0.73 : 0.69);
 
-    // 左：コロ
     ctx.save();
     ctx.globalAlpha = leftTalk ? 1.0 : 0.48;
     drawPortrait(ctx, 'koro', leftX, charY, sc * (leftTalk ? 1.08 : 0.92), time, leftTalk, typing, beat.mood, beat.gesture);
     ctx.restore();
 
-    // 右：相手キャラ（EDはピン・ルノ・コマリ全員集合！）
     var rKey = beat.castRight || 'pin';
     ctx.save();
     ctx.globalAlpha = rightTalk ? 1.0 : 0.48;
@@ -715,7 +767,6 @@
     }
     ctx.restore();
 
-    // 話者の頭上に感情マーク（! / ♪ / ✦）
     if (beat.emote) {
       var emX = beat.side === 'left' ? leftX : (beat.side === 'right' ? rightX : w * 0.5);
       var emY = charY - 94 * sc - Math.abs(Math.sin(time * 6.5)) * 10;
@@ -782,7 +833,100 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
     ctx.font = '800 11px system-ui, sans-serif';
-    ctx.fillText('TAP ▸', boxX + boxW - 16, boxY + boxH - 12);
+    ctx.fillText(typing ? 'TAP 全文' : 'TAP ▸', boxX + boxW - 16, boxY + boxH - 12);
+    ctx.restore();
+  }
+
+  // ===== 月図鑑（6キャラ鑑賞＋タップで喋る＋実績バッジ） =====
+  var ZUKAN_CAST = [
+    { id: 'koro',   desc: '銀玉を抱えて夜空を滑空する整備士モモンガ。月見団子で3種のアビリティが覚醒！', quotes: ['よーし、銀玉と翼でどこまでも飛ぶよ！', 'フリッパー先端のジャスト返し、気持ちいいよね！'] },
+    { id: 'pin',    desc: 'ランタンを揺らして狙い目を照らす灯火ホタル。困ったときの頼れる案内役。', quotes: ['光るラインを狙うと大チャンスだよ！', 'ランタンの光についてきてねコロ！'] },
+    { id: 'luno',   desc: '三日月冠を戴く誇り高き月鳥ライバル。リングを通過させると高得点ブースト！', quotes: ['ふふん、俺の三日月リングをくぐってみろ！', '次は絶対にお前よりハイスコアを出してやる。'] },
+    { id: 'tobari', desc: '月の聖域を守る黒曜石の門番。VSデュエルで堅いパドル守備を見せる。', quotes: ['聖域を抜けたければ、5ゴール決めてみよ。', 'お主の反射神経、なかなか見事だ。'] },
+    { id: 'komari', desc: '氷の風と雪結晶を操るいたずらな精霊。風向きを読めば逆に加速の味方に！', quotes: ['ふふっ、私の氷風に乗れるかな？', '雪の結晶みたいにキラキラ弾んでね♪'] },
+    { id: 'yakumo', desc: '日食の冠を戴く最上段の月王。3つに割れた冠の奥に光る核が弱点！', quotes: ['日食の闇を貫く光、見せてみよ。', '24の月光が揃うとき、真の満月が現れる。'] }
+  ];
+
+  function getBadges(saveData) {
+    var d = saveData || defaultSave();
+    return [
+      { id: 'first',   label: '初クリア',   ok: (d.clearedCount || 0) >= 1 },
+      { id: 'vs',      label: 'VS初勝利',   ok: (d.vsWins || 0) >= 1 },
+      { id: 'crit',    label: 'ジャスト5回', ok: (d.perfectFlips || 0) >= 5 },
+      { id: 'trial',   label: 'TRIAL 5000', ok: (d.trialBest || 0) >= 5000 },
+      { id: 'worlds',  label: '12世界踏破', ok: (d.clearedCount || 0) >= 12 },
+      { id: 'ending',  label: '満月完全制覇', ok: !!d.endingSeen }
+    ];
+  }
+
+  function renderZukan(ctx, w, h, zukanState, time, saveData) {
+    if (!ctx || !zukanState) return;
+    var idx = ((zukanState.idx || 0) % ZUKAN_CAST.length + ZUKAN_CAST.length) % ZUKAN_CAST.length;
+    var item = ZUKAN_CAST[idx];
+    var sp = SPEAKERS[item.id] || SPEAKERS.koro;
+    var talkTimer = zukanState.talkTimer || 0;
+    var talking = talkTimer > 0;
+
+    ctx.save();
+    // 100%不透明な専用ギャラリー背景
+    var bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#050c22'); bg.addColorStop(0.6, '#0d1c44'); bg.addColorStop(1, '#040918');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // 星空＆中央スポットライト
+    for (var si = 0; si < 20; si++) {
+      var sx = ((si * 131) % 100) / 100 * w, sy = ((si * 67) % 58) / 100 * h;
+      ctx.fillStyle = 'rgba(200, 240, 255, ' + (0.25 + 0.55 * Math.abs(Math.sin(time * 2 + si))).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    var sc = Math.max(0.95, Math.min(1.45, Math.min(w, h) / 360));
+    var cy = h * 0.36;
+    var spG = ctx.createRadialGradient(w * 0.5, cy, 12, w * 0.5, cy, 150 * sc);
+    spG.addColorStop(0, sp.col + '42'); spG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = spG; ctx.beginPath(); ctx.arc(w * 0.5, cy, 150 * sc, 0, Math.PI * 2); ctx.fill();
+
+    // キャラを大きく中央描画（タップで喋る！）
+    drawPortrait(ctx, item.id, w * 0.5, cy, sc, time, talking, talking, talking ? 'excited' : 'happy', 'cheer');
+
+    // ヘッダー
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe27a';
+    ctx.font = '900 13px system-ui, sans-serif';
+    ctx.fillText('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで喋る！', w * 0.5, Math.max(36, h * 0.08));
+
+    // プロフィール＆セリフカード
+    var boxW = Math.min(w - 28, 460), boxH = 176;
+    var boxX = (w - boxW) * 0.5, boxY = h - boxH - Math.max(82, h * 0.13);
+    roundRect(ctx, boxX, boxY, boxW, boxH, 18);
+    ctx.fillStyle = 'rgba(8, 16, 40, 0.94)'; ctx.fill();
+    ctx.strokeStyle = sp.col; ctx.lineWidth = 1.6; ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = sp.col;
+    ctx.font = '900 17px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    ctx.fillText(sp.name + '  —  ' + sp.badge, w * 0.5, boxY + 28);
+
+    var textShow = talking ? ('「' + item.quotes[(zukanState.quoteIdx || 0) % item.quotes.length] + '」') : item.desc;
+    ctx.fillStyle = talking ? '#ffe999' : '#e6f6ff';
+    ctx.font = '700 13px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    var lines = wrapLines(ctx, textShow, boxW - 32);
+    for (var li = 0; li < lines.length; li++) ctx.fillText(lines[li], w * 0.5, boxY + 54 + li * 20);
+
+    // 実績バッジ6種
+    var badges = getBadges(saveData);
+    var bw = (boxW - 36) / 3;
+    for (var bi = 0; bi < badges.length; bi++) {
+      var bx = boxX + 12 + (bi % 3) * (bw + 6);
+      var by = boxY + 106 + Math.floor(bi / 3) * 30;
+      roundRect(ctx, bx, by, bw, 24, 8);
+      ctx.fillStyle = badges[bi].ok ? 'rgba(255, 224, 110, 0.22)' : 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = badges[bi].ok ? '#ffe27a' : 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.fillStyle = badges[bi].ok ? '#ffe896' : 'rgba(255,255,255,0.38)';
+      ctx.font = '800 10px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+      ctx.fillText((badges[bi].ok ? '★ ' : '· ') + badges[bi].label, bx + bw * 0.5, by + 15);
+    }
     ctx.restore();
   }
 
@@ -790,9 +934,12 @@
     SAVE_KEY: SAVE_KEY,
     SPEAKERS: SPEAKERS,
     SCENES: SCENES,
+    ZUKAN_CAST: ZUKAN_CAST,
+    getBadges: getBadges,
     getSceneForStage: getSceneForStage,
     createSaveStore: createSaveStore,
     createCutscenePlayer: createCutscenePlayer,
-    renderCutscene: renderCutscene
+    renderCutscene: renderCutscene,
+    renderZukan: renderZukan
   };
 }));

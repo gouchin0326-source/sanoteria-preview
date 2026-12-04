@@ -1,17 +1,17 @@
 {
   "app": "neon-pinball-tsukimori",
   "title": "TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)",
-  "totalBytes": 245318,
+  "totalBytes": 262359,
   "files": [
     {
       "path": "index.html",
-      "bytes": 11811,
-      "sha256": "c3856cf48644b8de3f627cd24001da6069c435fe9f130741b93ef0ea17587102"
+      "bytes": 13421,
+      "sha256": "1e2de58413d2ef5d0b25073851ee787aa357bb181eb833408ea0c70e675bf8e5"
     },
     {
       "path": "app.js",
-      "bytes": 27462,
-      "sha256": "e4e1673f369bd25613835adbdb29c05f76d24e9d6b1191041a577ffe49d492f3"
+      "bytes": 29844,
+      "sha256": "2207b0078b635a58de157af828ae7c092bd3f0a1d61093d94e446b88b5076d96"
     },
     {
       "path": "core/face_pinball.js",
@@ -20,13 +20,13 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 6093,
-      "sha256": "432b10fc750c2e301aa6b14ed92df8ea30af5e511331b7938b5326bb5a6f1605"
+      "bytes": 6965,
+      "sha256": "4019449590928c0f57ecc1d994b68da185d889a0b5081dd72dcf124c07f477af"
     },
     {
       "path": "core/save_story.js",
-      "bytes": 39763,
-      "sha256": "b41b9b00413b827df7ac6057ee1211fabd31639b44990f1ecef0f1d427279ae4"
+      "bytes": 48214,
+      "sha256": "64f8830a1717a240dd00e3f42426cff3a507d1c612e20c40cdffe1bfb54797d5"
     },
     {
       "path": "game/worlds.js",
@@ -35,8 +35,8 @@
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 47792,
-      "sha256": "e2f88c0d6f0e21e82ff8c6698f33c0e4c701f23c0a38a05ed45927af52b0d788"
+      "bytes": 48507,
+      "sha256": "d849399801d13d3af76176bd3742d89cb49322035e6f51a5fe392872ceed923e"
     },
     {
       "path": "gl/rabbit_mascot.js",
@@ -50,13 +50,13 @@
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 13264,
-      "sha256": "546462dae3c278243c05fc7b10eb83e77efdc2e56ef4bed256afea84693782b4"
+      "bytes": 13354,
+      "sha256": "cdd16f2719b7054aa491f7c311be62c6a72e643dcd520652476cb67da1d3f7db"
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 25301,
-      "sha256": "76d4b50ab72bcbb0e5a3bef039569d11d71b02d496f6c57cc4896b78a3bb070f"
+      "bytes": 28222,
+      "sha256": "f3b32f157364ae6d2d800d6ab30c205dcb87c7ca82f9c9e4b3b1ead88eb4105c"
     }
   ]
 }

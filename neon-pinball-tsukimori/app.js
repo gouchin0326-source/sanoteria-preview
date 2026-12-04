@@ -27,7 +27,12 @@
   var btnStory = document.getElementById('btnStory');
   var btnVs = document.getElementById('btnVs');
   var btnTrial = document.getElementById('btnTrial');
+  var btnZukan = document.getElementById('btnZukan');
   var btnSettings = document.getElementById('btnSettings');
+  var btnSkip = document.getElementById('btnSkip');
+  var btnZukanPrev = document.getElementById('btnZukanPrev');
+  var btnZukanBack = document.getElementById('btnZukanBack');
+  var btnZukanNext = document.getElementById('btnZukanNext');
   var settingsModal = document.getElementById('settingsModal');
   var setSound = document.getElementById('setSound');
   var setSoundVal = document.getElementById('setSoundVal');
@@ -48,12 +53,13 @@
   var faceEngine = window.NeonPinballFace.createFacePinball({});
   var storyMod = window.NeonTsukimoriStory;
   var saveStore = storyMod ? storyMod.createSaveStore() : null;
-  var saveData = saveStore ? saveStore.load() : { storyStage: 0, clearedCount: 0, highScore: 0, trialBest: 0, vsWins: 0, endingSeen: false, settings: { sound: true, nodFlip: true, haptics: true, sensitivity: 1.0 } };
-  var cutscene = storyMod ? storyMod.createCutscenePlayer() : null;
+  var saveData = saveStore ? saveStore.load() : { storyStage: 0, clearedCount: 0, highScore: 0, trialBest: 0, vsWins: 0, perfectFlips: 0, endingSeen: false, settings: { sound: true, nodFlip: true, haptics: true, sensitivity: 1.0 } };
+  var cutscene = storyMod ? storyMod.createCutscenePlayer(function (sp) { if (audio.playVoice) audio.playVoice(sp); }) : null;
 
   var VS_WORLDS = [1, 2, 10, 18];
-  var screenMode = 'title'; // 'title' | 'cutscene' | 'play'
+  var screenMode = 'title'; // 'title' | 'cutscene' | 'play' | 'zukan'
   var gameMode = 'story';   // 'story' | 'vs' | 'trial'
+  var zukanState = { open: false, idx: 0, talkTimer: 0, quoteIdx: 0 };
   var vsIdx = 0;
   var trialTimer = 0;
   var resetConfirm = false;
@@ -108,8 +114,10 @@
 
   function setScreenMode(mode) {
     screenMode = mode;
+    zukanState.open = mode === 'zukan';
     document.body.classList.toggle('in-title', mode === 'title');
     document.body.classList.toggle('in-cutscene', mode === 'cutscene');
+    document.body.classList.toggle('in-zukan', mode === 'zukan');
     if (titleOverlay) titleOverlay.classList.toggle('hidden', mode !== 'title');
     if (mode === 'title') {
       activePointers.clear();
@@ -294,6 +302,26 @@
   if (btnStory) btnStory.addEventListener('click', function () { startMode('story'); });
   if (btnVs) btnVs.addEventListener('click', function () { startMode('vs'); });
   if (btnTrial) btnTrial.addEventListener('click', function () { startMode('trial'); });
+  if (btnZukan) btnZukan.addEventListener('click', function () {
+    ensureAudioFromSetting();
+    zukanState.talkTimer = 0;
+    setScreenMode('zukan');
+  });
+  if (btnSkip) btnSkip.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (cutscene && cutscene.isPlaying()) cutscene.skip();
+  });
+  if (btnZukanPrev) btnZukanPrev.addEventListener('click', function () {
+    zukanState.idx = (zukanState.idx - 1 + 6) % 6;
+    zukanState.talkTimer = 0;
+    if (audio.playTarget) audio.playTarget();
+  });
+  if (btnZukanNext) btnZukanNext.addEventListener('click', function () {
+    zukanState.idx = (zukanState.idx + 1) % 6;
+    zukanState.talkTimer = 0;
+    if (audio.playTarget) audio.playTarget();
+  });
+  if (btnZukanBack) btnZukanBack.addEventListener('click', function () { setScreenMode('title'); });
   if (btnSettings) btnSettings.addEventListener('click', function () {
     resetConfirm = false;
     syncSettingsUI();
@@ -381,7 +409,19 @@
 
   canvas.addEventListener('pointerdown', function (e) {
     if (screenMode === 'title') return;
-    if (screenMode === 'cutscene' && cutscene) { cutscene.advance(); return; }
+    if (screenMode === 'cutscene' && cutscene) {
+      if (cutscene.tapAdvance) cutscene.tapAdvance(); else cutscene.advance();
+      return;
+    }
+    if (screenMode === 'zukan') {
+      ensureAudioFromSetting();
+      zukanState.talkTimer = 2.6;
+      zukanState.quoteIdx = (zukanState.quoteIdx || 0) + 1;
+      var zItem = storyMod && storyMod.ZUKAN_CAST ? storyMod.ZUKAN_CAST[zukanState.idx % storyMod.ZUKAN_CAST.length] : null;
+      if (zItem && audio.playVoice) { audio.playVoice(zItem.id); setTimeout(function () { audio.playVoice(zItem.id); }, 90); }
+      haptic('bumper');
+      return;
+    }
     ensureAudioFromSetting();
     if (pinball.state.gameOver) {
       startMode(gameMode, gameMode === 'story' ? pinball.state.worldIdx : undefined);
@@ -418,8 +458,9 @@
 
   window.addEventListener('keydown', function (e) {
     if (screenMode === 'cutscene' && cutscene && (e.key === ' ' || e.key === 'Enter')) {
-      e.preventDefault(); cutscene.advance(); return;
+      e.preventDefault(); if (cutscene.tapAdvance) cutscene.tapAdvance(); else cutscene.advance(); return;
     }
+    if (screenMode === 'zukan' && e.key === 'Escape') { setScreenMode('title'); return; }
     if (screenMode !== 'play') return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'z' || e.key === 'Z') keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === '/' || e.key === 'm' || e.key === 'M') keys.right = true;
@@ -450,6 +491,12 @@
     for (var i = 0; i < evs.length; i++) {
       var ev = evs[i];
       if (ev.type === 'flipper_up') audio.playFlipper(ev.charged);
+      else if (ev.type === 'perfect_flip') {
+        if (audio.playCritical) audio.playCritical();
+        haptic('jackpot'); hudDirty = true;
+        saveData.perfectFlips = (saveData.perfectFlips || 0) + 1;
+        persistSave();
+      }
       else if (ev.type === 'launch') { audio.playLaunch(); haptic('bumper'); }
       else if (ev.type === 'bumper') { audio.playBumper(ev.combo); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'slingshot') { audio.playSlingshot(); haptic('bumper'); hudDirty = true; }
@@ -606,8 +653,9 @@
       handleEvents(evs);
       audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.world.bgmRoot, pinball.state.combo, pinball.state.world.isBoss);
     } else {
-      // タイトル画面・カットシーン中も3D月光盤面とコロをライブ描画し続ける！
+      // タイトル画面・カットシーン・ずかん中も時間を滑らかに進行！
       pinball.state.time += dt;
+      if (zukanState.talkTimer > 0) zukanState.talkTimer = Math.max(0, zukanState.talkTimer - dt);
       audio.setState(false, true, pinball.state.world.bgmRoot, 0, false);
     }
 
@@ -626,7 +674,7 @@
         blinkFlash: blinkFlash,
         eyeHold: eyeHold,
         radarAlpha: radarAlpha
-      }, csState, saveData);
+      }, csState, saveData, zukanState);
     }
   }
 

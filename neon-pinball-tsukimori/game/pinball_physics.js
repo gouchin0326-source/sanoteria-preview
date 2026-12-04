@@ -350,15 +350,25 @@
           ball.vx -= (1 + rest) * vn * nx;
           ball.vz -= (1 + rest) * vn * nz;
           if (Math.abs(f.angVel) > 4.0) {
-            var boost = isCounter ? 0.82 : 0.48;
+            var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0;
+            var boost = isCounter ? 0.82 : (isPerfect ? 0.66 : 0.48);
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
             if (isCounter) {
               state.moonCharge = 0;
               state.shockwave = 0.75;
               state.camShake = 0.5;
+              state.zoomPulse = 0.75;
               var cPts = addScore(1500);
               if (events) events.push({ type: 'moon_counter', x: cx, z: cz, pts: cPts });
+            } else if (isPerfect) {
+              ball.vx *= 1.18;
+              ball.vz *= 1.18;
+              state.shockwave = Math.max(state.shockwave, 0.52);
+              state.camShake = Math.max(state.camShake, 0.34);
+              state.zoomPulse = Math.max(state.zoomPulse || 0, 0.45);
+              var pPts = addScore(650);
+              if (events) events.push({ type: 'perfect_flip', x: cx, z: cz, pts: pPts });
             } else if (events) {
               events.push({ type: 'flipper_hit', x: cx, z: cz });
             }
@@ -419,6 +429,7 @@
       if (state.nudgeCooldown > 0) state.nudgeCooldown = Math.max(0, state.nudgeCooldown - rawDt);
       state.shockwave = Math.max(0, state.shockwave - rawDt * 1.6);
       state.camShake = Math.max(0, state.camShake - rawDt * 3.8);
+      state.zoomPulse = Math.max(0, (state.zoomPulse || 0) - rawDt * 2.4);
       state.railFlash = Math.max(0, state.railFlash - rawDt * 2.5);
 
       for (var bi = 0; bi < bumpers.length; bi++) bumpers[bi].flash = Math.max(0, bumpers[bi].flash - rawDt * 4.5);
@@ -1055,6 +1066,8 @@
         railFlash: state.railFlash,
         shockwave: state.shockwave,
         camShake: state.camShake,
+        zoomPulse: state.zoomPulse || 0,
+        combo: state.combo || 0,
         focusZ: focusZ,
         ballInLane: state.balls.some(function (b) { return b.inLane; })
       };
