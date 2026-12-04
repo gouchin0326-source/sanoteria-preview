@@ -95,9 +95,13 @@
           spawnPop(w * 0.5, h * 0.36, '+' + ev.pts.toLocaleString(), '#ffe052', true);
         } else if (ev.type === 'table_grow') {
           spawnRing(sx, sy, 155, '#ffe052', 0.55);
-        } else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost') {
-          spawnBurst(sx, sy, 26, '#ffe052', 340, 0.50);
-          spawnRing(sx, sy, 120, '#58f8ff', 0.40);
+        } else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost' || ev.type === 'luno_ring') {
+          spawnBurst(sx, sy, 26, '#7ddcfa', 340, 0.50);
+          spawnRing(sx, sy, 125, '#ffe052', 0.42);
+        } else if (ev.type === 'yakumo_weak') {
+          spawnBurst(sx, sy, 40, '#ffc777', 400, 0.65);
+          spawnRing(sx, sy, 170, '#fff0a6', 0.55);
+          spawnPop(sx, sy - 16, '+' + ev.pts.toLocaleString(), '#ffc777', true);
         } else if (ev.type === 'spin_tick') {
           spawnBurst(sx, sy, 5, '#58f4ff', 140, 0.22);
         } else if (ev.type === 'warp_portal') {
@@ -399,12 +403,13 @@
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * pa, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 3) 盤面上の月見団子＆滑空モモンガ・コロ＆ライバル/ボスキャラ
+      // 3) 盤面上の月見団子＆CODEX公式5キャスト（ピン・ルノ・トバリ・コマリ・ヤクモ）＆コロ
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       if (RabbitMod) {
+        if (RabbitMod.drawCast) RabbitMod.drawCast(ctx, rs.cast, rs, projFn, nowT);
         if (RabbitMod.drawRivalBoss && rs.mode === 'vs_duel') {
-          RabbitMod.drawRivalBoss(ctx, rs.vs, rs.world, projFn, nowT);
+          RabbitMod.drawRivalBoss(ctx, rs.vs, rs.world, projFn, nowT, rs.cast);
         }
         RabbitMod.drawMochi(ctx, rs.mochi, projFn, nowT);
         RabbitMod.drawRabbit(ctx, rs.rabbit, projFn, nowT, rs.moonCharge || 0, rs.fever > 0.5, rs.world);

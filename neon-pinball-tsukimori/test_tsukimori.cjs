@@ -279,4 +279,34 @@ test('2nd-floor Sky Ramp flight & 2.5s anti-stuck auto-rescue guarantee zero fre
   assert.strictEqual(sawRescue, true, 'ball stuck >= 2.5s must trigger automatic rescue_gust');
 });
 
+// 11) CODEX tsukimori.cast.v1 5体キャスト（ピン・ルノ・トバリ・コマリ・ヤクモ）実動テスト
+test('CODEX tsukimori.cast.v1: 4-state cycle, Luno Crescent Ring & Yakumo open weakpoint', () => {
+  const pb = PhysicsMod.createPinball();
+  assert.strictEqual(pb.state.cast.schema, 'tsukimori.cast.v1');
+  const seenPhases = new Set();
+  for (let i = 0; i < 260; i++) {
+    pb.step(0.03, {});
+    seenPhases.add(pb.state.cast.luno.phase);
+  }
+  assert(seenPhases.has('idle') && seenPhases.has('tell') && seenPhases.has('action') && seenPhases.has('recover'), 'must cycle all 4 tsukimori.cast.v1 states');
+
+  // ルノ三日月リング通過 → luno_ring 発火
+  pb.resetGame();
+  pb.state.time = 4.0; // luno action 窓
+  pb.step(0.016, {});
+  const b1 = pb.state.balls[0];
+  b1.inLane = false; b1.x = pb.state.cast.luno.x; b1.z = pb.state.cast.luno.z; b1.vx = 0; b1.vz = -5;
+  const evL = pb.step(0.016, {});
+  assert(evL.some((e) => e.type === 'luno_ring'), 'passing through active Luno ring must emit luno_ring');
+
+  // ヤクモ弱点開放命中 → yakumo_weak 発火
+  pb.resetGame();
+  pb.setWorld(2); // 皆既月食デュエル (Boss)
+  pb.state.time = 4.2; // yakumo action 窓
+  const b2 = pb.state.balls[0];
+  b2.inLane = false; b2.x = pb.state.vs.paddleX; b2.z = pb.state.vs.paddleZ; b2.vx = 0; b2.vz = -8;
+  const evY = pb.step(0.016, {});
+  assert(evY.some((e) => e.type === 'yakumo_weak'), 'hitting open Yakumo weakpoint must emit yakumo_weak');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

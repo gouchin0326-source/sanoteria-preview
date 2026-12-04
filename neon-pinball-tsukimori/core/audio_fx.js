@@ -16,6 +16,8 @@
     var bgmStep = 0;
     var isFever = false;
     var isGameOver = false;
+    var isBoss = false;
+    var comboLv = 0;
     var worldRoot = 110.0;
     var noiseBuf = null;
 
@@ -81,9 +83,13 @@
       }
       var bFreq = root * Math.pow(2, BASS_PAT[st] / 12);
       tone(bFreq, 0.10, isFever ? 'sawtooth' : 'triangle', isFever ? 0.034 : 0.040, bFreq * 0.98);
-      if (isFever || st % 2 === 0) {
+      if (isFever || st % 2 === 0 || comboLv >= 3) {
         var aFreq = root * Math.pow(2, (ARP_PAT[st] + (isFever ? 24 : 12)) / 12);
-        tone(aFreq, 0.12, isFever ? 'sawtooth' : 'sine', isFever ? 0.022 : 0.020);
+        tone(aFreq, 0.12, isFever || isBoss ? 'sawtooth' : 'sine', isFever ? 0.022 : 0.020);
+      }
+      if ((comboLv >= 4 || isBoss) && st % 4 === 2) {
+        var mFreq = root * Math.pow(2, (ARP_PAT[(st + 4) & 15] + 24) / 12);
+        tone(mFreq, 0.14, 'triangle', 0.018);
       }
     }
 
@@ -94,10 +100,16 @@
       enable: function () { enabled = true; ensure(); startBgm(); },
       disable: function () { enabled = false; stopBgm(); },
       isEnabled: function () { return enabled; },
-      setState: function (fever, gameOver, rootHz) {
+      setState: function (fever, gameOver, rootHz, combo, boss) {
         isFever = !!fever;
         isGameOver = !!gameOver;
         if (rootHz) worldRoot = rootHz;
+        comboLv = combo || 0;
+        isBoss = !!boss;
+      },
+      playLunoRing: function () {
+        tone(659.25, 0.12, 'sine', 0.07, 987.77);
+        tone(987.77, 0.18, 'triangle', 0.06, 1318.51, 0.05);
       },
       playFlipper: function (charged) {
         tone(charged ? 260 : 185, charged ? 0.12 : 0.045, charged ? 'sawtooth' : 'square', 0.05, charged ? 640 : 72);

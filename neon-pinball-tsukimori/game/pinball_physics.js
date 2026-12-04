@@ -86,6 +86,15 @@
     var vs = { active: false, isBoss: false, playerGoals: 0, moonGoals: 0, paddleX: PLAY_CX, paddleZ: -25.4, paddleHalfW: 2.35, paddleFlash: 0, goalFlash: 0 };
     var wind = { active: false, force: 0 };
     var gate = { active: false, x: PLAY_CX, z: -12.0, ang: 0, flash: 0, cd: 0 };
+    // CODEX tsukimori.cast.v1 共通4状態（idle -> tell -> action -> recover）
+    var cast = {
+      schema: 'tsukimori.cast.v1',
+      pin:    { id: 'pin',    phase: 'idle', t: 0, x: -7.8, z: -15.0, tx: -9.4, tz: -17.5 },
+      luno:   { id: 'luno',   phase: 'idle', t: 0, x: -0.9, z: -10.2, r: 2.35, cd: 0, flash: 0 },
+      tobari: { id: 'tobari', phase: 'idle', t: 0 },
+      komari: { id: 'komari', phase: 'idle', t: 0, x: -0.9, z: -11.0, dir: 1 },
+      yakumo: { id: 'yakumo', phase: 'idle', t: 0, open: false, cd: 0, flash: 0 }
+    };
     var bricks = [];
 
     function buildBricks(w) {
@@ -141,6 +150,7 @@
       vs: vs,
       wind: wind,
       gate: gate,
+      cast: cast,
       bricks: bricks
     };
 
@@ -453,6 +463,25 @@
         gate.flash = Math.max(0, gate.flash - rawDt * 3.0);
         gate.cd = Math.max(0, gate.cd - rawDt);
       }
+
+      // CODEX tsukimori.cast.v1 共通4状態サイクル（idle -> tell -> action -> recover）
+      var cyclePhase = function (c, tIdle, tTell, tAct, tRec) {
+        var period = tIdle + tTell + tAct + tRec;
+        var m = ((state.time + (c.offset || 0)) % period + period) % period;
+        c.phase = m < tIdle ? 'idle' : (m < tIdle + tTell ? 'tell' : (m < tIdle + tTell + tAct ? 'action' : 'recover'));
+      };
+      cyclePhase(cast.pin,    2.2, 1.4, 2.8, 0.8);
+      cyclePhase(cast.luno,   2.0, 1.2, 3.6, 0.8);
+      cyclePhase(cast.tobari, 1.8, 1.0, 2.4, 0.8);
+      cyclePhase(cast.komari, 1.2, 1.2, 2.8, 0.6);
+      cyclePhase(cast.yakumo, 2.0, 1.3, 3.0, 0.9);
+      cast.luno.x = PLAY_CX + Math.sin(state.time * 0.72) * 5.2;
+      cast.luno.cd = Math.max(0, cast.luno.cd - rawDt);
+      cast.luno.flash = Math.max(0, cast.luno.flash - rawDt * 3.2);
+      cast.komari.dir = wind.force >= 0 ? 1 : -1;
+      cast.yakumo.open = vs.active && vs.isBoss && cast.yakumo.phase === 'action';
+      cast.yakumo.cd = Math.max(0, cast.yakumo.cd - rawDt);
+      cast.yakumo.flash = Math.max(0, cast.yakumo.flash - rawDt * 3.0);
 
       if (spinner.vel > 1.0) {
         spinner.vel *= Math.exp(-1.8 * rawDt);
@@ -825,6 +854,23 @@
             }
           }
 
+          // CODEX tsukimori.cast.v1：ルノの三日月リング通過（球は奪わず得点チャンス！）＆ヤクモ弱点ひし形命中！
+          if (cast.luno.phase === 'action' && cast.luno.cd <= 0 && Math.hypot(b.x - cast.luno.x, b.z - cast.luno.z) < cast.luno.r) {
+            cast.luno.cd = 0.85;
+            cast.luno.flash = 1.0;
+            state.combo++; state.comboTimer = 3.2;
+            state.feverGauge = Math.min(1, state.feverGauge + 0.14);
+            events.push({ type: 'luno_ring', x: cast.luno.x, z: cast.luno.z, pts: addScore(2500) });
+          }
+          if (cast.yakumo.open && cast.yakumo.cd <= 0 && Math.hypot(b.x - vs.paddleX, b.z - vs.paddleZ) < 2.2) {
+            cast.yakumo.cd = 1.1;
+            cast.yakumo.flash = 1.0;
+            vs.goalFlash = 1.0;
+            state.hitStop = 0.022;
+            state.shockwave = 0.8;
+            events.push({ type: 'yakumo_weak', x: vs.paddleX, z: vs.paddleZ, pts: addScore(4000) });
+          }
+
           // 8〜10連ポップバンパー
           for (var k = 0; k < bumpers.length; k++) {
             var bmp = bumpers[k];
@@ -998,6 +1044,7 @@
         vs: vs,
         wind: wind,
         gate: gate,
+        cast: cast,
         bricks: bricks,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: state.feverGauge,

@@ -598,67 +598,191 @@
     ctx.restore();
   }
 
-  // ライバル「クロ」＆テーマ別本格ボス3体（月食フクロウ皇／カラクリ提灯大将／氷晶ナイト）
-  function drawRivalBoss(ctx, vs, world, projFn, time) {
+  // CODEX tsukimori.cast.v1 準拠：トバリ（石門番）＆ヤクモ（日食ボス・3欠片開放弱点）
+  function drawRivalBoss(ctx, vs, world, projFn, time, cast) {
     if (!vs || !vs.active) return;
     var p = projFn(vs.paddleX, 0.95, vs.paddleZ);
     if (!p) return;
-    var sc = Math.max(0.75, Math.min(1.35, p.s / 21.0));
-    var pat = world ? world.pattern : 1;
+    var sc = Math.max(0.76, Math.min(1.36, p.s / 20.5));
     var hurt = (vs.goalFlash || 0) > 0.05;
-    var flap = Math.sin(time * 9.0) * 0.14 + (vs.paddleFlash || 0) * 0.25;
+    var yk = cast && cast.yakumo;
+    var tb = cast && cast.tobari;
 
     ctx.save();
-    ctx.translate(p.x, p.y - 12 * sc);
+    ctx.translate(p.x, p.y - 13 * sc);
     ctx.scale(sc, sc);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowColor = vs.isBoss ? 'rgba(255, 70, 110, 0.65)' : 'rgba(130, 90, 255, 0.55)';
-    ctx.shadowBlur = 12;
 
-    // 翼／ガード腕
-    for (var s = -1; s <= 1; s += 2) {
-      ctx.save();
-      ctx.scale(s, 1);
-      ctx.rotate(-flap);
-      ctx.fillStyle = vs.isBoss ? (pat === 8 ? '#285e8c' : '#581228') : '#22183a';
-      ctx.strokeStyle = vs.isBoss ? '#ffd858' : '#ff4d88';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(8, 2); ctx.quadraticCurveTo(22, -10, 30, 4); ctx.quadraticCurveTo(20, 12, 8, 9); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-
-    // 胴体・兜（ライバル・クロ／月食フクロウ／提灯大将／氷晶ナイト）
-    ctx.fillStyle = vs.isBoss ? (pat === 8 ? '#18385c' : (pat === 10 ? '#8c1c14' : '#2a0d22')) : '#1b1a30';
-    ctx.strokeStyle = vs.isBoss ? '#ffe052' : '#ff528e';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, vs.isBoss ? 15.5 : 13.0, vs.isBoss ? 13.5 : 11.5, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-
-    // 角・耳・王冠
-    ctx.fillStyle = vs.isBoss ? '#ffe052' : '#ff427a';
-    ctx.beginPath();
-    ctx.moveTo(-11, -9); ctx.lineTo(-15, -21); ctx.lineTo(-4, -12);
-    ctx.lineTo(0, vs.isBoss ? -22 : -14);
-    ctx.lineTo(4, -12); ctx.lineTo(15, -21); ctx.lineTo(11, -9);
-    ctx.closePath(); ctx.fill();
-
-    // 表情（ゴールされると >< 悔しがり、通常は鋭く光るライバルアイ！）
-    ctx.strokeStyle = '#ffe052'; ctx.fillStyle = vs.isBoss ? '#ff5268' : '#7ef8ff'; ctx.lineWidth = 2.0;
-    if (hurt) {
-      ctx.beginPath();
-      ctx.moveTo(-7, -3); ctx.lineTo(-3, 0); ctx.lineTo(-7, 3);
-      ctx.moveTo( 7, -3); ctx.lineTo( 3, 0); ctx.lineTo( 7, 3);
-      ctx.stroke();
+    if (vs.isBoss) {
+      // ヤクモ（BOSS / 04：日食×冠の影 — tell/actionで3つの冠欠片が開き中心のひし形弱点が現れる！）
+      var openAmt = yk ? (yk.phase === 'action' ? 1.0 : (yk.phase === 'tell' ? 0.55 : 0.0)) : 0.0;
+      ctx.shadowColor = 'rgba(255, 199, 119, 0.65)';
+      ctx.shadowBlur = 14;
+      // 3つの黄金冠欠片（予兆で外へ開く！）
+      for (var ci = -1; ci <= 1; ci++) {
+        ctx.save();
+        var ang = ci * (0.42 + openAmt * 0.28);
+        var lift = openAmt * 6.5;
+        ctx.rotate(ang);
+        ctx.fillStyle = '#ffc777'; ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-4.5, -11 - lift); ctx.lineTo(-6, -19 - lift); ctx.lineTo(0, -16 - lift);
+        ctx.lineTo(6, -19 - lift); ctx.lineTo(4.5, -11 - lift); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      // 日食コア本体
+      ctx.fillStyle = '#18142a'; ctx.strokeStyle = '#ffc777'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, 14.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 199, 119, 0.5)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 11.4, 0, Math.PI * 2); ctx.stroke();
+      // 弱点ひし形（action中は眩しく発光！idle時は鋭い日食の目）
+      if (hurt) {
+        ctx.strokeStyle = '#ffe052'; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -3); ctx.lineTo(-2, 0); ctx.lineTo(-6, 3);
+        ctx.moveTo( 6, -3); ctx.lineTo( 2, 0); ctx.lineTo( 6, 3);
+        ctx.stroke();
+      } else if (openAmt > 0.3) {
+        ctx.fillStyle = openAmt > 0.8 ? '#fff0a6' : '#ffc777';
+        ctx.beginPath();
+        ctx.moveTo(0, -8 * openAmt); ctx.lineTo(6.2 * openAmt, 0);
+        ctx.lineTo(0,  8 * openAmt); ctx.lineTo(-6.2 * openAmt, 0);
+        ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffe39c';
+        ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#18142a';
+        ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
     } else {
-      ctx.beginPath(); ctx.ellipse(-5.2, -1, 3.2, 2.2, 0.25, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse( 5.2, -1, 3.2, 2.2, -0.25, 0, Math.PI * 2); ctx.fill();
+      // トバリ（GUARD / 02：黒曜石×石の門番 — 三角翼が開き予兆を出す！）
+      var spread = tb && (tb.phase === 'tell' || tb.phase === 'action') ? 0.28 : 0.08;
+      ctx.shadowColor = 'rgba(198, 162, 250, 0.58)';
+      ctx.shadowBlur = 12;
+      for (var s = -1; s <= 1; s += 2) {
+        ctx.save(); ctx.scale(s, 1); ctx.rotate(-spread - Math.sin(time * 7) * 0.06);
+        ctx.fillStyle = '#382a54'; ctx.strokeStyle = '#c6a2fa'; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(8, -2); ctx.lineTo(22, -13); ctx.lineTo(26, -3); ctx.lineTo(18, 8); ctx.lineTo(8, 5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#2c2242'; ctx.strokeStyle = '#c6a2fa'; ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, -14); ctx.lineTo(11, -5); ctx.lineTo(9, 8); ctx.lineTo(0, 13); ctx.lineTo(-9, 8); ctx.lineTo(-11, -5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = hurt ? '#ffe052' : '#ff9ee8';
+      ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-2, -1); ctx.lineTo(-5, 1); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo( 6, -3); ctx.lineTo( 2, -1); ctx.lineTo( 5, 1); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.arc(-4.8, -1.6, 1.0, 0, Math.PI * 2); ctx.arc(4.8, -1.6, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(2.4, 7); ctx.lineTo(0, 10); ctx.lineTo(-2.4, 7); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
+  }
+
+  // CODEX tsukimori.cast.v1 盤面キャスト描画（ルノ：三日月リング競争／ピン：灯籠案内／コマリ：氷晶よこ風）
+  function drawCast(ctx, cast, rs, projFn, time) {
+    if (!cast) return;
+
+    // 1) ピン（FRIEND / 01：月灯籠×蛍 — 球に触れずスカイランプ入口を二重膨張＋点線でそっと案内！）
+    var pin = cast.pin;
+    if (pin) {
+      var pp = projFn(pin.x, 1.4 + Math.sin(time * 4.2) * 0.25, pin.z);
+      var pt = projFn(pin.tx, 0.8, pin.tz);
+      if (pp) {
+        var swell = pin.phase === 'tell' ? (1.0 + 0.35 * Math.abs(Math.sin(time * 9.0))) : (pin.phase === 'action' ? 1.25 : 0.9);
+        ctx.save();
+        if ((pin.phase === 'tell' || pin.phase === 'action') && pt) {
+          ctx.setLineDash([4, 5]);
+          ctx.strokeStyle = 'rgba(255, 227, 156, 0.58)'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(pp.x, pp.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        var pg = ctx.createRadialGradient(pp.x, pp.y, 1, pp.x, pp.y, 14 * swell);
+        pg.addColorStop(0, 'rgba(255, 245, 195, 0.95)');
+        pg.addColorStop(0.55, 'rgba(255, 227, 156, 0.45)');
+        pg.addColorStop(1, 'rgba(255, 227, 156, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 14 * swell, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff9df';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 4.2 * swell, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 2) ルノ（RIVAL / 01：三日月×月鳥 — tellで二重輪郭予兆、actionで通過高得点の三日月リング展開！）
+    var luno = cast.luno;
+    if (luno) {
+      var lp = projFn(luno.x, 1.35 + Math.sin(time * 5.0) * 0.2, luno.z);
+      if (lp) {
+        var ls = Math.max(0.65, Math.min(1.25, lp.s / 22.0));
+        ctx.save();
+        // 三日月リング（tellは二重輪郭の予兆、actionは輝く通過リング！）
+        if (luno.phase === 'tell' || luno.phase === 'action') {
+          var ringR = luno.r * lp.s * 0.85;
+          ctx.strokeStyle = luno.flash > 0.05 ? '#ffe052' : '#7ddcfa';
+          ctx.lineWidth = luno.phase === 'action' ? 3.0 : 1.6;
+          ctx.globalAlpha = luno.phase === 'action' ? 0.88 : 0.55;
+          ctx.beginPath(); ctx.arc(lp.x, lp.y + 8 * ls, ringR, 0, Math.PI * 2); ctx.stroke();
+          if (luno.phase === 'tell') {
+            ctx.beginPath(); ctx.arc(lp.x, lp.y + 8 * ls, ringR * 1.16, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        // 月鳥ルノ本体（翼・三日月トサカ・爽やかな笑顔）
+        ctx.translate(lp.x, lp.y - 10 * ls);
+        ctx.scale(ls, ls);
+        var wf = (luno.phase === 'tell' || luno.phase === 'action') ? 0.35 : Math.sin(time * 8.0) * 0.14;
+        ctx.shadowColor = 'rgba(125, 220, 250, 0.55)'; ctx.shadowBlur = 10;
+        for (var ws = -1; ws <= 1; ws += 2) {
+          ctx.save(); ctx.scale(ws, 1); ctx.rotate(-wf);
+          ctx.fillStyle = '#6ec8f5'; ctx.strokeStyle = '#dff6ff'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(7, 0); ctx.quadraticCurveTo(18, -14, 23, -6); ctx.quadraticCurveTo(18, 6, 7, 5); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#8ce0ff'; ctx.strokeStyle = '#e4f8ff'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 10.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 金色の三日月トサカ
+        ctx.fillStyle = '#ffe078';
+        ctx.beginPath(); ctx.arc(0, -10.5, 4.2, 0.3 * Math.PI, 1.7 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#18243c';
+        ctx.beginPath(); ctx.arc(-3.6, -1.5, 1.8, 0, Math.PI * 2); ctx.arc(3.6, -1.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffaa44';
+        ctx.beginPath(); ctx.moveTo(-2, 2); ctx.lineTo(2, 2); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 3) コマリ（WIND / 03：氷晶×風の精 — 旋風テーブルで風向を矢羽根で予兆し横風を起こす！）
+    var km = cast.komari;
+    if (km && rs && rs.mode === 'wind_storm') {
+      var kp = projFn(km.x, 1.5, km.z);
+      if (kp) {
+        var ks = Math.max(0.68, Math.min(1.25, kp.s / 22.0));
+        ctx.save();
+        ctx.translate(kp.x, kp.y);
+        ctx.scale(ks, ks);
+        ctx.shadowColor = 'rgba(141, 239, 219, 0.6)'; ctx.shadowBlur = 11;
+        // 氷晶3耳＋ミント色の丸い精霊ボディ＋風尾
+        ctx.fillStyle = '#8defdb'; ctx.strokeStyle = '#e6fff9'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(5, -11); ctx.lineTo(0, -7); ctx.lineTo(-5, -11); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#143036';
+        ctx.beginPath(); ctx.arc(-3.6, -1, 1.8, 0, Math.PI * 2); ctx.arc(3.6, -1, 1.8, 0, Math.PI * 2); ctx.fill();
+        // 風向予兆の矢羽根（音なしでも風の向きが一目で分かる！）
+        var wd = km.dir >= 0 ? 1 : -1;
+        ctx.strokeStyle = '#b8fff0'; ctx.lineWidth = 2.0;
+        for (var ai = 0; ai < 2; ai++) {
+          var ax = wd * (18 + ai * 9 + ((time * 24) % 8));
+          ctx.beginPath();
+          ctx.moveTo(ax - wd * 4, -4); ctx.lineTo(ax, 0); ctx.lineTo(ax - wd * 4, 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
   }
 
   function drawRabbit(ctx, r, projFn, time, moonCharge, isFever, world) {
@@ -670,5 +794,5 @@
     }
   }
 
-  return { drawRabbit: drawRabbit, drawMochi: drawMochi, drawRivalBoss: drawRivalBoss };
+  return { drawRabbit: drawRabbit, drawMochi: drawMochi, drawRivalBoss: drawRivalBoss, drawCast: drawCast };
 }));
