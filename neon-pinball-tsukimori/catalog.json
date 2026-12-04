@@ -1,17 +1,17 @@
 {
   "app": "neon-pinball-tsukimori",
   "title": "TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)",
-  "totalBytes": 303793,
+  "totalBytes": 599775,
   "files": [
     {
       "path": "index.html",
-      "bytes": 13468,
-      "sha256": "a48bee64ec38032a6f85c1f671c6bb40780b034e46c7a0cc180308fe95429668"
+      "bytes": 13792,
+      "sha256": "d03f6abc39efd61c7853ca0eab6ee54478e103e4a9de9be5e957dcfd0bbe29f3"
     },
     {
       "path": "app.js",
-      "bytes": 30367,
-      "sha256": "15961c516051f6e033a64af6ce9d8c57bbc03ab5e4cd5881cf3541865d18ea70"
+      "bytes": 31556,
+      "sha256": "aaa199e0a13a314ab12e1ea2dd2390d86ef9f29046d468a63a1b2b488e8beb80"
     },
     {
       "path": "core/face_pinball.js",
@@ -25,8 +25,8 @@
     },
     {
       "path": "core/save_story.js",
-      "bytes": 26747,
-      "sha256": "a92a058553924f43550cd35027e736c4036d8973c746617c92775d3f571ba4f0"
+      "bytes": 26771,
+      "sha256": "c9a867d8a5dd2749582e325a063cce81c49affbf6dad6e78c02cd57f8eec60a3"
     },
     {
       "path": "game/worlds.js",
@@ -40,13 +40,13 @@
     },
     {
       "path": "gl/char_portraits.js",
-      "bytes": 48161,
-      "sha256": "2a3966d643af55a5b62266205526015a49bc19f106e183dbf80e245c5ef74e1a"
+      "bytes": 51984,
+      "sha256": "10a07d08d6982e41cf1f4d8607575d27f0302b642ce1d606e8fb401805a47252"
     },
     {
       "path": "gl/rabbit_mascot.js",
-      "bytes": 39745,
-      "sha256": "5899544faf02892b1942d658cd513d2c574dd36f86553ba25c713477c02e44f8"
+      "bytes": 40509,
+      "sha256": "573e54b077355dfd9f86c2cda095d6af688afd540af7687ec4c57343915bff66"
     },
     {
       "path": "gl/pinball_shader.js",
@@ -60,8 +60,43 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 33284,
-      "sha256": "af1aceefcb51c9cf2e9890ffd2e20f3659e754d8e59d5214fdc10ee1fb250db1"
+      "bytes": 33558,
+      "sha256": "500e82740c47ecd39a4f01b44afeaf205b129796b2fc9af7ecc35cc5ec999d37"
+    },
+    {
+      "path": "assets/koro_a.webp",
+      "bytes": 30652,
+      "sha256": "d91de9f45873f242aa12631b11883b4525fb85195eccc1f116ba14e67b53cdd1"
+    },
+    {
+      "path": "assets/koro_b.webp",
+      "bytes": 43908,
+      "sha256": "9bdf9185a53daf696ff9dffc01ddc28c42175b9093d653dd276f9cb92c0a9fbe"
+    },
+    {
+      "path": "assets/pin.webp",
+      "bytes": 42352,
+      "sha256": "cb558a3467c489680b7d57a1706e7f59d8afb9d3f834f3b9734d0816d9b4de30"
+    },
+    {
+      "path": "assets/luno.webp",
+      "bytes": 45282,
+      "sha256": "691a320ac3607b686d6c7af66744c8b952e4da26d5a92e2de5edd306db1b0291"
+    },
+    {
+      "path": "assets/tobari.webp",
+      "bytes": 28330,
+      "sha256": "255ed860ce3d86ac73576be4f753e4218f4431f81351b765ced54cd9f4bce176"
+    },
+    {
+      "path": "assets/komari.webp",
+      "bytes": 66576,
+      "sha256": "6cb10fa29da2f603cc90363ae22f72cd2712bbef681dd0916b9f0d0018829c78"
+    },
+    {
+      "path": "assets/yakumo.webp",
+      "bytes": 32484,
+      "sha256": "329573b514b6bdbc8a35a0d1c6eb1538c9b2c51502200007459b565e9dea6ef2"
     }
   ]
 }

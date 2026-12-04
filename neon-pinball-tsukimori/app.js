@@ -11,6 +11,7 @@
   var trialVal = document.getElementById('trialVal');
   var ballDots = document.getElementById('ballDots');
   var worldTag = document.getElementById('worldTag');
+  var btnStyle = document.getElementById('btnStyle');
   var btnMenu = document.getElementById('btnMenu');
   var btnFace = document.getElementById('btnFace');
   var btnAudio = document.getElementById('btnAudio');
@@ -31,9 +32,12 @@
   var btnSettings = document.getElementById('btnSettings');
   var btnSkip = document.getElementById('btnSkip');
   var btnZukanPrev = document.getElementById('btnZukanPrev');
+  var btnZukanStyle = document.getElementById('btnZukanStyle');
   var btnZukanBack = document.getElementById('btnZukanBack');
   var btnZukanNext = document.getElementById('btnZukanNext');
   var settingsModal = document.getElementById('settingsModal');
+  var setStyle = document.getElementById('setStyle');
+  var setStyleVal = document.getElementById('setStyleVal');
   var setSound = document.getElementById('setSound');
   var setSoundVal = document.getElementById('setSoundVal');
   var setNod = document.getElementById('setNod');
@@ -144,6 +148,12 @@
 
   function syncSettingsUI() {
     var s = saveData.settings || {};
+    var ks = (s.koroStyle === 'b') ? 'b' : 'a';
+    if (window.NeonTsukimoriPortraits && window.NeonTsukimoriPortraits.setKoroStyle) {
+      window.NeonTsukimoriPortraits.setKoroStyle(ks);
+    }
+    if (btnStyle) btnStyle.textContent = ks === 'b' ? 'コロB' : 'コロA';
+    if (setStyleVal) setStyleVal.textContent = ks === 'b' ? 'B (アニメRPG)' : 'A (3D立体)';
     if (setSoundVal) setSoundVal.textContent = s.sound !== false ? 'ON' : 'OFF';
     if (setNodVal) setNodVal.textContent = s.nodFlip !== false ? 'ON' : 'OFF';
     if (setHapticsVal) setHapticsVal.textContent = s.haptics !== false ? 'ON' : 'OFF';
@@ -152,6 +162,14 @@
       setSensVal.textContent = v < 0.9 ? '低' : (v > 1.15 ? '高' : '中');
     }
     if (setReset) setReset.textContent = resetConfirm ? '本当にもう一度タップで初期化' : 'セーブデータ初期化';
+  }
+
+  function toggleKoroStyle() {
+    saveData.settings.koroStyle = (saveData.settings.koroStyle === 'b') ? 'a' : 'b';
+    persistSave();
+    syncSettingsUI();
+    if (audio.playTarget) audio.playTarget();
+    haptic('bumper');
   }
 
   function formatTrialTime(sec) {
@@ -321,12 +339,19 @@
     zukanState.talkTimer = 0;
     if (audio.playTarget) audio.playTarget();
   });
+  if (btnStyle) btnStyle.addEventListener('click', function (e) { e.stopPropagation(); toggleKoroStyle(); });
+  if (btnZukanStyle) btnZukanStyle.addEventListener('click', function () {
+    zukanState.idx = 0;
+    zukanState.talkTimer = 1.8;
+    toggleKoroStyle();
+  });
   if (btnZukanBack) btnZukanBack.addEventListener('click', function () { setScreenMode('title'); });
   if (btnSettings) btnSettings.addEventListener('click', function () {
     resetConfirm = false;
     syncSettingsUI();
     settingsModal.classList.add('show');
   });
+  if (setStyle) setStyle.addEventListener('click', function () { toggleKoroStyle(); });
   if (setClose) setClose.addEventListener('click', function () { settingsModal.classList.remove('show'); });
   if (setSound) setSound.addEventListener('click', function () {
     saveData.settings.sound = saveData.settings.sound === false ? true : false;

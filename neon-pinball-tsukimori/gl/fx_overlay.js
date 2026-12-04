@@ -521,6 +521,10 @@
         ctx.beginPath(); ctx.arc(ux, uy, 88 + Math.sin(nowT * 18) * 8, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#7ef8ff'; ctx.lineWidth = 2.0;
         ctx.beginPath(); ctx.arc(ux, uy, 112 - Math.sin(nowT * 18) * 6, 0, Math.PI * 2); ctx.stroke();
+        if (typeof window !== 'undefined' && window.NeonTsukimoriPortraits && window.NeonTsukimoriPortraits.drawUltCutin) {
+          ctx.globalCompositeOperation = 'source-over';
+          window.NeonTsukimoriPortraits.drawUltCutin(ctx, w, h, rs.ultDance, nowT);
+        }
         ctx.restore();
       }
 

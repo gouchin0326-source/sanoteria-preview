@@ -12,7 +12,35 @@
   //   まばたき・視線・口パク・全9種の表情差分を60fps超軽量でリアルタイム合成！
 
   var CACHE = {};
-  var CACHE_SCALE = 2; // 2x スーパーサンプリングで輪郭も線もイラスト並みにくっきり！
+  var CACHE_SCALE = 2; // 2x スーパーサンプリング（フォールバック用）
+  var SPRITE_URLS = {
+    koro_a: 'assets/koro_a.webp',
+    koro_b: 'assets/koro_b.webp',
+    pin:    'assets/pin.webp',
+    luno:   'assets/luno.webp',
+    tobari: 'assets/tobari.webp',
+    komari: 'assets/komari.webp',
+    yakumo: 'assets/yakumo.webp'
+  };
+  var SPRITES = {};
+  var koroStyle = 'a'; // 'a' = 3Dもふもふ立体 / 'b' = 日本RPGアニメ
+
+  function preloadSprites() {
+    if (typeof Image === 'undefined') return;
+    for (var k in SPRITE_URLS) {
+      if (SPRITES[k]) continue;
+      var img = new Image();
+      img.decoding = 'async';
+      img.src = SPRITE_URLS[k];
+      SPRITES[k] = img;
+    }
+  }
+  preloadSprites();
+
+  function setKoroStyle(st) {
+    koroStyle = (st === 'b') ? 'b' : 'a';
+  }
+  function getKoroStyle() { return koroStyle; }
 
   function getCachedPart(key, w, h, ox, oy, drawFn) {
     if (CACHE[key]) return CACHE[key];
@@ -848,7 +876,42 @@
     ctx.restore();
   }
 
-  function drawPortrait(ctx, who, x, y, sc, time, talking, typing, mood, gesture) {
+  function drawSpritePortrait(ctx, key, x, y, sc, time, talking, typing, mood, gesture, facingLeft) {
+    var img = SPRITES[key];
+    if (!img || !img.complete || !(img.naturalWidth > 0)) return false;
+    var breathe = Math.sin(time * 3.1) * 0.022;
+    var hover = Math.sin(time * 2.6 + (key.length * 0.7)) * 5.0;
+    var hop = talking ? Math.abs(Math.sin(time * 7.2)) * (typing ? 11.0 : 5.5) : 0;
+    var sway = Math.sin(time * 2.4) * 0.028 + (talking ? Math.sin(time * 8.5) * 0.032 : 0);
+    var cheerBoost = (gesture === 'cheer' && talking) ? (1.0 + Math.abs(Math.sin(time * 8)) * 0.05) : 1.0;
+    var sz = 216 * sc * cheerBoost;
+
+    ctx.save();
+    ctx.translate(x, y + hover - hop);
+    ctx.rotate(sway);
+    ctx.scale((facingLeft ? -1 : 1) * (1 - breathe * 0.65), 1 + breathe);
+    ctx.drawImage(img, -sz * 0.5, -sz * 0.52, sz, sz);
+
+    // 喋っているときの輝き＆感情オーラ粒子をイラスト上へ重ねて命を吹き込む！
+    if (talking) {
+      var glowCol = (mood === 'menace') ? 'rgba(255, 92, 72, 0.22)' : 'rgba(255, 236, 150, 0.20)';
+      ctx.globalCompositeOperation = 'lighter';
+      var g = ctx.createRadialGradient(0, -sz * 0.06, sz * 0.08, 0, -sz * 0.06, sz * 0.48);
+      g.addColorStop(0, glowCol); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, -sz * 0.06, sz * 0.48, 0, Math.PI * 2); ctx.fill();
+      if (mood === 'excited' || mood === 'happy') {
+        drawStar(ctx, sz * 0.34, -sz * 0.32 + Math.sin(time * 7) * 5, 7 * sc, '#fff29a');
+        drawStar(ctx, -sz * 0.32, -sz * 0.24 - Math.sin(time * 6) * 4, 5 * sc, '#8af8ff');
+      }
+    }
+    ctx.restore();
+    return true;
+  }
+
+  function drawPortrait(ctx, who, x, y, sc, time, talking, typing, mood, gesture, styleOverride) {
+    var key = (who === 'koro') ? ('koro_' + (styleOverride || koroStyle)) : who;
+    if (drawSpritePortrait(ctx, key, x, y, sc, time, talking, typing, mood, gesture, false)) return;
     if (who === 'koro') drawPortraitKoro(ctx, x, y, sc, time, talking, typing, mood, gesture);
     else if (who === 'pin') drawPortraitPin(ctx, x, y, sc, time, talking, typing, mood);
     else if (who === 'luno') drawPortraitLuno(ctx, x, y, sc, time, talking, typing, mood);
@@ -857,12 +920,38 @@
     else if (who === 'yakumo') drawPortraitYakumo(ctx, x, y, sc, time, talking, mood);
   }
 
+  // 必殺技発動中の超ド派手カットイン（商業イラスト版コロが光の帯とともに登場！）
+  function drawUltCutin(ctx, w, h, ultDance, time) {
+    if (!ultDance || ultDance <= 0) return;
+    var key = 'koro_' + koroStyle;
+    var img = SPRITES[key];
+    if (!img || !img.complete || !(img.naturalWidth > 0)) return;
+    var p = Math.min(1, ultDance / 1.15);
+    var alpha = Math.sin(p * Math.PI);
+    var slideX = (1 - Math.min(1, (1 - p) * 4.5)) * 120;
+    var sz = Math.min(w, h) * 0.54;
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.92, alpha * 1.35);
+    // 斜めの黄金カットイン帯
+    ctx.fillStyle = 'rgba(10, 22, 56, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.34); ctx.lineTo(w, h * 0.24);
+    ctx.lineTo(w, h * 0.56); ctx.lineTo(0, h * 0.66); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffe878'; ctx.lineWidth = 3.0; ctx.stroke();
+    ctx.drawImage(img, w * 0.5 - sz * 0.5 + slideX, h * 0.45 - sz * 0.5, sz, sz);
+    ctx.restore();
+  }
+
   function getCacheStats() {
-    return { cachedParts: Object.keys(CACHE).length, scale: CACHE_SCALE };
+    return { cachedParts: Object.keys(CACHE).length, scale: CACHE_SCALE, sprites: Object.keys(SPRITE_URLS).length, koroStyle: koroStyle };
   }
 
   return {
     drawPortrait: drawPortrait,
-    getCacheStats: getCacheStats
+    drawUltCutin: drawUltCutin,
+    setKoroStyle: setKoroStyle,
+    getKoroStyle: getKoroStyle,
+    getCacheStats: getCacheStats,
+    SPRITE_URLS: SPRITE_URLS
   };
 }));

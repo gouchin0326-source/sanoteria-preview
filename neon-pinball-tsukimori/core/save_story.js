@@ -23,7 +23,8 @@
         sound: true,
         nodFlip: true,
         haptics: true,
-        sensitivity: 1.0
+        sensitivity: 1.0,
+        koroStyle: 'a'
       }
     };
   }

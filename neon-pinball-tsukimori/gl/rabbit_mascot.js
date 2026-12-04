@@ -22,6 +22,15 @@
   var LEATHER = '#824724';
   var glideTrail = [];
   var koroTurnX = 0, koroTurnZ = 1, koroTurnPop = 0, koroSpin = 0;
+  var boardKoroImgs = {};
+  if (typeof Image !== 'undefined') {
+    ['a', 'b'].forEach(function (k) {
+      var im = new Image();
+      im.decoding = 'async';
+      im.src = 'assets/koro_' + k + '.webp';
+      boardKoroImgs[k] = im;
+    });
+  }
 
   function worldRgb(col, alpha) {
     if (!col) return 'rgba(110, 235, 255, ' + alpha + ')';
@@ -630,12 +639,24 @@
     ctx.shadowColor = worldRgb(isFever ? moonCol : railCol, isTwin ? 0.75 : 0.48);
     ctx.shadowBlur = isFever ? 16 : 11;
 
-    var st = {
-      time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,
-      turnX: isTwin ? -koroTurnX : koroTurnX, turnZ: koroTurnZ,
-      gait: r.gait || 'glide', isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: false
-    };
-    drawKoroParts(ctx, st);
+    var styleKey = (typeof window !== 'undefined' && window.NeonTsukimoriPortraits && window.NeonTsukimoriPortraits.getKoroStyle)
+      ? window.NeonTsukimoriPortraits.getKoroStyle() : 'a';
+    var kImg = boardKoroImgs[styleKey];
+    if (kImg && kImg.complete && kImg.naturalWidth > 0) {
+      var faceDir = (koroTurnX < -0.15) ? -1 : 1;
+      var kSz = 78;
+      ctx.save();
+      ctx.scale(faceDir, 1);
+      ctx.drawImage(kImg, -kSz * 0.5, -kSz * 0.54, kSz, kSz);
+      ctx.restore();
+    } else {
+      var st = {
+        time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,
+        turnX: isTwin ? -koroTurnX : koroTurnX, turnZ: koroTurnZ,
+        gait: r.gait || 'glide', isTwin: isTwin, isFever: isFever, rank: r.rank || 0, sticker: false
+      };
+      drawKoroParts(ctx, st);
+    }
 
     // 5) 世界の月光リムハイライトをうっすら重ねて盤面と光学的に一体化！
     ctx.shadowBlur = 0;

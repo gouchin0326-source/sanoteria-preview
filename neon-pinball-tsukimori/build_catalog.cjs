@@ -12,7 +12,9 @@ const FILES = [
   'index.html', 'app.js',
   'core/face_pinball.js', 'core/audio_fx.js', 'core/save_story.js',
   'game/worlds.js', 'game/pinball_physics.js',
-  'gl/char_portraits.js', 'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js'
+  'gl/char_portraits.js', 'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js',
+  'assets/koro_a.webp', 'assets/koro_b.webp', 'assets/pin.webp', 'assets/luno.webp',
+  'assets/tobari.webp', 'assets/komari.webp', 'assets/yakumo.webp'
 ];
 
 function build() {
