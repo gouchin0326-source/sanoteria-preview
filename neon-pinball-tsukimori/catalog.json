@@ -1,7 +1,7 @@
 {
   "app": "neon-pinball-tsukimori",
   "title": "TSUKIMORI PINBALL (Full Edition: 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial & Auto-Save)",
-  "totalBytes": 277052,
+  "totalBytes": 287610,
   "files": [
     {
       "path": "index.html",
@@ -25,8 +25,8 @@
     },
     {
       "path": "core/save_story.js",
-      "bytes": 48214,
-      "sha256": "64f8830a1717a240dd00e3f42426cff3a507d1c612e20c40cdffe1bfb54797d5"
+      "bytes": 58772,
+      "sha256": "283b685bbaeff11d538070aa64ac213063c343ce34fee4011b7f3ec3ec8b3e7d"
     },
     {
       "path": "game/worlds.js",
