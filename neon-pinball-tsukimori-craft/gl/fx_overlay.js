@@ -1,0 +1,195 @@
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./table_art_clockwork.js'), require('../core/save_collection.js'));
+  else root.TsukimoriCraftFX = factory(root.TsukimoriCraftTableArt, root.TsukimoriCraftSave);
+}(typeof globalThis === 'object' ? globalThis : this, function (TableArt, SaveMod) {
+  'use strict';
+
+  function createFX(canvas) {
+    var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+    var w = 640, h = 480, dpr = 1;
+    var particles = [], rings = [], pops = [];
+    var shardShower = TableArt && TableArt.createShardShower ? TableArt.createShardShower() : null;
+    var screenFlash = 0;
+
+    function resize(nw, nh) {
+      w = Math.max(1, nw); h = Math.max(1, nh);
+      dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      if (canvas) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    }
+
+    function projectTable(tx, ty, tz, cam) {
+      if (!cam) return null;
+      var dx = tx - cam.cx, dy = ty - cam.cy, dz = tz - cam.cz;
+      var cz = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+      if (cz <= 0.2) return null;
+      var cx = dx * cam.right[0] + dy * cam.right[1] + dz * cam.right[2];
+      var cy = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
+      var scale = (h * cam.fov) / cz;
+      return { x: w * 0.5 + (cx / cz) * h * cam.fov, y: h * 0.5 - (cy / cz) * h * cam.fov, s: scale };
+    }
+
+    function spawnBurst(x, y, count, col, spd, life) {
+      for (var i = 0; i < count; i++) {
+        if (particles.length > 260) particles.shift();
+        var a = Math.random() * Math.PI * 2, v = (0.35 + Math.random() * 0.85) * spd;
+        particles.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, maxLife: life * (0.7 + Math.random() * 0.5), col: col, r: 2.2 + Math.random() * 2.6 });
+      }
+    }
+    function spawnRing(x, y, maxR, col, dur) {
+      if (rings.length > 24) rings.shift();
+      rings.push({ x: x, y: y, r: 10, maxR: maxR, col: col, life: 0, maxLife: dur || 0.42 });
+    }
+    function spawnPop(x, y, text, col, big) {
+      if (pops.length > 14) pops.shift();
+      pops.push({ x: x, y: y, text: text, col: col, big: !!big, life: 0, maxLife: big ? 1.35 : 0.95 });
+    }
+
+    function spawnFromEvents(events, cam) {
+      if (!events || !events.length) return;
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        var pt = (typeof ev.x === 'number' && typeof ev.z === 'number') ? projectTable(ev.x, 0.5, ev.z, cam) : null;
+        var sx = pt ? pt.x : w * 0.5, sy = pt ? pt.y : h * 0.42;
+
+        if (ev.type === 'bumper') {
+          spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.36); spawnRing(sx, sy, 64, '#ffe570', 0.28);
+        } else if (ev.type === 'slingshot' || ev.type === 'post_save') {
+          spawnBurst(sx, sy, 16, '#7af4ff', 230, 0.36); spawnRing(sx, sy, 76, '#7af4ff', 0.32);
+          if (ev.type === 'post_save') spawnPop(sx, sy - 16, '安心セーブ! 🛡' + ev.shield, '#9fe8ff', false);
+        } else if (ev.type === 'perfect_flip') {
+          spawnBurst(sx, sy, 22, '#ffe570', 280, 0.44); spawnPop(sx, sy - 18, '✦ ジャスト返し!!', '#ffe875', false);
+        } else if (ev.type === 'spinner_hit') {
+          spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.34); spawnPop(sx, sy - 14, '✦ 星車輪 回転!!', '#9fe8ff', false);
+        } else if (ev.type === 'cross_ramp') {
+          spawnBurst(sx, sy, 32, '#7af4ff', 320, 0.58); spawnRing(sx, sy, 145, '#7af4ff', 0.48);
+          spawnPop(w * 0.5, h * 0.32, '✦ クロスランプ突入 → 流れ星レール!! ✦', '#9ff6ff', true);
+          screenFlash = Math.max(screenFlash, 0.55);
+        } else if (ev.type === 'magnet_hold') {
+          spawnRing(sx, sy, 120, '#7af4ff', 0.48); spawnPop(sx, sy - 18, '✦ 月光磁石 HOLD!!', '#9fe8ff', false);
+        } else if (ev.type === 'magnet_release') {
+          spawnBurst(sx, sy, 34, '#ffe570', 340, 0.58); spawnRing(sx, sy, 165, '#ffe570', 0.52);
+          spawnPop(w * 0.5, h * 0.30, '✦ 狙い撃ち解放!! 月の扉OPEN!! ✦', '#ffe875', true);
+        } else if (ev.type === 'gauge_full') {
+          spawnBurst(sx, sy, 28, '#ffe570', 300, 0.52); spawnPop(w * 0.5, h * 0.34, '✦ ゲージ満タン！磁石帯電＆扉2回!! ✦', '#ffe875', true);
+        } else if (ev.type === 'keyhole') {
+          spawnBurst(sx, sy, 22, '#ffe052', 260, 0.45); spawnRing(sx, sy, 95, ev.opens >= 2 ? '#ff7ab8' : '#ffe052', 0.42);
+          spawnPop(sx, sy - 16, ev.opens >= 2 ? '✦ ★2鍵穴！扉2回開放!! ✦' : '✦ 月の扉OPEN! ✦', '#ffe875', ev.opens >= 2);
+        } else if (ev.type === 'door_open') {
+          spawnRing(sx, sy, 130, ev.boosted ? '#7af4ff' : '#ffe468', 0.48);
+        } else if (ev.type === 'door_bounce') {
+          spawnBurst(sx, sy, 10, '#ffe896', 170, 0.28);
+        } else if (ev.type === 'drop_bank_clear') {
+          spawnBurst(sx, sy, 36, '#ffe052', 320, 0.62); spawnRing(sx, sy, 150, '#ffe875', 0.52);
+          spawnPop(w * 0.5, h * 0.34, '✦ 3連撃破！流れ星レール＆磁石帯電!! ✦', '#ffe875', true);
+          screenFlash = Math.max(screenFlash, 0.7);
+        } else if (ev.type === 'workshop_in') {
+          spawnBurst(sx, sy, 24, '#66f4ff', 260, 0.48); spawnRing(sx, sy, 110, '#66f4ff', 0.42);
+          if (!ev.quest) spawnPop(w * 0.5, h * 0.36, '月の工房へ！シーソーを渡れ！', '#8cf8ff', false);
+        } else if (ev.type === 'star_rail_in') {
+          spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68); spawnRing(sx, sy, 185, '#ffe85c', 0.58);
+          spawnPop(w * 0.5, h * 0.32, '✦ 流れ星レール突入!! ✦', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.78);
+        } else if (ev.type === 'chance_start') {
+          spawnRing(sx, sy, 160, '#ff78b8', 0.52); spawnPop(w * 0.5, h * 0.30, '✦ チャンスタイム!! ✦', '#ffe868', true);
+        } else if (ev.type === 'altar_lit') {
+          spawnBurst(sx, sy, 68, '#ffe85c', 440, 0.92); spawnBurst(sx, sy, 44, '#70f4ff', 380, 0.85);
+          spawnRing(sx, sy, 280, '#ffe85c', 0.82);
+          spawnPop(w * 0.5, h * 0.21, '✦ 祭壇点灯！ムーンクエスト発動!! ✦', '#fff480', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.42, 42, 1.2);
+        } else if (ev.type === 'near_miss') {
+          spawnBurst(sx, sy, 18, '#7af4ff', 200, 0.38);
+          spawnPop(sx, sy - 14, 'ナイストライ！ +' + (ev.shards || 35) + '✦ 次回扉延長!', '#a8f0ff', false);
+        } else if (ev.type === 'chest_upgrade') {
+          spawnBurst(w * 0.5, h * 0.40, 52, '#ffe85c', 400, 0.82); spawnRing(w * 0.5, h * 0.40, 240, '#ffe85c', 0.72);
+          spawnPop(w * 0.5, h * 0.21, '✦ 宝箱が昇格!! ✦', '#fff480', true); screenFlash = 0.9;
+        } else if (ev.type === 'chest_open') {
+          spawnBurst(w * 0.5, h * 0.42, 64, '#ffe458', 430, 0.90);
+          spawnRing(w * 0.5, h * 0.42, 260, ev.grade === 'gold' ? '#ffe052' : '#7af4ff', 0.78);
+          var lead = ev.items && ev.items[0] ? (ev.items[0].icon + ' ' + ev.items[0].name + ' GET!') : 'お宝 GET!';
+          spawnPop(w * 0.5, h * 0.21, '✦ ' + lead + ' ✦', '#fff280', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.44, ev.grade === 'gold' ? 55 : 28, 1.15);
+        } else if (ev.type === 'quest_step_clear') {
+          spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68); spawnRing(sx, sy, 190, '#ffe85c', 0.55);
+          spawnPop(w * 0.5, h * 0.32, 'クエスト STEP ' + ev.step + '/' + ev.maxSteps + ' 達成! +' + ev.pay + '✦', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.72);
+          if (shardShower) shardShower.spawn(sx, sy, 32, 1.08);
+        } else if (ev.type === 'quest_complete') {
+          spawnBurst(w * 0.5, h * 0.38, 80, '#ffe85c', 480, 1.05); spawnRing(w * 0.5, h * 0.38, 320, '#7af4ff', 0.92);
+          spawnPop(w * 0.5, h * 0.24, '👑 ムーンクエスト達成!! +' + ev.relicShards + '✦ 👑', '#fff690', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.35, 80, 1.35);
+        } else if (ev.type === 'shard_burst') {
+          if (shardShower) shardShower.spawn(sx, sy, ev.big ? 24 : 8, ev.big ? 1.05 : 0.78);
+        }
+      }
+    }
+
+    function render(rs, cam, dt, saveData, shelfState) {
+      if (!ctx) return;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
+
+      if (TableArt && TableArt.renderBoard) TableArt.renderBoard(ctx, rs, projFn, w, h);
+
+      // パーティクル＆リング
+      ctx.globalCompositeOperation = 'lighter';
+      for (var ri = rings.length - 1; ri >= 0; ri--) {
+        var rg = rings[ri]; rg.life += dt;
+        if (rg.life >= rg.maxLife) { rings.splice(ri, 1); continue; }
+        var rp = rg.life / rg.maxLife;
+        ctx.globalAlpha = 1 - rp; ctx.strokeStyle = rg.col; ctx.lineWidth = 3 * (1 - rp) + 1;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r + (rg.maxR - rg.r) * rp, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (var pi = particles.length - 1; pi >= 0; pi--) {
+        var pt = particles[pi]; pt.life += dt;
+        if (pt.life >= pt.maxLife) { particles.splice(pi, 1); continue; }
+        pt.vy += 240 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        ctx.globalAlpha = 1 - pt.life / pt.maxLife; ctx.fillStyle = pt.col;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (screenFlash > 0.01) {
+        ctx.fillStyle = 'rgba(255, 244, 180, ' + (screenFlash * 0.24).toFixed(3) + ')';
+        ctx.fillRect(0, 0, w, h);
+        screenFlash = Math.max(0, screenFlash - dt * 2.4);
+      }
+
+      // ポップアップテキスト
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (var po = pops.length - 1; po >= 0; po--) {
+        var pp = pops[po]; pp.life += dt;
+        if (pp.life >= pp.maxLife) { pops.splice(po, 1); continue; }
+        var pr = pp.life / pp.maxLife;
+        ctx.save();
+        ctx.globalAlpha = pr > 0.72 ? Math.max(0, (1 - pr) / 0.28) : 1;
+        ctx.font = (pp.big ? '900 16px' : '800 12.5px') + ' -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(4, 10, 26, 0.88)';
+        ctx.strokeText(pp.text, pp.x, pp.y - pr * 28);
+        ctx.fillStyle = pp.col;
+        ctx.fillText(pp.text, pp.x, pp.y - pr * 28);
+        ctx.restore();
+      }
+
+      if (shardShower) shardShower.stepAndDraw(ctx, dt, w, h);
+
+      // お宝コレクション棚画面
+      if (shelfState && shelfState.open && SaveMod && SaveMod.renderCollectionShelf) {
+        SaveMod.renderCollectionShelf(ctx, w, h, shelfState, rs.time || 0, saveData);
+      }
+
+      ctx.restore();
+    }
+
+    return { resize: resize, spawnFromEvents: spawnFromEvents, render: render };
+  }
+
+  return { createFX: createFX };
+}));

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>TSUKIMORI CRAFT — 月時計の工房ピンボール</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#050b1c;color:#f3f8ff;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",system-ui,sans-serif;touch-action:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #fxCanvas{pointer-events:none}
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .corner{position:fixed;top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:6px;pointer-events:auto}
+  .corner.left{left:max(12px,env(safe-area-inset-left));flex-direction:column;align-items:flex-start;gap:3px}
+  .corner.right{right:max(10px,env(safe-area-inset-right))}
+  .score{font-size:21px;font-weight:900;letter-spacing:.04em;color:#fff7d6;text-shadow:0 2px 10px rgba(0,0,0,.85);line-height:1.1}
+  .best{font-size:11px;font-weight:800;color:#9fe6ff;letter-spacing:.03em;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+  .dots{display:flex;gap:5px;margin-top:2px}
+  .dot{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff9cc,#ffd040);box-shadow:0 0 8px rgba(255,212,80,.75)}
+  .dot.off{background:rgba(255,255,255,.18);box-shadow:none}
+  .pill{min-height:48px;min-width:48px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,224,132,.36);background:rgba(9,19,44,.76);color:#eaf6ff;font-size:12px;font-weight:900;letter-spacing:.04em;cursor:pointer;backdrop-filter:blur(8px);display:inline-flex;align-items:center;justify-content:center}
+  .pill.on{border-color:#ffe57f;color:#ffe990;background:rgba(36,28,10,.82)}
+  .world-tag{margin-top:4px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,216,120,.42);background:rgba(10,22,48,.78);color:#ffe89c;font-size:11px;font-weight:800;cursor:pointer;pointer-events:auto}
+  .banner{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:16;opacity:0;transition:opacity .22s ease;width:min(92vw,460px)}
+  .banner.show{opacity:1}
+  .banner.clickable{pointer-events:auto;cursor:pointer;padding:18px 20px;border-radius:20px;background:rgba(7,15,36,.92);border:2px solid #ffe478;box-shadow:0 12px 36px rgba(0,0,0,.65)}
+  .banner-title{font-size:clamp(22px,6vw,34px);font-weight:900;letter-spacing:.08em;color:#fff7d0;text-shadow:0 3px 18px rgba(0,0,0,.9)}
+  .banner-sub{margin-top:6px;font-size:13px;font-weight:800;color:#9fe6ff;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+  .title-overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 24%,rgba(26,48,96,.38),rgba(5,11,28,.86) 72%);transition:opacity .25s ease}
+  body:not(.in-title) .title-overlay{opacity:0;pointer-events:none}
+  body.in-title .corner,body.in-shelf .corner{opacity:0;pointer-events:none}
+  .title-emblem{width:64px;height:64px;border-radius:50%;border:2px solid #ffe488;background:radial-gradient(circle at 38% 34%,#fff6c8,#e8b44c 58%,#5a3808);box-shadow:0 0 36px rgba(255,218,108,.55);margin-bottom:14px}
+  .title-logo{margin:0;font-size:clamp(30px,8vw,46px);font-weight:900;letter-spacing:.14em;color:#fff8dc;text-shadow:0 4px 24px rgba(255,210,92,.45)}
+  .title-sub{margin-top:6px;font-size:12.5px;font-weight:800;letter-spacing:.08em;color:#9fe6ff;text-align:center}
+  .title-meta{margin-top:8px;min-height:18px;font-size:11.5px;font-weight:800;color:#ffe588}
+  .menu-stack{margin-top:22px;display:flex;flex-direction:column;gap:10px;width:min(86vw,300px)}
+  .menu-btn{min-height:52px;border-radius:999px;border:1.5px solid rgba(255,224,132,.42);background:rgba(10,22,50,.84);color:#eef8ff;font-size:15px;font-weight:900;letter-spacing:.06em;cursor:pointer;backdrop-filter:blur(8px)}
+  .menu-btn.primary{border-color:#ffe578;background:linear-gradient(135deg,#b57816,#2c4e92);color:#fffbe6;box-shadow:0 8px 26px rgba(255,204,76,.32)}
+  .shelf-controls{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:10px;z-index:26}
+  body.in-shelf .shelf-controls{display:flex}
+  .settings-modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(4,9,22,.78);backdrop-filter:blur(6px)}
+  .settings-modal.open{display:flex}
+  .settings-card{width:min(90vw,340px);padding:20px;border-radius:20px;background:#0b1634;border:1.5px solid rgba(255,224,132,.48);display:flex;flex-direction:column;gap:10px}
+  .settings-title{font-size:16px;font-weight:900;text-align:center;color:#ffe588;margin-bottom:4px}
+  .setting-row{min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eaf6ff;font-size:13px;font-weight:800;cursor:pointer}
+  .face-note{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font-size:10px;color:rgba(190,232,255,.72);pointer-events:none;z-index:12;display:none}
+  body.face-on .face-note{display:block}
+  #camVideo{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body class="in-title">
+  <canvas id="glCanvas" aria-label="TSUKIMORI CRAFT 3D Pinball"></canvas>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <video id="camVideo" playsinline muted></video>
+
+  <div class="hud">
+    <div class="corner left">
+      <div id="scoreVal" class="score">✦ 0</div>
+      <div id="bestVal" class="best">お宝 0/12 · 祭壇 0回</div>
+      <div id="ballDots" class="dots"></div>
+      <button id="themeTag" class="world-tag" type="button">筐体：月時計・真鍮 ▸</button>
+    </div>
+    <div class="corner right">
+      <button id="btnMenu" class="pill" type="button" aria-label="タイトルへ">≡</button>
+      <button id="btnFace" class="pill" type="button">FACE</button>
+      <button id="btnAudio" class="pill" type="button">SOUND</button>
+    </div>
+  </div>
+
+  <div id="banner" class="banner" role="status" aria-live="polite">
+    <div id="bannerTitle" class="banner-title"></div>
+    <div id="bannerSub" class="banner-sub"></div>
+  </div>
+
+  <div id="titleOverlay" class="title-overlay">
+    <div class="title-emblem" aria-hidden="true"></div>
+    <h1 class="title-logo">TSUKIMORI</h1>
+    <div class="title-sub">CRAFT · 1号台「月時計の工房」ギミック特化ピンボール</div>
+    <div id="titleMeta" class="title-meta"></div>
+    <div class="menu-stack">
+      <button id="btnPlay" class="menu-btn primary" type="button">1号台をプレイ！</button>
+      <button id="btnShelf" class="menu-btn" type="button">お宝コレクション棚</button>
+      <button id="btnSettings" class="menu-btn" type="button">せってい</button>
+    </div>
+  </div>
+
+  <div class="shelf-controls">
+    <button id="btnShelfPrev" class="pill" type="button">◀</button>
+    <button id="btnShelfBack" class="pill on" type="button">もどる</button>
+    <button id="btnShelfNext" class="pill" type="button">▶</button>
+  </div>
+
+  <div id="settingsModal" class="settings-modal" role="dialog" aria-label="せってい">
+    <div class="settings-card">
+      <div class="settings-title">せってい</div>
+      <button id="setSound" class="setting-row" type="button">サウンド：ON</button>
+      <button id="setNod" class="setting-row" type="button">顔うなずきフリップ：ON</button>
+      <button id="setHaptics" class="setting-row" type="button">バイブ振動：ON</button>
+      <button id="setSens" class="setting-row" type="button">顔感度：標準 (1.0)</button>
+      <button id="setClear" class="setting-row" type="button">セーブ初期化</button>
+      <button id="setClose" class="setting-row" type="button">とじる</button>
+    </div>
+  </div>
+
+  <div class="face-note">顔操作ON（端末内処理のみ・通信ゼロ・保存ゼロ）</div>
+
+  <script src="./core/save_collection.js"></script>
+  <script src="./core/audio_fx.js"></script>
+  <script src="./core/face_pinball.js"></script>
+  <script src="./game/tables/clockwork_workshop.js"></script>
+  <script src="./game/pinball_core.js"></script>
+  <script src="./gl/pinball_shader.js"></script>
+  <script src="./gl/pinball_renderer.js"></script>
+  <script src="./gl/table_art_clockwork.js"></script>
+  <script src="./gl/fx_overlay.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

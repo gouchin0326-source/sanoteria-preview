@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const CoreMod = require('./game/pinball_core.js');
+const Table1 = require('./game/tables/clockwork_workshop.js');
+const SaveMod = require('./core/save_collection.js');
+const { calcCamera } = require('./gl/pinball_renderer.js');
+const TableArt = require('./gl/table_art_clockwork.js');
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`PASS [${passed}] ${name}`);
+}
+
+// 1) 帯A+ 予算・画像0KB・単一WebGL2・CSP検証
+test('Band A+ budget (<=200KB, 0KB images), single WebGL2 context & connect-src none', () => {
+  const budget = JSON.parse(fs.readFileSync(path.join(__dirname, 'budget.json'), 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
+  assert.strictEqual(budget.band, 'A+');
+  assert.strictEqual(catalog.imageBytes, 0, 'Craft version must have 0 image bytes');
+  assert(catalog.totalBytes <= budget.limits.maxTotalBytes, `totalBytes ${catalog.totalBytes} > ${budget.limits.maxTotalBytes}`);
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert(html.includes("connect-src 'none'"), 'index.html must enforce connect-src none');
+  assert(html.includes('min-height:48px'), 'touch controls must be >= 48dp');
+});
+
+// 2) 固定フルテーブルカメラ（縦スマホ360x640/390x844 & PC1280x720で下フリッパー・中央バンパー常時表示）
+test('Fixed full-table camera frames flippers & center bumper on portrait and desktop', () => {
+  const projY = (w, h, z) => {
+    const cam = calcCamera(w, h, { time: 0, chanceZoom: 0 }, 0);
+    const dx = -0.9 - cam.cx, dy = 0 - cam.cy, dz = z - cam.cz;
+    const cz = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+    const cy = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
+    return 0.5 - (cam.fov / cz) * cy;
+  };
+  for (const [w, h] of [[360, 640], [390, 844], [1280, 720]]) {
+    const yTop = projY(w, h, -32.0);
+    const yFlip = projY(w, h, 15.2);
+    const yBot = projY(w, h, 20.2);
+    assert(yTop > 0.02 && yFlip < 0.92 && yBot < 0.98, `${w}x${h} framing out of bounds: top=${yTop}, flip=${yFlip}, bot=${yBot}`);
+  }
+});
+
+// 3) 放置ドレインで全3玉終了（gameOver保証）
+test('Hands-off play drains all 3 balls cleanly to gameOver', () => {
+  const pb = CoreMod.createPinball(Table1);
+  pb.setSeed(11);
+  pb.resetGame();
+  pb.launchPlunger(0.9, []);
+  for (let i = 0; i < 3500 && !pb.state.gameOver; i++) {
+    pb.step(0.03, {});
+    if (pb.state.balls.some((b) => b.inLane)) pb.launchPlunger(0.9, []);
+  }
+  assert.strictEqual(pb.state.gameOver, true, 'hands-off play must end cleanly');
+});
+
+// 4) 新規物理ギミック検証（物理スピナー回転・二層クロスランプ→流れ星レール直結・月光の磁石ロック＆解放）
+test('New Table 1 physical gimmicks: Spinner ticks, Cross-Ramp to Star Rail, Moon Magnet Hold & Release', () => {
+  const pb = CoreMod.createPinball(Table1);
+  pb.setSeed(55);
+  pb.resetGame();
+  const tb = pb.state.table;
+
+  // A) 物理スピナー（星車輪）
+  const b = pb.state.balls[0];
+  b.inLane = false; b.x = tb.spinner.x; b.z = tb.spinner.z; b.vx = 0; b.vz = -26.0;
+  let spinTicks = 0;
+  for (let i = 0; i < 30; i++) {
+    const evs = pb.step(0.03, { left: true });
+    spinTicks += evs.filter((e) => e.type === 'spinner_tick').length;
+  }
+  assert(spinTicks >= 2, `Spinner must emit multiple ticks from ball speed, got ${spinTicks}`);
+
+  // B) 二層真鍮クロスランプ → 上空飛行 → 流れ星レール直結！
+  pb.resetGame();
+  const b2 = pb.state.balls[0];
+  b2.inLane = false; b2.x = tb.crossRamp.entryX; b2.z = tb.crossRamp.entryZ; b2.vx = 0; b2.vz = -20.0;
+  let sawRamp = false, sawStarRail = false;
+  for (let i = 0; i < 50; i++) {
+    const evs = pb.step(0.03, { left: true });
+    if (evs.some((e) => e.type === 'cross_ramp')) sawRamp = true;
+    if (evs.some((e) => e.type === 'star_rail_in')) sawStarRail = true;
+  }
+  assert.strictEqual(sawRamp, true, 'Fast upward shot at cross-ramp entry must launch onto elevated cross-ramp');
+  assert.strictEqual(sawStarRail, true, 'Cross-ramp must feed directly into Star Rail');
+
+  // C) 月光の磁石ロック → 0.62s吸着 → 月の扉開放＆狙い撃ち解放
+  pb.resetGame();
+  const b3 = pb.state.balls[0];
+  b3.inLane = false; b3.x = pb.state.table.magnet.x; b3.z = pb.state.table.magnet.z; b3.vx = 0; b3.vz = -4;
+  let sawHold = false, sawRel = false;
+  for (let i = 0; i < 45; i++) {
+    const evs = pb.step(0.03, { left: true });
+    if (evs.some((e) => e.type === 'magnet_hold')) sawHold = true;
+    if (evs.some((e) => e.type === 'magnet_release')) sawRel = true;
+  }
+  assert.strictEqual(sawHold, true, 'Armed Moon Magnet must hold entering ball');
+  assert.strictEqual(sawRel, true, 'Moon Magnet must release ball after hold and open Moon Doors');
+  assert(pb.state.table.doors.angle > 0.3, 'Magnet release must open Moon Doors');
+});
+
+// 5) 決定論物理テスト（閉扉反発・シーソー重み傾き・回転歯車祭壇IN＆外れ＋扉延長・金の棚縁揺れ）
+test('Deterministic physics: Closed Door bounce, Seesaw weight tilt, Gear Altar IN vs Near-Miss, Gold Shelf Rim Wobble', () => {
+  // 閉扉反発
+  const pb1 = CoreMod.createPinball(Table1);
+  pb1.setSeed(42); pb1.resetGame();
+  const b1 = pb1.state.balls[0];
+  b1.inLane = false; b1.x = -3.8; b1.z = -14.8; b1.vx = 0; b1.vz = 14.0;
+  let bounced = false;
+  for (let i = 0; i < 12; i++) if (pb1.step(0.016, { left: true }).some((e) => e.type === 'door_bounce')) bounced = true;
+  assert.strictEqual(bounced, true, 'Closed Moon Door must physically bounce ball');
+
+  // シーソー重み傾き
+  const pb2 = CoreMod.createPinball(Table1);
+  pb2.setSeed(77); pb2.resetGame();
+  const b2 = pb2.state.balls[0];
+  b2.inLane = false; b2.x = 0.8; b2.z = -13.4; b2.vx = 2.0; b2.vz = 4.0;
+  pb2.tableApi.enterWorkshop(b2, false, []);
+  let maxTilt = 0;
+  for (let i = 0; i < 35; i++) {
+    pb2.step(0.016, { left: true });
+    if (pb2.state.table.workshop.seesawAngle > maxTilt) maxTilt = pb2.state.table.workshop.seesawAngle;
+  }
+  assert(maxTilt > 0.04, `Seesaw must tilt under ball weight, got ${maxTilt}`);
+
+  // 回転歯車：祭壇IN
+  const pbIn = CoreMod.createPinball(Table1);
+  pbIn.setSeed(7); pbIn.resetGame();
+  const bIn = pbIn.state.balls[0]; bIn.inLane = false;
+  pbIn.tableApi.enterWorkshop(bIn, true, []);
+  const wsIn = pbIn.state.table.workshop;
+  wsIn.phase = 'gear'; wsIn.t = 0.5; wsIn.gearAngle = 0;
+  wsIn.wx = -0.9 + 2.02; wsIn.wz = -6.8; wsIn.wvx = 0; wsIn.wvz = 1.0;
+  let sawAltar = false;
+  for (let i = 0; i < 80; i++) if (pbIn.step(0.016, { left: true }).some((e) => e.type === 'altar_lit')) { sawAltar = true; break; }
+  assert.strictEqual(sawAltar, true, 'Altar pocket must trigger altar_lit');
+
+  // 回転歯車：外れ→ナイストライ＋扉延長
+  const pbMiss = CoreMod.createPinball(Table1);
+  pbMiss.setSeed(7); pbMiss.resetGame();
+  const bMiss = pbMiss.state.balls[0]; bMiss.inLane = false;
+  pbMiss.tableApi.enterWorkshop(bMiss, true, []);
+  const wsMiss = pbMiss.state.table.workshop;
+  wsMiss.phase = 'gear'; wsMiss.t = 0.5; wsMiss.gearAngle = 0;
+  const oppAng = (2 * Math.PI * 2) / 5;
+  wsMiss.wx = -0.9 + Math.cos(oppAng) * 2.02; wsMiss.wz = -6.8 + Math.sin(oppAng) * 2.02; wsMiss.wvx = 0; wsMiss.wvz = 0;
+  let sawMiss = false;
+  for (let i = 0; i < 120; i++) if (pbMiss.step(0.016, { left: true }).some((e) => e.type === 'near_miss')) { sawMiss = true; break; }
+  assert.strictEqual(sawMiss, true, 'Non-altar pocket must trigger near_miss');
+  assert(pbMiss.state.table.nearMissBoost > 0, 'Near-miss must boost next Moon Door open duration');
+});
+
+// 6) 通しテスト：縁揺れ → スロー＋一時ズーム → 結果の溜め → 宝箱開封 → お宝棚登録 → 固定カメラ完全復帰
+test('End-to-end Chance Time: Rim Wobble -> SlowMo + Temporary Zoom -> Result Hold -> Chest Open -> Treasure Shelf Save -> Fixed Camera Restore', () => {
+  const pb = CoreMod.createPinball(Table1);
+  pb.setSeed(2026); pb.resetGame();
+  const baseCam = calcCamera(390, 844, pb.getRenderState(), 0);
+  pb.tableApi.startTreasureShelf([], 10.2);
+  pb.state.table.treasureShelf.bx = 1.2;
+  pb.state.table.treasureShelf.bvx = 1.8;
+
+  let sawSlow = false, sawZoom = false, sawHold = false, chestEv = null;
+  for (let i = 0; i < 320; i++) {
+    const evs = pb.step(0.025, { left: true });
+    const rs = pb.getRenderState();
+    if (rs.slowMo > 0.2) sawSlow = true;
+    if (rs.chanceZoom > 0.3) sawZoom = true;
+    if (pb.state.table.treasureShelf.phase === 'hold') sawHold = true;
+    const found = evs.find((e) => e.type === 'chest_open');
+    if (found) chestEv = found;
+  }
+  assert.strictEqual(sawSlow, true);
+  assert.strictEqual(sawZoom, true);
+  assert.strictEqual(sawHold, true);
+  assert(chestEv && chestEv.items && chestEv.items.length >= 1);
+
+  const store = SaveMod.createSaveStore({ _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = v; }, removeItem(k) { delete this._m[k]; } });
+  const sd = store.load();
+  SaveMod.registerItems(sd, chestEv.items);
+  store.save(sd);
+  assert(SaveMod.getCollectionStats(store.load()).owned >= 1, 'Treasures must persist to Collection Shelf');
+
+  for (let i = 0; i < 80; i++) pb.step(0.03, { left: true });
+  const afterRs = pb.getRenderState();
+  assert.strictEqual(afterRs.chanceZoom, 0, 'chanceZoom must return to 0');
+  const afterCam = calcCamera(390, 844, afterRs, 0);
+  assert(Math.abs(afterCam.cy - baseCam.cy) < 1e-4 && Math.abs(afterCam.fov - baseCam.fov) < 1e-4);
+});
+
+// 7) 3種筐体デザイン＆脱ギャンブル禁止語0件チェック
+test('3 ornate cabinet themes & zero gambling terms in all user-visible files', () => {
+  assert.strictEqual(TableArt.THEMES.length, 3);
+  assert.strictEqual(TableArt.THEMES[1].label, '星祭りの金時計');
+  const files = ['index.html', 'app.js', 'core/save_collection.js', 'core/audio_fx.js', 'game/pinball_core.js', 'game/tables/clockwork_workshop.js', 'gl/table_art_clockwork.js', 'gl/fx_overlay.js'];
+  const forbidden = /(羽根モノ|大当たり|V入賞|メダル|激アツ|ルーレット|ラウンド|GRAND JACKPOT|16R|7R|3R|BIG BONUS|V-CHANCE|V IN|チャッカー|役物|大羽根|SPルート|🪙)/;
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(__dirname, rel), 'utf8').replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const m = src.match(forbidden);
+    assert(!m, `Forbidden term "${m && m[0]}" found in ${rel}`);
+  }
+});
+
+console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

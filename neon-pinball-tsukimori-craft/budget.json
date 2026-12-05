@@ -1,0 +1,13 @@
+{
+  "app": "neon-pinball-tsukimori-craft",
+  "band": "A+",
+  "description": "Band A+: Character-free, gimmick-focused pinball craft (0 KB images, pure code WebGL2 + 2D overlay, modular per-table architecture)",
+  "limits": {
+    "maxTotalBytes": 204800,
+    "maxImageBytes": 0,
+    "maxWebGLContexts": 1,
+    "targetFrameMs": 16.6,
+    "minTouchDp": 48,
+    "connectSrc": "none"
+  }
+}

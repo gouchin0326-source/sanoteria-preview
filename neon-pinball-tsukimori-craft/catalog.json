@@ -1,0 +1,69 @@
+{
+  "app": "neon-pinball-tsukimori-craft",
+  "band": "A+",
+  "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
+  "totalBytes": 195892,
+  "imageBytes": 0,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 8878,
+      "sha256": "8d59c20982169e1050b413e8dea1c89675121912aa0e550d51ba35e4b9ee0ef7"
+    },
+    {
+      "path": "app.js",
+      "bytes": 19522,
+      "sha256": "9d07d43cb3bdbf2c848728ee66afa3bc56523363149a11532438161c6f3fa964"
+    },
+    {
+      "path": "budget.json",
+      "bytes": 385,
+      "sha256": "67aec80cffb915dd8f7585ef18a4fd46d834970de7652950d2c400bbf36b445f"
+    },
+    {
+      "path": "core/audio_fx.js",
+      "bytes": 7982,
+      "sha256": "93101270c3c8252cdf95eb0b1d7b109db24ad87a0935c64a063f55ec2dc9e437"
+    },
+    {
+      "path": "core/face_pinball.js",
+      "bytes": 7919,
+      "sha256": "1db72ef571c983156e8a4eb1563da908b688952fdb90025215a4c7a78eebcf5d"
+    },
+    {
+      "path": "core/save_collection.js",
+      "bytes": 10680,
+      "sha256": "13854532e63fa8f979a7bb635aec6229c53d5543bfef2ec97061fddfb4458294"
+    },
+    {
+      "path": "game/pinball_core.js",
+      "bytes": 20901,
+      "sha256": "95107ff8ecfb4546cf8aaf56e40d5098550b4b00e552b47d257262ee88c35fe2"
+    },
+    {
+      "path": "game/tables/clockwork_workshop.js",
+      "bytes": 38344,
+      "sha256": "f33e1a504d6c0f6d6f6e4d290be8894095c722b4d83a9c34d4c85d829c93606d"
+    },
+    {
+      "path": "gl/pinball_shader.js",
+      "bytes": 22580,
+      "sha256": "4e3e5d00bd76aad807414899e7910b85f92fe2185c80ae1a0aab5a8b552f3972"
+    },
+    {
+      "path": "gl/pinball_renderer.js",
+      "bytes": 15247,
+      "sha256": "86ad63aa6d068e35e5419385917e78f9078c94865b33e426f874313900ce84af"
+    },
+    {
+      "path": "gl/table_art_clockwork.js",
+      "bytes": 32301,
+      "sha256": "305bbd3b17427891ccbcc1f148cac114357b37469c45dcc920d2919e785113d0"
+    },
+    {
+      "path": "gl/fx_overlay.js",
+      "bytes": 11153,
+      "sha256": "10e0606e9a9bef40a2f21ecc2240409664344b43f67e037d0043e49fa8c943d2"
+    }
+  ]
+}
