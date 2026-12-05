@@ -893,17 +893,24 @@
     ctx.rotate(sway);
     ctx.scale((facingLeft ? -1 : 1) * (1 - breathe * 0.65), 1 + breathe);
     if (key === 'koro_3d') {
-      // 帯B制作時ベイク3Dアトラス：表情・まばたき・ずかん360°ターンテーブル連動！
+      // 帯B制作時ベイク256px高精細3Dアトラス：とことこ歩き・表情・まばたき・360°回転対応！
       var fIdx = 0;
-      if (typeof gesture === 'number') {
+      if (gesture === 'walk') {
+        fIdx = 4 + (Math.floor(time * 9.0) % 4);
+      } else if (gesture === 'spin') {
+        var spSeq = [8, 9, 10, 11];
+        fIdx = spSeq[Math.floor(time * 6.5) % 4];
+      } else if (typeof gesture === 'number') {
         fIdx = ((gesture % 12) + 12) % 12;
       } else if (gesture === 'cheer' || mood === 'excited') {
-        fIdx = (Math.sin(time * 6) > 0.3) ? 7 : 0;
+        fIdx = (Math.sin(time * 6) > 0.35) ? 3 : 0;
       } else if (mood === 'surprised' || mood === 'panic') {
-        fIdx = 6;
+        fIdx = 2;
       } else if ((time % 3.5) > 3.34) {
         fIdx = 1; // にっこりまばたき
       }
+      ctx.imageSmoothingEnabled = true;
+      if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
       var cw = img.naturalWidth / ATLAS_COLS, ch = img.naturalHeight / ATLAS_ROWS;
       ctx.drawImage(img, (fIdx % ATLAS_COLS) * cw, Math.floor(fIdx / ATLAS_COLS) * ch, cw, ch, -sz * 0.5, -sz * 0.52, sz, sz);
     } else {
@@ -963,7 +970,7 @@
     ctx.lineTo(w, h * 0.56); ctx.lineTo(0, h * 0.66); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#ffe878'; ctx.lineWidth = 3.0; ctx.stroke();
     if (key === 'koro_3d') {
-      var ultF = (p > 0.5) ? 7 : 8; // お返し発射 → 必殺スピン
+      var ultF = (p > 0.5) ? 3 : 8; // お返し発射(3) → 必殺スピン(8)
       var cw = img.naturalWidth / ATLAS_COLS, ch = img.naturalHeight / ATLAS_ROWS;
       ctx.drawImage(img, (ultF % ATLAS_COLS) * cw, Math.floor(ultF / ATLAS_COLS) * ch, cw, ch, w * 0.5 - sz * 0.5 + slideX, h * 0.45 - sz * 0.5, sz, sz);
     } else {

@@ -648,30 +648,50 @@
     var kImg = boardKoroImgs[styleKey] || boardKoroImgs['3d'] || boardKoroImgs['a'];
     if (kImg && kImg.complete && kImg.naturalWidth > 0) {
       if (styleKey === '3d' && kImg === boardKoroImgs['3d']) {
-        // 帯B主力：PC制作時ベイク12コマ高精細3D（0msコンパイル・1.2MB VRAM・本物の3D角度＆アクション切替！）
+        // 帯B主力：256px高精細ベイク3Dアトラス（4コマとことこ歩行＋ズサーッ＋お返し＋360°必殺ダンス！）
+        var speed2D = Math.hypot(vx, r.vz || 0);
+        var isWalking = !dancing && !catching && !((r.flickFlash || 0) > 0.14) && speed2D > 0.35;
         var frameIdx = 0;
+        var mirrorX = 1;
+        var wStep = 0;
         if (dancing) {
           var ultSeq = [8, 9, 10, 11];
           frameIdx = ultSeq[Math.floor(time * 8.5) % 4];
         } else if (catching) {
-          frameIdx = 6; // ズサーッ！銀玉キャッチ
+          frameIdx = 2; // ズサーッ！銀玉キャッチ
         } else if ((r.flickFlash || 0) > 0.14) {
-          frameIdx = 7; // お返し!!銀玉発射
-        } else if (koroTurnX > 0.28) {
-          frameIdx = 2; // 3D右向き滑空
-        } else if (koroTurnX < -0.28) {
-          frameIdx = 3; // 3D左向き滑空
-        } else if (Math.abs(vx) > 2.2) {
-          frameIdx = (Math.sin((r.runPhase || 0) * 1.4) >= 0) ? 4 : 5; // かけっこステップA/B
+          frameIdx = 3; // お返し!!銀玉発射
+        } else if (isWalking) {
+          // アニメーションのように「とことこ」4コマ歩行サイクル（歩幅＆足上げ連動！）
+          var walkHz = Math.max(7.2, Math.min(13.5, 6.2 + speed2D * 0.95));
+          wStep = Math.floor(time * walkHz) % 4;
+          frameIdx = 4 + wStep;
+          mirrorX = (vx < -0.25 || (Math.abs(vx) <= 0.25 && koroTurnX < -0.15)) ? -1 : 1;
         } else if ((time % 3.4) > 3.24) {
           frameIdx = 1; // にっこりまばたき(^ ^)
         }
+
+        // とことこ着地コマ（0・2）で足元に小さな「ぽふっ」砂煙！
+        if (isWalking && (wStep === 0 || wStep === 2)) {
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = 'rgba(220, 248, 255, 0.52)';
+          var puffX = -mirrorX * 15;
+          ctx.beginPath(); ctx.arc(puffX, 24, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(puffX - mirrorX * 7, 21, 3.0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
         var cw = kImg.naturalWidth / 4, ch = kImg.naturalHeight / 3;
         var sx3 = (frameIdx % 4) * cw, sy3 = Math.floor(frameIdx / 4) * ch;
-        var kSz3 = 86;
-        // 必殺ダンス時は本物の3D背面コマ(10)へ切り替わるため、2D回転を打ち消して立体回転を見せる！
+        var kSz3 = 90;
         ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
+        // 歩行・必殺ダンス時は過度な2D傾きを抑えて256pxベイク3Dのくっきり輪郭を活かす！
         if (dancing) ctx.rotate(-danceAng * 0.85);
+        else if (isWalking) ctx.rotate(-(bank + waddle) * 0.65);
+        ctx.scale(mirrorX, 1);
         ctx.drawImage(kImg, sx3, sy3, cw, ch, -kSz3 * 0.5, -kSz3 * 0.54, kSz3, kSz3);
         ctx.restore();
       } else {

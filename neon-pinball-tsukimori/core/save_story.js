@@ -466,9 +466,9 @@
     spG.addColorStop(0, sp.col + '42'); spG.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = spG; ctx.beginPath(); ctx.arc(w * 0.5, cy, 150 * sc, 0, Math.PI * 2); ctx.fill();
 
-    // キャラを大きく中央描画（3Dコロはタップで360°回転＆アクション鑑賞！）
-    var koroPoseSeq = [0, 2, 9, 10, 11, 3, 6, 7];
-    var koroPoseLabels = ['正面', '右滑空', '横スピン', '背面・三日月尻尾', '逆スピン', '左滑空', 'ズサーッ!', 'お返し!!'];
+    // キャラを大きく中央描画（3Dコロはタップで「とことこ歩き・背面・ズサーッ・お返し・360°スピン」切替！）
+    var koroPoseSeq = ['walk', 0, 10, 2, 3, 'spin'];
+    var koroPoseLabels = ['とことこ歩き!', '正面', '背面・三日月尻尾', 'ズサーッ!', 'お返し!!', '360°必殺スピン'];
     var curStyle = (PortraitsMod && PortraitsMod.getKoroStyle) ? PortraitsMod.getKoroStyle() : '3d';
     var isKoro3D = (item.id === 'koro' && curStyle === '3d');
     var zPose = isKoro3D ? koroPoseSeq[(zukanState.quoteIdx || 0) % koroPoseSeq.length] : 'cheer';
@@ -479,7 +479,7 @@
     ctx.fillStyle = '#ffe27a';
     ctx.font = '900 13px system-ui, sans-serif';
     var zHint = isKoro3D
-      ? ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで360°回転 (' + koroPoseLabels[(zukanState.quoteIdx || 0) % koroPoseLabels.length] + ')')
+      ? ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで切替 (' + koroPoseLabels[(zukanState.quoteIdx || 0) % koroPoseLabels.length] + ')')
       : ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで喋る！');
     ctx.fillText(zHint, w * 0.5, Math.max(36, h * 0.08));
 

@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori",
   "band": "B",
   "title": "TSUKIMORI PINBALL (Band B: PC-Baked 12-Pose 3D Koro, 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial)",
-  "totalBytes": 691149,
+  "totalBytes": 796597,
   "files": [
     {
       "path": "index.html",
@@ -17,7 +17,7 @@
     {
       "path": "budget.json",
       "bytes": 835,
-      "sha256": "91c6274780106b31be33ec4dbad3f5f47d59440eff7f967d775bb675cf785b26"
+      "sha256": "741da503cc458d75dbdf5ff7be1faa1fc9b157bbc6150c6a616266a006758fcd"
     },
     {
       "path": "core/face_pinball.js",
@@ -31,8 +31,8 @@
     },
     {
       "path": "core/save_story.js",
-      "bytes": 27496,
-      "sha256": "15468f2721af02651c25811e3551373f2df9de7ed6e118e5952050d0ed607ac9"
+      "bytes": 27531,
+      "sha256": "308df3bf89c4121cee4cf0b1f733ab34985a6e195cdd57e3ee0e0f5b260fd5a1"
     },
     {
       "path": "game/worlds.js",
@@ -46,13 +46,13 @@
     },
     {
       "path": "gl/char_portraits.js",
-      "bytes": 53698,
-      "sha256": "9545a4cf730f94be979f59c4b7e6d94dae2ba0c79e370d67d3c0d4e82bb5b05b"
+      "bytes": 54042,
+      "sha256": "238ec1e494c23ae80dca034bea7031bd91a676d344ce8e208a229eda6b095a28"
     },
     {
       "path": "gl/rabbit_mascot.js",
-      "bytes": 42180,
-      "sha256": "7c83edaef55a8a1ef76fe2cb5f3e5fdf9e69aafad9e700f3eca681e1280894ab"
+      "bytes": 43163,
+      "sha256": "05af8853b013e9b48e87ca56049841a29c49341db3e5cd30b925a079bf26791a"
     },
     {
       "path": "gl/pinball_shader.js",
@@ -71,8 +71,8 @@
     },
     {
       "path": "assets/koro_3d_atlas.webp",
-      "bytes": 84768,
-      "sha256": "4b41b4816a40d5a42ca99d1e52829c3e89bf3f23e3399087a36ec132efe968e8"
+      "bytes": 188854,
+      "sha256": "c47de4ebd74df44b773213c099048d9612375b3977915baa2c627aff451ea94c"
     },
     {
       "path": "assets/koro_a.webp",
