@@ -339,6 +339,101 @@
       }
     }
 
+    // 1b) ★実機ピンボール象徴：床埋め込み点滅矢印インサートライト（狙い目5レーン＋中央倍率メダリオン！）
+    function drawInsertArrow(tx, tz, ang, col, lit, pulseSpeed) {
+      var ip = projFn(tx, 0.08, tz);
+      if (!ip) return;
+      var sz = Math.max(6, ip.s * 0.85);
+      var glow = lit ? (0.55 + 0.45 * Math.sin(nowT * (pulseSpeed || 7.5))) : 0.16;
+      ctx.save();
+      ctx.translate(ip.x, ip.y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.72, sz * 0.65); ctx.lineTo(0, sz * 0.32); ctx.lineTo(-sz * 0.72, sz * 0.65);
+      ctx.closePath();
+      ctx.fillStyle = lit ? col : 'rgba(255,255,255,0.08)';
+      ctx.globalAlpha = glow;
+      ctx.fill();
+      ctx.globalAlpha = lit ? 0.92 : 0.25;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lit ? 1.5 : 0.9;
+      ctx.stroke();
+      ctx.restore();
+    }
+    var doorIsOpen = !!(tb.doors && tb.doors.angle > 0.25);
+    // 左オービット＆スピナー誘導（シアン）
+    drawInsertArrow(-8.9, 1.8, -0.08, '#5ef2ff', true, 5.5);
+    drawInsertArrow(-8.9, -5.2, -0.08, '#5ef2ff', tb.orbits && tb.orbits.flashL > 0 || true, 6.5);
+    // 左奥クロスランプ誘導（ゴールド）
+    drawInsertArrow(-7.0, 2.6, -0.35, '#ffd866', true, 6.0);
+    drawInsertArrow(-7.8, -1.2, -0.32, '#ffd866', tb.crossRamp && tb.crossRamp.flash > 0 || true, 7.5);
+    // 中央・月の扉誘導（扉OPEN時は高速点滅！）
+    drawInsertArrow(PLAY_CX, 2.2, 0, doorIsOpen ? '#ff64a8' : '#ffe570', doorIsOpen, 12.0);
+    drawInsertArrow(PLAY_CX, -0.4, 0, doorIsOpen ? '#ff64a8' : '#ffe570', doorIsOpen, 12.0);
+    // 右上流れ星レール＆右オービット誘導（エメラルド）
+    drawInsertArrow(5.4, 2.6, 0.32, '#64ffcb', true, 6.0);
+    drawInsertArrow(6.6, -1.6, 0.24, '#64ffcb', !!(tb.starRailBoost || doorIsOpen), 9.0);
+    // ロック穴誘導（バイオレット：3連撃破で激しく点滅！）
+    drawInsertArrow(-4.8, 3.8, -0.42, '#d28aff', !!(tb.lockHole && tb.lockHole.lit), 11.0);
+
+    // 中央下段：真鍮の倍率メダリオン（×1〜×4）＆オービットコンボ表示
+    var medP = projFn(PLAY_CX, 0.08, 6.8);
+    if (medP) {
+      var mr2 = Math.max(15, medP.s * 1.95);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(medP.x, medP.y, mr2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10, 22, 48, 0.72)'; ctx.fill();
+      ctx.strokeStyle = rs.multiplier >= 3 ? '#ffe566' : 'rgba(230, 184, 92, 0.65)';
+      ctx.lineWidth = rs.multiplier >= 2 ? 2.4 : 1.4; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = rs.multiplier >= 2 ? '#ffe875' : '#9fe2ff';
+      ctx.font = '900 ' + Math.round(mr2 * 0.72) + 'px system-ui, sans-serif';
+      ctx.fillText('×' + (rs.multiplier || 1), medP.x, medP.y + 0.5);
+      ctx.restore();
+    }
+
+    // 1c) ★左アウトレーン「キックバック」バネ救済インジケーター
+    if (tb.kickback) {
+      var kbP = projFn(tb.kickback.x, 0.25, tb.kickback.z);
+      if (kbP) {
+        var kr = Math.max(8, kbP.s * 0.85);
+        var kbLit = tb.kickback.lit || tb.kickback.flash > 0;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(kbP.x, kbP.y, kr, 0, Math.PI * 2);
+        ctx.fillStyle = kbLit ? 'rgba(255, 196, 60, 0.88)' : 'rgba(20, 34, 62, 0.55)'; ctx.fill();
+        ctx.strokeStyle = kbLit ? '#ffffff' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = kbLit ? '#3a1a00' : 'rgba(255,255,255,0.32)';
+        ctx.font = '900 ' + Math.max(8, Math.round(kr * 0.95)) + 'px system-ui, sans-serif';
+        ctx.fillText('▲', kbP.x, kbP.y);
+        ctx.restore();
+      }
+    }
+
+    // 1d) ★左上「物理ロック穴」（3連ターゲット全倒しで開放→2球ロックでマルチボール・ラッシュ！）
+    if (tb.lockHole) {
+      var lkP = projFn(tb.lockHole.x, 0.3, tb.lockHole.z);
+      if (lkP) {
+        var lr = Math.max(10, lkP.s * 1.15);
+        var lkLit = tb.lockHole.lit || tb.lockHole.flash > 0;
+        ctx.save();
+        if (lkLit) {
+          var lp = 0.5 + 0.5 * Math.sin(nowT * 10);
+          ctx.beginPath(); ctx.arc(lkP.x, lkP.y, lr * (1.28 + lp * 0.24), 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(210, 138, 255, ' + (0.45 + lp * 0.5).toFixed(2) + ')';
+          ctx.lineWidth = 2.4; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(lkP.x, lkP.y, lr, 0, Math.PI * 2);
+        ctx.fillStyle = lkLit ? '#2c1052' : '#0a1428'; ctx.fill();
+        ctx.strokeStyle = lkLit ? '#e0a8ff' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = lkLit ? '#fff2b0' : 'rgba(255,255,255,0.32)';
+        ctx.font = '900 ' + Math.max(8, Math.round(lr * 0.65)) + 'px system-ui, sans-serif';
+        ctx.fillText('L' + tb.lockHole.locked + '/2', lkP.x, lkP.y + 0.5);
+        ctx.restore();
+      }
+    }
+
     // 2) 外周電飾（チャンスタイム中は流れ星チェイス！）
     drawChasingBulbs(ctx, projFn, nowT, theme, questActive, chanceActive);
 

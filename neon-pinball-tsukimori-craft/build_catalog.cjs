@@ -10,7 +10,6 @@ const FILES = [
   'app.js',
   'budget.json',
   'core/audio_fx.js',
-  'core/face_pinball.js',
   'core/save_collection.js',
   'game/pinball_core.js',
   'game/tables/clockwork_workshop.js',

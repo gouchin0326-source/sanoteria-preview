@@ -22,12 +22,13 @@
     pattern: 0
   };
 
+  // 上段トライアングル3連ポップバンパーの森＋中段サイドバンパー（カン！カン！カン！と連打が気持ちいい密配置）
   var BUMPERS = [
-    [-4.8, -20.8, 1.32, [0.38, 0.92, 1.0], 500],
-    [ 3.0, -20.8, 1.32, [1.0, 0.84, 0.38], 500],
-    [-0.9, -18.2, 1.42, [0.55, 0.95, 0.88], 750],
-    [-6.4, -10.8, 1.15, [1.0, 0.78, 0.42], 450],
-    [ 4.6, -10.8, 1.15, [0.50, 0.88, 1.0], 450]
+    [-3.1, -21.2, 1.38, [0.38, 0.94, 1.0], 600],
+    [ 1.3, -21.2, 1.38, [1.0, 0.84, 0.36], 600],
+    [-0.9, -17.9, 1.44, [0.55, 0.96, 0.86], 850],
+    [-6.6, -10.8, 1.12, [1.0, 0.78, 0.42], 450],
+    [ 4.8, -10.8, 1.12, [0.50, 0.88, 1.0], 450]
   ];
 
   function createTable(core) {
@@ -63,23 +64,29 @@
       altarHits: 0,
       starRailBoost: false,
       nearMissBoost: 0,
-      doorGauge: 0, // スピナーやターゲットで溜まり満タンで月の扉開放＋磁石帯電！
+      doorGauge: 0,
       keyholes: [
         { id: 'L1', x: -8.2, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
         { id: 'R1', x:  6.4, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
-        { id: 'T2', x: PLAY_CX, z: -23.4, r: 1.48, opens: 2, cd: 0, flash: 0 }
+        { id: 'T2', x: PLAY_CX, z: -23.6, r: 1.48, opens: 2, cd: 0, flash: 0 }
       ],
       dropTargets: [
         { id: 0, x: -11.4, z: -8.8, r: 1.05, down: false, flash: 0 },
         { id: 1, x: -11.4, z: -5.4, r: 1.05, down: false, flash: 0 },
         { id: 2, x: -11.4, z: -2.0, r: 1.05, down: false, flash: 0 }
       ],
-      // 新規ギミック1：左レーン物理スピナー（星車輪）
+      // 左レーン物理スピナー（星車輪）
       spinner: { x: -8.9, z: -2.2, r: 1.35, angle: 0, vel: 0, acc: 0, flash: 0, cd: 0 },
-      // 新規ギミック2：二層真鍮クロスランプ（左奥入口→上空横断→右側流れ星レール直結！）
-      crossRamp: { entryX: -9.0, entryZ: -17.6, entryR: 1.55, flash: 0, activeBallId: null },
-      // 新規ギミック3：月光の磁石ロック（帯電中に近づくとピタッと吸い止めて狙い澄まし射出！）
-      magnet: { x: PLAY_CX, z: -26.2, r: 1.95, armed: true, holdTimer: 0, holdBallId: null, cd: 0, flash: 0 },
+      // 二層真鍮クロスランプ（左奥＆右上サブフリッパー専用クロスショット直結！）
+      crossRamp: { entryX: -9.0, entryZ: -17.6, entryR: 1.65, flash: 0, activeBallId: null },
+      // 月光の磁石ロック
+      magnet: { x: PLAY_CX, z: -26.4, r: 1.95, armed: true, holdTimer: 0, holdBallId: null, cd: 0, flash: 0 },
+      // ★左アウトレーン救済「キックバック」（点灯中に落ちそうになるとバネで超高速打ち返し！）
+      kickback: { x: -10.55, z: 12.6, lit: true, cd: 0, flash: 0 },
+      // ★外周高速オービット（左右ループセンサー：連続通過で倍率アップ＆キックバック再点灯！）
+      orbits: { leftCd: 0, rightCd: 0, combo: 0, flashL: 0, flashR: 0 },
+      // ★物理ロック穴（3連ターゲット全倒しで開放→2球ロックでクロックワーク・マルチボール発動！）
+      lockHole: { x: -6.5, z: -23.8, r: 1.55, lit: false, locked: 0, holdTimer: 0, holdBallId: null, flash: 0 },
       doors: { angle: 0, angleVel: 0, targetAngle: 0, openTimer: 0, openQueue: 0, pauseTimer: 0 },
       workshop: {
         phase: 'idle', // 'idle' | 'seesaw' | 'star_rail' | 'gear' | 'quest_step'
@@ -215,6 +222,9 @@
       st.spinner.vel = 0; st.spinner.acc = 0; st.spinner.flash = 0; st.spinner.cd = 0;
       st.crossRamp.flash = 0; st.crossRamp.activeBallId = null;
       st.magnet.armed = true; st.magnet.holdTimer = 0; st.magnet.holdBallId = null; st.magnet.cd = 0; st.magnet.flash = 0;
+      st.kickback.lit = true; st.kickback.cd = 0; st.kickback.flash = 0;
+      st.orbits.leftCd = 0; st.orbits.rightCd = 0; st.orbits.combo = 0; st.orbits.flashL = 0; st.orbits.flashR = 0;
+      st.lockHole.lit = false; st.lockHole.locked = 0; st.lockHole.holdTimer = 0; st.lockHole.holdBallId = null; st.lockHole.flash = 0;
       st.doors.angle = 0; st.doors.angleVel = 0; st.doors.targetAngle = 0; st.doors.openTimer = 0; st.doors.openQueue = 0; st.doors.pauseTimer = 0;
       st.workshop.phase = 'idle'; st.workshop.t = 0; st.workshop.settleT = 0; st.workshop.seesawAngle = 0; st.workshop.seesawAngVel = 0;
       st.workshop.ballId = null; st.workshop.ballPos = null; st.workshop.altarNear = false; st.workshop.altarDist = 99;
@@ -236,6 +246,13 @@
       st.crossRamp.flash = Math.max(0, st.crossRamp.flash - rawDt * 2.8);
       st.magnet.flash = Math.max(0, st.magnet.flash - rawDt * 2.8);
       st.magnet.cd = Math.max(0, st.magnet.cd - rawDt);
+      st.kickback.cd = Math.max(0, st.kickback.cd - rawDt);
+      st.kickback.flash = Math.max(0, st.kickback.flash - rawDt * 3.0);
+      st.orbits.leftCd = Math.max(0, st.orbits.leftCd - rawDt);
+      st.orbits.rightCd = Math.max(0, st.orbits.rightCd - rawDt);
+      st.orbits.flashL = Math.max(0, st.orbits.flashL - rawDt * 3.0);
+      st.orbits.flashR = Math.max(0, st.orbits.flashR - rawDt * 3.0);
+      st.lockHole.flash = Math.max(0, st.lockHole.flash - rawDt * 3.0);
       st.spinner.cd = Math.max(0, st.spinner.cd - rawDt);
       st.spinner.flash = Math.max(0, st.spinner.flash - rawDt * 3.5);
 
@@ -605,7 +622,75 @@
         return true;
       }
 
+      // C) 物理ロック穴ホールド → 1球目ロック＆次球射出 / 2球目ロックで「2球クロックワーク・マルチボール」発動！
+      if (st.lockHole.holdBallId === b.id && st.lockHole.holdTimer > 0) {
+        st.lockHole.holdTimer -= subDt;
+        b.x += (st.lockHole.x - b.x) * Math.min(1, subDt * 18.0);
+        b.z += (st.lockHole.z - b.z) * Math.min(1, subDt * 18.0);
+        b.vx = 0; b.vz = 0;
+        if (st.lockHole.holdTimer <= 0) {
+          st.lockHole.holdBallId = null;
+          st.lockHole.flash = 1.0;
+          b.vx = 10.5; b.vz = 22.0;
+          if (st.lockHole.locked >= 2) {
+            st.lockHole.locked = 0;
+            st.lockHole.lit = false;
+            core.state.feverTimer = Math.max(core.state.feverTimer, 18.0);
+            core.state.shockwave = 1.0; core.state.camShake = 0.85;
+            triggerDoors(3, events, st.lockHole.x, st.lockHole.z);
+            awardShards(200, st.lockHole.x, st.lockHole.z, events, true);
+            if (core.spawnExtraBall) core.spawnExtraBall(st.lockHole.x + 1.2, st.lockHole.z + 1.4, -8.0, 20.0);
+            events.push({ type: 'multiball_rush', x: st.lockHole.x, z: st.lockHole.z });
+          } else {
+            awardShards(90, st.lockHole.x, st.lockHole.z, events, true);
+            events.push({ type: 'ball_locked', count: st.lockHole.locked, x: st.lockHole.x, z: st.lockHole.z });
+          }
+        }
+        return true;
+      }
+
       if (core.state.idleSec >= 4.5 || st.workshop.phase !== 'idle') return false;
+
+      // 0a) 左アウトレーン救済「キックバック」（点灯中に落ちそうになるとバネで超高速打ち返し！）
+      if (st.kickback.lit && st.kickback.cd <= 0 && b.x < -9.55 && b.z > 10.8 && b.z < 14.5 && b.vz > 1.0) {
+        st.kickback.lit = false;
+        st.kickback.cd = 1.2;
+        st.kickback.flash = 1.0;
+        b.vz = -46.0;
+        b.vx = 1.2;
+        core.state.shockwave = 0.65; core.state.camShake = 0.55;
+        awardShards(45, st.kickback.x, st.kickback.z, events, true);
+        events.push({ type: 'kickback_save', x: st.kickback.x, z: st.kickback.z });
+        return true;
+      }
+
+      // 0b) 左右外周高速オービット（連続ループで倍率アップ＆左キックバック再点灯！）
+      if (st.orbits.leftCd <= 0 && b.x < -9.2 && b.z < -8.0 && b.z > -14.5 && b.vz < -10.0) {
+        st.orbits.leftCd = 1.1; st.orbits.flashL = 1.0; st.orbits.combo++;
+        st.kickback.lit = true; st.kickback.flash = 0.8;
+        core.state.multiplier = Math.min(4, 1 + Math.floor(st.orbits.combo / 2));
+        awardShards(35 * core.state.multiplier, -10.2, -11.5, events, false);
+        chargeDoorGauge(0.20, events, -10.2, -11.5);
+        events.push({ type: 'orbit_loop', side: 'left', mult: core.state.multiplier, x: -10.2, z: -11.5 });
+      }
+      if (st.orbits.rightCd <= 0 && b.x > 7.4 && b.z < -8.0 && b.z > -14.5 && b.vz < -10.0) {
+        st.orbits.rightCd = 1.1; st.orbits.flashR = 1.0; st.orbits.combo++;
+        core.state.multiplier = Math.min(4, 1 + Math.floor(st.orbits.combo / 2));
+        awardShards(35 * core.state.multiplier, 8.4, -11.5, events, false);
+        chargeDoorGauge(0.20, events, 8.4, -11.5);
+        events.push({ type: 'orbit_loop', side: 'right', mult: core.state.multiplier, x: 8.4, z: -11.5 });
+      }
+
+      // 0c) 物理ロック穴（3連ターゲット全倒しで開放→2球ロックでマルチボール・ラッシュ！）
+      if (st.lockHole.lit && !st.lockHole.holdBallId && Math.hypot(b.x - st.lockHole.x, b.z - st.lockHole.z) < st.lockHole.r) {
+        st.lockHole.locked++;
+        st.lockHole.holdBallId = b.id;
+        st.lockHole.holdTimer = 0.58;
+        st.lockHole.flash = 1.0;
+        b.vx = 0; b.vz = 0;
+        events.push({ type: 'lock_enter', count: st.lockHole.locked, x: st.lockHole.x, z: st.lockHole.z });
+        return true;
+      }
 
       // 1) 左レーン物理スピナー（通過速度に応じて高速回転！）
       if (st.spinner.cd <= 0 && Math.hypot(b.x - st.spinner.x, b.z - st.spinner.z) < st.spinner.r + core.BALL_R * 0.4) {
@@ -618,8 +703,8 @@
         }
       }
 
-      // 2) 左奥・二層真鍮クロスランプ入口（上向き高速ショットで上空レールへ！）
-      if (b.railCd <= 0 && b.vz < -10.0 && Math.hypot(b.x - st.crossRamp.entryX, b.z - st.crossRamp.entryZ) < st.crossRamp.entryR) {
+      // 2) 左奥・二層真鍮クロスランプ入口（上向き高速ショット or 右上フリッパーからのクロスショットで上空レールへ！）
+      if (b.railCd <= 0 && (b.vz < -10.0 || b.vx < -14.0) && Math.hypot(b.x - st.crossRamp.entryX, b.z - st.crossRamp.entryZ) < st.crossRamp.entryR) {
         b.rampT = 0.01;
         st.crossRamp.flash = 1.0;
         st.crossRamp.activeBallId = b.id;
@@ -650,7 +735,7 @@
         }
       }
 
-      // 5) 左壁3連ターゲット
+      // 5) 左壁3連ターゲット（全倒しで物理ロック穴開放＋流れ星レール確定＋磁石帯電＋キックバック点灯！）
       var allDown = true;
       for (var di = 0; di < st.dropTargets.length; di++) {
         var dtg = st.dropTargets[di];
@@ -666,6 +751,8 @@
         for (var dr2 = 0; dr2 < st.dropTargets.length; dr2++) { st.dropTargets[dr2].down = false; st.dropTargets[dr2].flash = 1.0; }
         st.starRailBoost = true;
         st.magnet.armed = true;
+        st.lockHole.lit = true; st.lockHole.flash = 1.0;
+        st.kickback.lit = true; st.kickback.flash = 1.0;
         triggerDoors(2, events, -11.4, -5.4);
         awardShards(150, -11.4, -5.4, events, true);
         events.push({ type: 'drop_bank_clear', x: -11.4, z: -5.4 });

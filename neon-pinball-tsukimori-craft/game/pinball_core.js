@@ -33,12 +33,17 @@
     }
 
     var slingshots = [
-      { ax: -9.2, az: 6.2, bx: -5.8, bz: 11.8, flash: 0 },
-      { ax:  7.4, az: 6.2, bx:  4.0, bz: 11.8, flash: 0 }
+      { ax: -8.6, az: 6.2, bx: -5.8, bz: 11.6, flash: 0 },
+      { ax:  6.8, az: 6.2, bx:  4.0, bz: 11.6, flash: 0 }
     ];
+    // 実機そのままの左右インレーン／アウトレーン仕切り壁＋ガイド
     var guides = [
-      { ax: WALL_L, az: 11.8, bx: -5.3, bz: 15.2 },
-      { ax: LANE_X, az: 11.8, bx:  3.5, bz: 15.2 }
+      { ax: -9.6, az: 5.2, bx: -9.6, bz: 11.4 },
+      { ax:  7.8, az: 5.2, bx:  7.8, bz: 11.4 },
+      { ax: -9.6, az: 11.4, bx: -5.3, bz: 15.2 },
+      { ax:  7.8, az: 11.4, bx:  3.5, bz: 15.2 },
+      { ax: WALL_L, az: 11.8, bx: -6.6, bz: 16.4 },
+      { ax: LANE_X, az: 11.8, bx:  4.8, bz: 16.4 }
     ];
     var savePost = { x: PLAY_CX, z: 16.5, r: 1.16, active: true, shield: 3, maxShield: 3, regenCd: 0, flash: 0 };
     var flippers = {
@@ -224,6 +229,19 @@
       return true;
     }
 
+    function spawnExtraBall(x, z, vx, vz) {
+      if (state.balls.length >= 3) return null;
+      var nb = {
+        id: ballUid++,
+        x: x, z: z, vx: vx || 0, vz: vz || 14.0,
+        inLane: false, holdByTable: false,
+        rampT: 0, elev: 0, railCd: 0.4,
+        stuckSec: 0, lastX: x, lastZ: z, hue: 0.14
+      };
+      state.balls.push(nb);
+      return nb;
+    }
+
     var coreApi = {
       BALL_R: BALL_R,
       PLAY_CX: PLAY_CX,
@@ -235,7 +253,9 @@
       clamp: clamp,
       rand: rand,
       addScore: addScore,
-      collideSegment: collideSegment
+      collideSegment: collideSegment,
+      spawnBallInLane: spawnBallInLane,
+      spawnExtraBall: spawnExtraBall
     };
 
     var tableInst = tableModule && tableModule.createTable ? tableModule.createTable(coreApi) : null;

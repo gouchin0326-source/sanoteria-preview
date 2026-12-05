@@ -70,6 +70,21 @@
         } else if (ev.type === 'magnet_release') {
           spawnBurst(sx, sy, 34, '#ffe570', 340, 0.58); spawnRing(sx, sy, 165, '#ffe570', 0.52);
           spawnPop(w * 0.5, h * 0.30, '✦ 狙い撃ち解放!! 月の扉OPEN!! ✦', '#ffe875', true);
+        } else if (ev.type === 'kickback_save') {
+          spawnBurst(sx, sy, 36, '#ffe052', 360, 0.58); spawnRing(sx, sy, 150, '#ffe875', 0.48);
+          spawnPop(sx + 38, sy - 24, '✦ キックバック生還!! ✦', '#fff080', true);
+          screenFlash = Math.max(screenFlash, 0.55);
+        } else if (ev.type === 'orbit_loop') {
+          spawnBurst(sx, sy, 22, '#5ef2ff', 280, 0.45);
+          spawnPop(sx, sy - 16, '✦ オービット ×' + (ev.mult || 1) + ' ✦', '#8cf8ff', false);
+        } else if (ev.type === 'ball_locked') {
+          spawnBurst(sx, sy, 30, '#d28aff', 320, 0.55); spawnRing(sx, sy, 140, '#e0a8ff', 0.48);
+          spawnPop(w * 0.5, h * 0.32, '✦ ロック ' + ev.count + '/2 完了！あと1球でラッシュ!! ✦', '#e6b8ff', true);
+        } else if (ev.type === 'multiball_rush') {
+          spawnBurst(w * 0.5, h * 0.38, 72, '#ffe85c', 440, 0.95); spawnRing(w * 0.5, h * 0.38, 280, '#d28aff', 0.85);
+          spawnPop(w * 0.5, h * 0.25, '✦ クロックワーク・マルチボール発動!! ✦', '#fff480', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.40, 48, 1.25);
         } else if (ev.type === 'gauge_full') {
           spawnBurst(sx, sy, 28, '#ffe570', 300, 0.52); spawnPop(w * 0.5, h * 0.34, '✦ ゲージ満タン！磁石帯電＆扉2回!! ✦', '#ffe875', true);
         } else if (ev.type === 'keyhole') {

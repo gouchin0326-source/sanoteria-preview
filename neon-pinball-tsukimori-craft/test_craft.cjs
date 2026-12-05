@@ -205,4 +205,37 @@ test('3 ornate cabinet themes & zero gambling terms in all user-visible files', 
   }
 });
 
+// 8) 実機ピンボール高密度ギミック検証（左キックバック救済・左右オービット倍率・物理ロック穴→2球マルチボール）
+test('Arcade pinball density gimmicks: Left Kickback save, Orbit loops & multiplier, Physical Lock Hole -> 2-ball Multiball Rush', () => {
+  const pb = CoreMod.createPinball(Table1);
+  pb.setSeed(99); pb.resetGame();
+  const tb = pb.state.table;
+
+  // A) 左アウトレーン・キックバック救済
+  const b = pb.state.balls[0];
+  b.inLane = false; b.x = -10.5; b.z = 11.6; b.vx = 0; b.vz = 12.0;
+  let sawKickback = false;
+  for (let i = 0; i < 12; i++) if (pb.step(0.02, { left: true }).some((e) => e.type === 'kickback_save')) sawKickback = true;
+  assert.strictEqual(sawKickback, true, 'Lit left outlane kickback must rescue falling ball upward');
+  assert(b.vz < -20, 'Kickback must launch ball strongly upward');
+
+  // B) 左右オービット高速ループ → 倍率アップ＆キックバック再点灯
+  b.x = -10.0; b.z = -10.0; b.vx = 0; b.vz = -18.0;
+  let sawOrbit = false;
+  for (let i = 0; i < 6; i++) if (pb.step(0.02, { left: true }).some((e) => e.type === 'orbit_loop')) sawOrbit = true;
+  assert.strictEqual(sawOrbit, true, 'Fast left orbit shot must trigger orbit_loop');
+  assert.strictEqual(tb.kickback.lit, true, 'Left orbit must re-light kickback');
+
+  // C) 物理ロック穴（2球ロック→2球クロックワーク・マルチボール発動！）
+  tb.lockHole.lit = true;
+  b.x = tb.lockHole.x; b.z = tb.lockHole.z; b.vx = 0; b.vz = -2;
+  let sawLock1 = false, sawMultiball = false;
+  for (let i = 0; i < 45; i++) if (pb.step(0.02, { left: true }).some((e) => e.type === 'ball_locked')) sawLock1 = true;
+  assert.strictEqual(sawLock1, true, '1st lock hole entry must lock ball 1/2');
+  b.x = tb.lockHole.x; b.z = tb.lockHole.z; b.vx = 0; b.vz = -2;
+  for (let i = 0; i < 45; i++) if (pb.step(0.02, { left: true }).some((e) => e.type === 'multiball_rush')) sawMultiball = true;
+  assert.strictEqual(sawMultiball, true, '2nd lock hole entry must trigger 2-ball Clockwork Multiball Rush');
+  assert(pb.state.balls.length >= 2, `Multiball rush must spawn extra ball, got ${pb.state.balls.length}`);
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);
