@@ -221,7 +221,7 @@
         saveData.totalShards = (saveData.totalShards || 0) + (ev.shards || 0);
         dirty = true;
       }
-      else if (ev.type === 'nudge') { audio.playNudge(); haptic('bumper'); }
+      else if (ev.type === 'nudge' || ev.type === 'tilt_warn') { audio.playNudge(ev.type === 'tilt_warn'); haptic(ev.locked ? 'jackpot' : 'bumper'); }
       else if (ev.type === 'ball_lost') { audio.playBallLost(); dirty = true; }
       else if (ev.type === 'game_over') {
         audio.playBallLost(); dirty = true; persistSave();

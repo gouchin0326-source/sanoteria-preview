@@ -180,12 +180,14 @@
         var vn = relVx * nx + relVz * nz;
         if (vn < 0) {
           var isCounter = state.moonCharge >= 0.72 && Math.abs(f.angVel) > 4.0;
-          var rest = Math.abs(f.angVel) > 2.0 ? (isCounter ? 0.95 : 0.66) : 0.35;
+          var isCradle = f.pressed && Math.abs(f.angVel) < 1.2;
+          var rest = Math.abs(f.angVel) > 2.0 ? (isCounter ? 0.95 : 0.68) : (isCradle ? 0.16 : 0.34);
           ball.vx -= (1 + rest) * vn * nx;
           ball.vz -= (1 + rest) * vn * nz;
+          if (isCradle) { ball.vx *= 0.84; ball.vz *= 0.84; }
           if (Math.abs(f.angVel) > 4.0) {
             var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0;
-            var boost = isCounter ? 0.82 : (isPerfect ? 0.66 : 0.48);
+            var boost = isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50);
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
             if (isPerfect) {
@@ -217,15 +219,24 @@
       return launched;
     }
 
+    var tiltHeat = 0;
     function nudge(dirX, events) {
       if (state.nudgeCooldown > 0) return false;
-      state.nudgeCooldown = 0.65;
-      state.camShake = Math.max(state.camShake, 0.45);
+      tiltHeat += 1.0;
+      if (tiltHeat >= 3.2) {
+        state.nudgeCooldown = 2.4;
+        tiltHeat = 2.0;
+        state.camShake = Math.max(state.camShake, 0.65);
+        if (events) events.push({ type: 'tilt_warn', locked: true });
+        return false;
+      }
+      state.nudgeCooldown = 0.52;
+      state.camShake = Math.max(state.camShake, 0.42);
       for (var i = 0; i < state.balls.length; i++) {
         var b = state.balls[i];
-        if (!b.inLane && !b.holdByTable) { b.vx += (dirX || 0) * 8.5; b.vz -= 6.5; }
+        if (!b.inLane && !b.holdByTable) { b.vx += (dirX || 0) * 8.5; b.vz -= 6.2; }
       }
-      if (events) events.push({ type: 'nudge', dir: dirX || 0 });
+      if (events) events.push({ type: tiltHeat >= 2.1 ? 'tilt_warn' : 'nudge', dir: dirX || 0, locked: false });
       return true;
     }
 
@@ -311,6 +322,7 @@
       if (state.feverTimer > 0) state.feverTimer = Math.max(0, state.feverTimer - rawDt);
       if (state.ballSaveTimer > 0) state.ballSaveTimer = Math.max(0, state.ballSaveTimer - rawDt);
       if (state.nudgeCooldown > 0) state.nudgeCooldown = Math.max(0, state.nudgeCooldown - rawDt);
+      if (tiltHeat > 0) tiltHeat = Math.max(0, tiltHeat - rawDt * 0.42);
       state.shockwave = Math.max(0, state.shockwave - rawDt * 1.6);
       state.camShake = Math.max(0, state.camShake - rawDt * 3.8);
       state.zoomPulse = Math.max(0, state.zoomPulse - rawDt * 2.4);

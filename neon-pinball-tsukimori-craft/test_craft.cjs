@@ -17,13 +17,16 @@ function test(name, fn) {
   console.log(`PASS [${passed}] ${name}`);
 }
 
-// 1) 帯A+ 予算・画像0KB・単一WebGL2・CSP検証
-test('Band A+ budget (<=200KB, 0KB images), single WebGL2 context & connect-src none', () => {
+// 1) 新・聖域7 3D-CRAFT基準（総上限撤廃・画像0KB・2D盤面塗り絵禁止・単一WebGL2・CSP検証）
+test('Sanctuary 7 3D-CRAFT standard (0KB images, slim 2D HUD, single WebGL2 & connect-src none)', () => {
   const budget = JSON.parse(fs.readFileSync(path.join(__dirname, 'budget.json'), 'utf8'));
   const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
-  assert.strictEqual(budget.band, 'A+');
+  assert.strictEqual(budget.band, '3D-CRAFT');
   assert.strictEqual(catalog.imageBytes, 0, 'Craft version must have 0 image bytes');
-  assert(catalog.totalBytes <= budget.limits.maxTotalBytes, `totalBytes ${catalog.totalBytes} > ${budget.limits.maxTotalBytes}`);
+  const artFile = catalog.files.find((f) => f.path === 'gl/table_art_clockwork.js');
+  assert(artFile && artFile.bytes <= 18000, `2D overlay table_art_clockwork.js must stay HUD-only (<=18KB), got ${artFile && artFile.bytes}`);
+  const artSrc = fs.readFileSync(path.join(__dirname, 'gl/table_art_clockwork.js'), 'utf8');
+  assert(!artSrc.includes('drawGear('), '2D board painting (drawGear) must not exist in 3D-CRAFT mode');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert(html.includes("connect-src 'none'"), 'index.html must enforce connect-src none');
   assert(html.includes('min-height:48px'), 'touch controls must be >= 48dp');
@@ -236,6 +239,26 @@ test('Arcade pinball density gimmicks: Left Kickback save, Orbit loops & multipl
   for (let i = 0; i < 45; i++) if (pb.step(0.02, { left: true }).some((e) => e.type === 'multiball_rush')) sawMultiball = true;
   assert.strictEqual(sawMultiball, true, '2nd lock hole entry must trigger 2-ball Clockwork Multiball Rush');
   assert(pb.state.balls.length >= 2, `Multiball rush must spawn extra ball, got ${pb.state.balls.length}`);
+});
+
+// 9) ナッジ連続時のチルト警告＆一時ロック検証
+test('Nudge tilt warning and temporary tilt lock prevent infinite shaking', () => {
+  const g = CoreMod.createPinball(Table1);
+  g.setSeed(77);
+  g.resetGame();
+  g.state.balls[0].inLane = false;
+  g.state.balls[0].x = -0.9; g.state.balls[0].z = 5.0;
+  let sawWarn = false, sawLock = false;
+  for (let n = 0; n < 5; n++) {
+    g.state.nudgeCooldown = 0;
+    const evs = [];
+    g.nudge(1, evs);
+    for (const e of evs) {
+      if (e.type === 'tilt_warn') { sawWarn = true; if (e.locked) sawLock = true; }
+    }
+  }
+  assert(sawWarn, 'repeated nudges should trigger tilt_warn');
+  assert(sawLock, 'excessive nudges should trigger temporary tilt lock');
 });
 
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

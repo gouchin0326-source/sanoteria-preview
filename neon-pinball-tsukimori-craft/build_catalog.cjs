@@ -43,7 +43,7 @@ const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'budget.json'), 'utf8'
 const catPath = path.join(ROOT, 'catalog.json');
 const fresh = computeCatalog();
 
-if (fresh.totalBytes > budget.limits.maxTotalBytes) {
+if (budget.limits.maxTotalBytes != null && fresh.totalBytes > budget.limits.maxTotalBytes) {
   console.error(`BUDGET EXCEEDED: ${fresh.totalBytes} > ${budget.limits.maxTotalBytes}`);
   process.exit(1);
 }
@@ -52,14 +52,15 @@ if (fresh.imageBytes > (budget.limits.maxImageBytes || 0)) {
   process.exit(1);
 }
 
+const capLabel = budget.limits.maxTotalBytes != null ? `cap ${(budget.limits.maxTotalBytes / 1024).toFixed(0)} KB` : 'uncapped (3D-CRAFT)';
 if (process.argv.includes('--check')) {
   const existing = JSON.parse(fs.readFileSync(catPath, 'utf8'));
   if (JSON.stringify(existing) !== JSON.stringify(fresh)) {
     console.error('catalog.json is out of sync. Run: node samples/neon-pinball-tsukimori-craft/build_catalog.cjs');
     process.exit(1);
   }
-  console.log(`OK ${fresh.files.length}/${fresh.files.length} SHA-256 verified (${(fresh.totalBytes / 1024).toFixed(1)} KB / Band A+ cap ${(budget.limits.maxTotalBytes / 1024).toFixed(0)} KB, images 0 KB)`);
+  console.log(`OK ${fresh.files.length}/${fresh.files.length} SHA-256 verified (${(fresh.totalBytes / 1024).toFixed(1)} KB, ${capLabel}, images 0 KB)`);
 } else {
   fs.writeFileSync(catPath, JSON.stringify(fresh, null, 2) + '\n');
-  console.log(`Wrote catalog.json: ${fresh.files.length} files, ${(fresh.totalBytes / 1024).toFixed(1)} KB (Band A+ cap ${(budget.limits.maxTotalBytes / 1024).toFixed(0)} KB, images 0 KB)`);
+  console.log(`Wrote catalog.json: ${fresh.files.length} files, ${(fresh.totalBytes / 1024).toFixed(1)} KB (${capLabel}, images 0 KB)`);
 }

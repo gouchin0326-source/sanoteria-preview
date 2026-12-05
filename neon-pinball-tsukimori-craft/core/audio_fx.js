@@ -103,8 +103,14 @@
       playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 720); },
       playBumper: function (combo) {
         var f = PENTA[Math.min(PENTA.length - 1, Math.max(0, (combo || 1) - 1))];
+        playHat(0.026);
         tone(f, 0.14, 'triangle', 0.074, f * 1.06);
-        tone(f * 2, 0.08, 'sine', 0.034);
+        tone(f * 2.0, 0.08, 'sine', 0.036);
+        tone(f * 3.12, 0.032, 'sine', 0.022);
+      },
+      playNudge: function (warn) {
+        tone(warn ? 140 : 92, warn ? 0.16 : 0.08, warn ? 'sawtooth' : 'triangle', 0.085, 42);
+        if (warn) tone(210, 0.14, 'square', 0.04, 120, 0.06);
       },
       playSlingshot: function () { tone(420, 0.09, 'sawtooth', 0.055, 860); },
       playTarget: function () { tone(784, 0.13, 'sine', 0.068, 1175); },

@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "A+",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
-  "totalBytes": 183811,
+  "totalBytes": 188067,
   "imageBytes": 0,
   "files": [
     {
@@ -12,18 +12,18 @@
     },
     {
       "path": "app.js",
-      "bytes": 15662,
-      "sha256": "2b73798486c0ae428d6bc2f28214ef91e3bf6825e1730a023f61f116a95c5d84"
+      "bytes": 15736,
+      "sha256": "7c76481c2b12b2e976c80a306260fbeaf1931b0c45c09c65008eb05c285394a4"
     },
     {
       "path": "budget.json",
-      "bytes": 385,
-      "sha256": "67aec80cffb915dd8f7585ef18a4fd46d834970de7652950d2c400bbf36b445f"
+      "bytes": 440,
+      "sha256": "13e7397e41f4cf283359456ab63f615cab624d925f6405da953a0b98e6b40256"
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 7982,
-      "sha256": "93101270c3c8252cdf95eb0b1d7b109db24ad87a0935c64a063f55ec2dc9e437"
+      "bytes": 8254,
+      "sha256": "bb53053d3673fa22f1175235b6470aba950301ae3924a6c2e67bb2507ad12e89"
     },
     {
       "path": "core/save_collection.js",
@@ -32,8 +32,8 @@
     },
     {
       "path": "game/pinball_core.js",
-      "bytes": 21648,
-      "sha256": "b0f62a48e795c48e7e73529065768acac8dfa217140b451a596817c67fede547"
+      "bytes": 22204,
+      "sha256": "c06990916a9d5ef620bfd3f290410e86da17b5c493f51e854b88edacb4c1a9e6"
     },
     {
       "path": "game/tables/clockwork_workshop.js",
@@ -42,23 +42,23 @@
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 13321,
-      "sha256": "98838dce6a80e0c4457cdc2a81f7ec5602c38fcc5eff1c6ad05ef9d01458ccf6"
+      "bytes": 36832,
+      "sha256": "3e25b150d6983e7a3638a4be4642191e379b998a0153b7401dcf5abe07b14aa6"
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 11324,
-      "sha256": "59b674c29732d8abb18c87ad50a46edcee77f313940bfcd35c56f4344501b3a8"
+      "bytes": 12770,
+      "sha256": "c931feb2040c867a02986bfe88413391911c8a6e754646efd17bbc95a0d75f65"
     },
     {
       "path": "gl/table_art_clockwork.js",
-      "bytes": 38491,
-      "sha256": "6e9b6d35fb302ccc9f8bc88158d9137f273dff9eb05f042edb721229ec42db85"
+      "bytes": 16517,
+      "sha256": "7373288eb758eda983467f4cdadb1710cbbabe4cfa7f7f5f657ac070363ebb25"
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 12322,
-      "sha256": "b257773c5249f35be34fe0645dc2b835ef8fb2489bb956f18e1d55c64d8ff72b"
+      "bytes": 12638,
+      "sha256": "af581ceeb18fedb3ed0d0c05b74f8b29bc51c383498421e8a069ee44b0847d40"
     }
   ]
 }

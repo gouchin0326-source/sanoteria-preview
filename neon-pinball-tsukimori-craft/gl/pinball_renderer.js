@@ -8,6 +8,12 @@
   function normalize(x, y, z) { var l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 
+  var THEME_PALETTES = [
+    { a: [0.03, 0.06, 0.16], b: [0.09, 0.16, 0.35], acc: [0.36, 0.94, 1.0] }, // 0: 月時計・真鍮
+    { a: [0.05, 0.09, 0.24], b: [0.14, 0.22, 0.46], acc: [1.0, 0.44, 0.75] }, // 1: 星祭りの金時計
+    { a: [0.09, 0.05, 0.04], b: [0.18, 0.10, 0.08], acc: [0.38, 1.0, 0.78] }  // 2: からくり魔法陣
+  ];
+
   function calcCamera(outW, outH, rs) {
     var aspect = outW / Math.max(1, outH);
     var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.36;
@@ -16,14 +22,14 @@
     var fx = (rs && typeof rs.chanceFocusX === 'number') ? rs.chanceFocusX : -0.9;
     var fz = (rs && typeof rs.chanceFocusZ === 'number') ? rs.chanceFocusZ : -6.8;
     var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt;
-    var camY = 52.0 - 11.5 * czAmt;
-    var camZ = 32.5 - 6.8 * czAmt + sh * Math.cos(time * 53.0);
+    var camY = 48.5 - 11.0 * czAmt;
+    var camZ = 31.2 - 6.5 * czAmt + sh * Math.cos(time * 53.0);
     var tgtX = fx * 0.55 * czAmt;
-    var tgtZ = -0.4 + (fz - (-0.4)) * 0.58 * czAmt;
+    var tgtZ = -0.6 + (fz - (-0.6)) * 0.58 * czAmt;
     var fwd = normalize(tgtX - camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
-    var fov = Math.min(1.06, (0.48 * aspect) / 0.255) * (1.0 + 0.14 * czAmt);
+    var fov = Math.min(1.04, (0.49 * aspect) / 0.255) * (1.0 + 0.14 * czAmt);
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 
@@ -34,14 +40,14 @@
     if (!gl) return null;
 
     var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = 0.78, outW = 640, outH = 480, contextLost = false;
+    var scale = 1.0, outW = 640, outH = 480, contextLost = false;
     var dtSum = 0, dtCount = 0, drsCooldown = 0;
     var vao = null, tScene = null, tA = null, tB = null;
     var pS = null, pB = null, pBl = null, pC = null;
     var uS = null, uB = null, uBl = null, uC = null;
     var ballBuf = new Float32Array(6 * 4);
-    var bumperBuf = new Float32Array(10 * 4);
-    var bumperColBuf = new Float32Array(10 * 3);
+    var bumperBuf = new Float32Array(6 * 4);
+    var bumperColBuf = new Float32Array(6 * 3);
     var flipperBuf = new Float32Array(3 * 4);
 
     function compile(type, src) {
@@ -90,11 +96,13 @@
         uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
         uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
         uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
-        uSkyA: gl.getUniformLocation(pS, 'uSkyA'), uSkyB: gl.getUniformLocation(pS, 'uSkyB'),
-        uMoonCol: gl.getUniformLocation(pS, 'uMoonCol'), uRailCol: gl.getUniformLocation(pS, 'uRailCol'),
+        uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
+        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'),
         uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
         uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
-        uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost')
+        uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
+        uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
+        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD')
       };
       uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
       uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -114,7 +122,7 @@
     }
 
     function resize(w, h) {
-      var dpr = Math.min(1.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      var dpr = Math.min(2.0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       outW = Math.max(160, Math.round(w * dpr)); outH = Math.max(120, Math.round(h * dpr));
       canvas.width = outW; canvas.height = outH;
       rebuild();
@@ -128,8 +136,8 @@
         dtSum += dt; dtCount++; drsCooldown = Math.max(0, drsCooldown - dt);
         if (dtCount >= 24) {
           var avg = dtSum / dtCount; dtSum = 0; dtCount = 0;
-          if (avg > 0.022 && scale > 0.56) { scale = Math.max(0.56, scale - 0.08); drsCooldown = 3.0; rebuild(); }
-          else if (avg < 0.0145 && scale < 0.85 && drsCooldown <= 0) { scale = Math.min(0.85, scale + 0.04); drsCooldown = 3.0; rebuild(); }
+          if (avg > 0.025 && scale > 0.72) { scale = Math.max(0.72, scale - 0.08); drsCooldown = 3.0; rebuild(); }
+          else if (avg < 0.0155 && scale < 1.0 && drsCooldown <= 0) { scale = Math.min(1.0, scale + 0.04); drsCooldown = 3.0; rebuild(); }
         }
       }
 
@@ -139,7 +147,7 @@
         ballBuf[i * 4 + 2] = 1.0; ballBuf[i * 4 + 3] = rs.balls[i].elev || 0;
       }
       bumperBuf.fill(0); bumperColBuf.fill(0);
-      for (var j = 0; j < Math.min(10, rs.bumpers.length); j++) {
+      for (var j = 0; j < Math.min(6, rs.bumpers.length); j++) {
         var bp = rs.bumpers[j];
         bumperBuf[j * 4] = bp.x; bumperBuf[j * 4 + 1] = bp.z; bumperBuf[j * 4 + 2] = bp.r; bumperBuf[j * 4 + 3] = bp.flash || 0;
         bumperColBuf[j * 3] = bp.col[0]; bumperColBuf[j * 3 + 1] = bp.col[1]; bumperColBuf[j * 3 + 2] = bp.col[2];
@@ -149,6 +157,16 @@
         flipperBuf[k * 4] = fArr[k].px; flipperBuf[k * 4 + 1] = fArr[k].pz;
         flipperBuf[k * 4 + 2] = fArr[k].ang; flipperBuf[k * 4 + 3] = fArr[k].len;
       }
+
+      var tb = rs.table || {};
+      var pal = THEME_PALETTES[((tb.cabinetTheme || 0) % 3 + 3) % 3];
+      var ws = tb.workshop || {};
+      var ct = tb.chanceTime || {};
+      var dropMask = 0;
+      if (tb.dropTargets) {
+        for (var d = 0; d < tb.dropTargets.length; d++) if (tb.dropTargets[d].down) dropMask += (1 << d);
+      }
+      var magState = (tb.magnet && tb.magnet.holdTimer > 0) ? 2.0 : ((tb.magnet && tb.magnet.armed) ? 1.0 : 0.0);
 
       gl.bindVertexArray(vao);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tScene.fbo);
@@ -160,15 +178,15 @@
       gl.uniform1f(uS.uPlunger, rs.plungerCharge || 0);
       gl.uniform3f(uS.uCamPos, cam.cx, cam.cy, cam.cz);
       gl.uniform3fv(uS.uCamForward, cam.fwd); gl.uniform3fv(uS.uCamRight, cam.right); gl.uniform3fv(uS.uCamUp, cam.up);
-      var wd = rs.world || {};
-      gl.uniform3fv(uS.uSkyA, wd.skyA || [0.03, 0.06, 0.16]);
-      gl.uniform3fv(uS.uSkyB, wd.skyB || [0.09, 0.16, 0.35]);
-      gl.uniform3fv(uS.uMoonCol, wd.moonCol || [1.0, 0.92, 0.68]);
-      gl.uniform3fv(uS.uRailCol, wd.railCol || [0.36, 0.92, 1.0]);
+      gl.uniform3fv(uS.uThemeColA, pal.a); gl.uniform3fv(uS.uThemeColB, pal.b); gl.uniform3fv(uS.uAccentCol, pal.acc);
       gl.uniform4fv(uS.uBalls, ballBuf); gl.uniform4fv(uS.uBumpers, bumperBuf);
       gl.uniform3fv(uS.uBumperCols, bumperColBuf); gl.uniform4fv(uS.uFlippers, flipperBuf);
       gl.uniform2f(uS.uSlingFlash, rs.slingshots[0] ? rs.slingshots[0].flash : 0, rs.slingshots[1] ? rs.slingshots[1].flash : 0);
       gl.uniform4f(uS.uSavePost, rs.savePost.x, rs.savePost.z, rs.savePost.active ? 1.0 : 0.0, rs.savePost.flash || 0);
+      gl.uniform4f(uS.uMechA, tb.doors ? tb.doors.angle : 0, ws.seesawAngle || 0, ws.gearAngle || 0, tb.spinner ? tb.spinner.angle : 0);
+      gl.uniform4f(uS.uMechB, ws.ballPos ? ws.ballPos.x : 0, ws.ballPos ? ws.ballPos.z : 0, (ws.phase && ws.phase !== 'idle' && ws.ballPos) ? 1.0 : 0.0, ws.altarNear ? 1.0 : 0.0);
+      gl.uniform4f(uS.uMechC, dropMask, (tb.kickback && tb.kickback.lit) ? 1.0 : 0.0, (tb.lockHole && tb.lockHole.lit) ? 1.0 : 0.0, magState);
+      gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);

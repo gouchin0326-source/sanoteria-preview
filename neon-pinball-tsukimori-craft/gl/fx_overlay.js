@@ -59,6 +59,10 @@
           if (ev.type === 'post_save') spawnPop(sx, sy - 16, '安心セーブ! 🛡' + ev.shield, '#9fe8ff', false);
         } else if (ev.type === 'perfect_flip') {
           spawnBurst(sx, sy, 22, '#ffe570', 280, 0.44); spawnPop(sx, sy - 18, '✦ ジャスト返し!!', '#ffe875', false);
+        } else if (ev.type === 'tilt_warn') {
+          spawnPop(w * 0.5, h * 0.36, ev.locked ? '⚠ TILT! 揺らし一時ロック' : '⚠ 揺らし注意 (TILT警告)', '#ff7890', !!ev.locked);
+        } else if (ev.type === 'nudge') {
+          spawnPop(w * 0.5, h * 0.42, '✦ 台揺らし!', '#9fe8ff', false);
         } else if (ev.type === 'spinner_hit') {
           spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.34); spawnPop(sx, sy - 14, '✦ 星車輪 回転!!', '#9fe8ff', false);
         } else if (ev.type === 'cross_ramp') {
