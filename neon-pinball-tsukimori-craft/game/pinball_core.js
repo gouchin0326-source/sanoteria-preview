@@ -215,7 +215,10 @@
           b.vz = -spd; b.vx = -0.5; launched = true;
         }
       }
-      if (launched && events) events.push({ type: 'launch', power: power, x: 10.62, z: 16.5 });
+      if (launched) {
+        if (tableInst && tableInst.onLaunch) tableInst.onLaunch();
+        if (events) events.push({ type: 'launch', power: power, x: 10.62, z: 16.5 });
+      }
       return launched;
     }
 
@@ -353,8 +356,14 @@
       flippers.left.pressed = !!input.left;
       flippers.right.pressed = !!input.right;
       flippers.upper.pressed = !!input.right;
-      if (flippers.left.pressed && !prevL) events.push({ type: 'flipper_up', side: 'left', charged: state.moonCharge >= 0.72 });
-      if (flippers.right.pressed && !prevR) events.push({ type: 'flipper_up', side: 'right', charged: state.moonCharge >= 0.72 });
+      if (flippers.left.pressed && !prevL) {
+        if (tableInst && tableInst.onFlipperPress) tableInst.onFlipperPress('left');
+        events.push({ type: 'flipper_up', side: 'left', charged: state.moonCharge >= 0.72 });
+      }
+      if (flippers.right.pressed && !prevR) {
+        if (tableInst && tableInst.onFlipperPress) tableInst.onFlipperPress('right');
+        events.push({ type: 'flipper_up', side: 'right', charged: state.moonCharge >= 0.72 });
+      }
 
       if (input.plungerHold) {
         state.plungerCharge = clamp(state.plungerCharge + rawDt * 1.45, 0, 1);
@@ -510,7 +519,7 @@
       var ballsOut = [];
       for (var i = 0; i < state.balls.length; i++) {
         var b = state.balls[i];
-        if (!b.holdByTable) ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
+        if (!b.holdByTable) ballsOut.push({ x: b.x, z: b.z, vx: b.vx, vz: b.vz, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
       }
       var tRender = tableInst && tableInst.getRenderExtras ? tableInst.getRenderExtras() : {};
       return {
@@ -529,6 +538,11 @@
         chanceZoom: tRender.chanceZoom || 0,
         chanceFocusX: typeof tRender.chanceFocusX === 'number' ? tRender.chanceFocusX : PLAY_CX,
         chanceFocusZ: typeof tRender.chanceFocusZ === 'number' ? tRender.chanceFocusZ : -6.8,
+        clockHour: tRender.clockHour || 0,
+        giLevel: typeof tRender.giLevel === 'number' ? tRender.giLevel : 1.0,
+        rolloverMask: tRender.rolloverMask || 0,
+        skillActive: tRender.skillActive || 0,
+        midnightActive: tRender.midnightActive || 0,
         fever: state.feverTimer > 0 ? 1.0 : 0.0,
         feverGauge: tRender.doorGauge || 0,
         plungerCharge: state.plungerCharge,

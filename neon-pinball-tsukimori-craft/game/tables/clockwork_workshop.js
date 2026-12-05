@@ -107,8 +107,73 @@
         active: false, timer: 0, maxTimer: 6.5,
         zoom: 0, targetZoom: 0, focusX: PLAY_CX, focusZ: -6.8,
         spotlight: 0, bannerText: '', bannerTimer: 0, hbTick: 0
+      },
+      // ★① 機械式・月時計（1時〜12時→真夜中のからくり大解放ウィザードモード！）
+      moonClock: { hour: 0, displayHour: 0, midnightTimer: 0, midnightCount: 0 },
+      // ★② GI（盤面全体照明）暗転ライトショー
+      gi: { level: 1.0, showTimer: 0, phase: 0 },
+      // ★③ 上部3連ロールオーバーレーン（月・星・時）＆フリッパー連動レーンチェンジ＆発射スキルショット
+      rollovers: {
+        lanes: [false, true, false],
+        xs: [-3.2, PLAY_CX, 1.4],
+        z: -27.8,
+        cds: [0, 0, 0],
+        skillWindow: 0,
+        skillTarget: 1
       }
     };
+
+    function triggerLightShow(dur) {
+      st.gi.showTimer = Math.max(st.gi.showTimer, dur || 1.65);
+      st.gi.phase = 0;
+    }
+
+    function advanceClock(hours, events, x, z) {
+      var mc = st.moonClock;
+      if (mc.midnightTimer > 0) return;
+      mc.hour += (hours || 1);
+      if (events) events.push({ type: 'clock_advance', hour: Math.min(12, mc.hour), x: x || PLAY_CX, z: z || 6.2 });
+      if (mc.hour >= 12) {
+        mc.hour = 12;
+        mc.midnightTimer = 12.0;
+        mc.midnightCount++;
+        core.state.feverTimer = Math.max(core.state.feverTimer, 12.0);
+        core.state.ballSaveTimer = Math.max(core.state.ballSaveTimer, 10.0);
+        core.state.shockwave = 1.0; core.state.camShake = 0.85;
+        st.kickback.lit = true; st.kickback.flash = 1.0;
+        st.starRailBoost = true; st.magnet.armed = true;
+        triggerDoors(3, events, PLAY_CX, -14.0);
+        triggerLightShow(2.6);
+        awardShards(350, PLAY_CX, 6.2, events, true);
+        // 最大3球マルチボール同時射出！
+        var spawned = 0;
+        while (core.state.balls.length < 3 && spawned < 2) {
+          var sx = PLAY_CX + (spawned === 0 ? -2.2 : 2.2);
+          core.spawnExtraBall(sx, -13.0, spawned === 0 ? -8.5 : 8.5, 16.0);
+          spawned++;
+        }
+        activateChanceTime(PLAY_CX, 6.2, '✦ 12時到達!! 真夜中のからくり大解放!! ✦', events, 8.0);
+        if (events) events.push({ type: 'midnight_rush', count: mc.midnightCount, x: PLAY_CX, z: 6.2 });
+      }
+    }
+
+    function onLaunch() {
+      st.rollovers.skillWindow = 3.6;
+      st.rollovers.lanes = [false, false, false];
+      st.rollovers.skillTarget = Math.floor(core.rand() * 3) % 3;
+      st.rollovers.lanes[st.rollovers.skillTarget] = true;
+    }
+
+    function onFlipperPress(side) {
+      var l = st.rollovers.lanes;
+      if (side === 'left') {
+        var first = l[0]; l[0] = l[1]; l[1] = l[2]; l[2] = first;
+        st.rollovers.skillTarget = (st.rollovers.skillTarget + 2) % 3;
+      } else {
+        var last = l[2]; l[2] = l[1]; l[1] = l[0]; l[0] = last;
+        st.rollovers.skillTarget = (st.rollovers.skillTarget + 1) % 3;
+      }
+    }
 
     function setChanceBanner(text, dur) {
       st.chanceTime.bannerText = text;
@@ -217,6 +282,9 @@
 
     function reset() {
       st.shards = 0; st.relicPool = 1500; st.altarHits = 0; st.starRailBoost = false; st.nearMissBoost = 0; st.doorGauge = 0;
+      st.moonClock.hour = 0; st.moonClock.displayHour = 0; st.moonClock.midnightTimer = 0; st.moonClock.midnightCount = 0;
+      st.gi.level = 1.0; st.gi.showTimer = 0; st.gi.phase = 0;
+      st.rollovers.lanes = [false, true, false]; st.rollovers.cds = [0, 0, 0]; st.rollovers.skillWindow = 0; st.rollovers.skillTarget = 1;
       for (var i = 0; i < st.keyholes.length; i++) { st.keyholes[i].cd = 0; st.keyholes[i].flash = 0; }
       for (var d = 0; d < st.dropTargets.length; d++) { st.dropTargets[d].down = false; st.dropTargets[d].flash = 0; }
       st.spinner.vel = 0; st.spinner.acc = 0; st.spinner.flash = 0; st.spinner.cd = 0;
@@ -255,6 +323,25 @@
       st.lockHole.flash = Math.max(0, st.lockHole.flash - rawDt * 3.0);
       st.spinner.cd = Math.max(0, st.spinner.cd - rawDt);
       st.spinner.flash = Math.max(0, st.spinner.flash - rawDt * 3.5);
+      // ① 機械式・月時計ステップ
+      var mc = st.moonClock;
+      mc.displayHour += (mc.hour - mc.displayHour) * Math.min(1, rawDt * 6.0);
+      if (mc.midnightTimer > 0) {
+        mc.midnightTimer = Math.max(0, mc.midnightTimer - rawDt);
+        if (mc.midnightTimer <= 0) { mc.hour = 0; }
+      }
+      // ② GI 暗転ライトショー（開始0.55秒スッと暗転→波打ち復活）
+      if (st.gi.showTimer > 0) {
+        st.gi.showTimer = Math.max(0, st.gi.showTimer - rawDt);
+        st.gi.phase += rawDt;
+        if (st.gi.phase < 0.55) st.gi.level = 0.22 + 0.08 * Math.sin(st.gi.phase * 28.0);
+        else st.gi.level = 0.55 + 0.55 * Math.abs(Math.sin(st.gi.phase * 9.0));
+      } else {
+        st.gi.level += ((mc.midnightTimer > 0 ? 0.52 : 1.0) - st.gi.level) * Math.min(1, rawDt * 5.0);
+      }
+      // ③ 3連ロールオーバー＆スキルショット窓
+      if (st.rollovers.skillWindow > 0) st.rollovers.skillWindow = Math.max(0, st.rollovers.skillWindow - rawDt);
+      for (var ri = 0; ri < 3; ri++) st.rollovers.cds[ri] = Math.max(0, st.rollovers.cds[ri] - rawDt);
 
       // 物理スピナー（星車輪）の減衰回転＆連続星のかけら加算！
       if (st.spinner.vel > 0.8) {
@@ -730,8 +817,42 @@
           kh.cd = 0.85; kh.flash = 1.0;
           core.state.combo++; core.state.comboTimer = 3.2;
           awardShards(kh.opens >= 2 ? 60 : 30, kh.x, kh.z, events, kh.opens >= 2);
+          advanceClock(kh.opens >= 2 ? 2 : 1, events, kh.x, kh.z);
           events.push({ type: 'keyhole', id: kh.id, opens: kh.opens, x: kh.x, z: kh.z });
           triggerDoors(kh.opens, events, kh.x, kh.z);
+        }
+      }
+
+      // 4b) ★③ 上部3連ロールオーバーレーン（金属仕切り＋スキルショット＆3連倍率UP！）
+      if (b.z < -25.2 && b.z > -30.5 && !b.inLane) {
+        var rxs = [-4.35, -2.05, 0.25, 2.55];
+        for (var rg = 0; rg < 4; rg++) core.collideSegment(b, rxs[rg], -29.3, rxs[rg], -26.4, 0.55, 0);
+        for (var rl = 0; rl < 3; rl++) {
+          if (st.rollovers.cds[rl] <= 0 && Math.abs(b.x - st.rollovers.xs[rl]) < 1.05 && Math.abs(b.z - st.rollovers.z) < 1.25) {
+            st.rollovers.cds[rl] = 1.1;
+            var isSkill = st.rollovers.skillWindow > 0 && st.rollovers.lanes[rl];
+            st.rollovers.lanes[rl] = true;
+            if (isSkill) {
+              st.rollovers.skillWindow = 0;
+              core.state.multiplier = Math.min(4, (core.state.multiplier || 1) + 1);
+              core.addScore(5000);
+              awardShards(120, st.rollovers.xs[rl], st.rollovers.z, events, true);
+              advanceClock(2, events, st.rollovers.xs[rl], st.rollovers.z);
+              triggerLightShow(1.4);
+              events.push({ type: 'skill_shot', lane: rl, mult: core.state.multiplier, x: st.rollovers.xs[rl], z: st.rollovers.z });
+            } else {
+              awardShards(18, st.rollovers.xs[rl], st.rollovers.z, events, false);
+              events.push({ type: 'rollover_hit', lane: rl, x: st.rollovers.xs[rl], z: st.rollovers.z });
+            }
+            if (st.rollovers.lanes[0] && st.rollovers.lanes[1] && st.rollovers.lanes[2]) {
+              st.rollovers.lanes = [false, false, false];
+              core.state.multiplier = Math.min(4, (core.state.multiplier || 1) + 1);
+              awardShards(90, PLAY_CX, st.rollovers.z, events, true);
+              advanceClock(1, events, PLAY_CX, st.rollovers.z);
+              triggerLightShow(1.2);
+              events.push({ type: 'rollover_clear', mult: core.state.multiplier, x: PLAY_CX, z: st.rollovers.z });
+            }
+          }
         }
       }
 
@@ -754,6 +875,8 @@
         st.lockHole.lit = true; st.lockHole.flash = 1.0;
         st.kickback.lit = true; st.kickback.flash = 1.0;
         triggerDoors(2, events, -11.4, -5.4);
+        advanceClock(2, events, -11.4, -5.4);
+        triggerLightShow(1.5);
         awardShards(150, -11.4, -5.4, events, true);
         events.push({ type: 'drop_bank_clear', x: -11.4, z: -5.4 });
       }
@@ -790,19 +913,29 @@
       reset: reset,
       onStep: onStep,
       onBallSubstep: onBallSubstep,
+      onLaunch: onLaunch,
+      onFlipperPress: onFlipperPress,
       isHoldingPlayfield: function () { return !!st.treasureShelf.active; },
       getRenderExtras: function () {
+        var rMask = (st.rollovers.lanes[0] ? 1 : 0) + (st.rollovers.lanes[1] ? 2 : 0) + (st.rollovers.lanes[2] ? 4 : 0);
         return {
           spinner: st.spinner,
           doorGauge: st.doorGauge,
           chanceZoom: st.chanceTime.zoom,
           chanceFocusX: st.chanceTime.focusX,
-          chanceFocusZ: st.chanceTime.focusZ
+          chanceFocusZ: st.chanceTime.focusZ,
+          clockHour: st.moonClock.displayHour,
+          giLevel: st.gi.level,
+          rolloverMask: rMask,
+          skillActive: st.rollovers.skillWindow > 0 ? 1 : 0,
+          midnightActive: st.moonClock.midnightTimer > 0 ? 1 : 0
         };
       },
       triggerDoors: triggerDoors,
       enterWorkshop: enterWorkshop,
       startTreasureShelf: startTreasureShelf,
+      advanceClock: advanceClock,
+      triggerLightShow: triggerLightShow,
       setCabinetTheme: setCabinetTheme,
       cycleCabinetTheme: cycleCabinetTheme
     };

@@ -153,6 +153,11 @@
       else pendingLaunch = true;
       return;
     }
+    // ⑧ スマホ直感ナッジ：プレイ中に画面上端(0..24%)をタップすると左/右へ台揺らし！
+    if (ry < 0.24) {
+      pendingNudgeX = rx < 0.5 ? -1 : 1;
+      return;
+    }
     activePointers.set(e.pointerId, { side: rx < 0.5 ? 'left' : 'right', plunger: false });
   }
   function onPointerUp(e) { activePointers.delete(e.pointerId); }
@@ -222,6 +227,11 @@
         dirty = true;
       }
       else if (ev.type === 'nudge' || ev.type === 'tilt_warn') { audio.playNudge(ev.type === 'tilt_warn'); haptic(ev.locked ? 'jackpot' : 'bumper'); }
+      else if (ev.type === 'clock_advance') { audio.playClockTick(); dirty = true; }
+      else if (ev.type === 'skill_shot') { audio.playSkillShot(); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'rollover_hit') { audio.playTarget(); dirty = true; }
+      else if (ev.type === 'rollover_clear') { audio.playSkillShot(); haptic('bumper'); dirty = true; }
+      else if (ev.type === 'midnight_rush') { audio.playMidnightChime(); audio.playShardShower(true); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'ball_lost') { audio.playBallLost(); dirty = true; }
       else if (ev.type === 'game_over') {
         audio.playBallLost(); dirty = true; persistSave();

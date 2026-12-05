@@ -53,12 +53,27 @@
         var sx = pt ? pt.x : w * 0.5, sy = pt ? pt.y : h * 0.42;
 
         if (ev.type === 'bumper') {
-          spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.36); spawnRing(sx, sy, 64, '#ffe570', 0.28);
+          spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.36); spawnBurst(sx, sy, 8, '#fff7cc', 320, 0.22); spawnRing(sx, sy, 64, '#ffe570', 0.28);
         } else if (ev.type === 'slingshot' || ev.type === 'post_save') {
-          spawnBurst(sx, sy, 16, '#7af4ff', 230, 0.36); spawnRing(sx, sy, 76, '#7af4ff', 0.32);
+          spawnBurst(sx, sy, 16, '#7af4ff', 230, 0.36); spawnBurst(sx, sy, 8, '#fff4c2', 310, 0.22); spawnRing(sx, sy, 76, '#7af4ff', 0.32);
           if (ev.type === 'post_save') spawnPop(sx, sy - 16, '安心セーブ! 🛡' + ev.shield, '#9fe8ff', false);
         } else if (ev.type === 'perfect_flip') {
           spawnBurst(sx, sy, 22, '#ffe570', 280, 0.44); spawnPop(sx, sy - 18, '✦ ジャスト返し!!', '#ffe875', false);
+        } else if (ev.type === 'skill_shot') {
+          spawnBurst(sx, sy, 44, '#ffe85c', 360, 0.68); spawnRing(sx, sy, 190, '#ffe85c', 0.55);
+          spawnPop(w * 0.5, h * 0.28, '✦ SKILL SHOT!! +5,000 & ×' + (ev.mult || 2) + ' ✦', '#fff480', true);
+          screenFlash = Math.max(screenFlash, 0.72);
+        } else if (ev.type === 'rollover_clear') {
+          spawnBurst(sx, sy, 30, '#7cf7ff', 300, 0.52);
+          spawnPop(w * 0.5, h * 0.32, '✦ 3連ロールオーバー達成！倍率 ×' + (ev.mult || 2) + ' ✦', '#9ff6ff', true);
+        } else if (ev.type === 'clock_advance') {
+          spawnBurst(sx, sy, 12, '#ffe570', 180, 0.34);
+          spawnPop(sx, sy - 14, '🕒 月時計 ' + ev.hour + '時!', '#ffe885', false);
+        } else if (ev.type === 'midnight_rush') {
+          spawnBurst(w * 0.5, h * 0.45, 90, '#ffe85c', 480, 1.1); spawnRing(w * 0.5, h * 0.45, 340, '#ffe85c', 0.95);
+          spawnPop(w * 0.5, h * 0.23, '👑 12時到達!! 真夜中のからくり大解放!! 👑', '#fff690', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.42, 75, 1.35);
         } else if (ev.type === 'tilt_warn') {
           spawnPop(w * 0.5, h * 0.36, ev.locked ? '⚠ TILT! 揺らし一時ロック' : '⚠ 揺らし注意 (TILT警告)', '#ff7890', !!ev.locked);
         } else if (ev.type === 'nudge') {

@@ -68,6 +68,8 @@
       bgmStep++;
       var root = isFever ? rootHz * 1.1892 : rootHz;
       if (st % 4 === 0 || (isFever && st === 14)) tone(isFever ? 144 : 122, 0.10, 'sine', 0.068, 36);
+      // ⑦ 機械式時計のエスケープメント・チクタク音（微細で高級な刻音）
+      if (st % 2 === 0) tone(st % 4 === 0 ? 3100 : 2650, 0.012, 'sine', 0.012);
       if (isFever || st % 2 === 1) playHat(st % 4 === 2 ? 0.024 : 0.013);
       var bFreq = root * Math.pow(2, BASS_PAT[st] / 12);
       tone(bFreq, 0.10, isFever ? 'sawtooth' : 'triangle', isFever ? 0.032 : 0.038, bFreq * 0.98);
@@ -101,6 +103,25 @@
         tone(110, 0.035, 'triangle', 0.062, 48);
       },
       playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 720); },
+      playClockTick: function () {
+        tone(1980, 0.045, 'triangle', 0.048, 1620);
+        tone(990, 0.06, 'sine', 0.032, 880, 0.02);
+      },
+      playSkillShot: function () {
+        [659.25, 880, 1174.66, 1567.98, 2093.0].forEach(function (f, i) {
+          tone(f, 0.20, 'triangle', 0.068, f * 1.02, i * 0.042);
+        });
+      },
+      playMidnightChime: function () {
+        // 12時の重厚な鐘の音（金属倍音ブレンド×3打）
+        for (var c = 0; c < 3; c++) {
+          var d = c * 0.36;
+          tone(220.0, 0.78, 'sine', 0.085, 218.5, d);
+          tone(440.0, 0.62, 'triangle', 0.055, 438.0, d);
+          tone(659.25, 0.45, 'sine', 0.042, 656.0, d);
+          tone(1174.66, 0.28, 'sine', 0.028, 1168.0, d);
+        }
+      },
       playBumper: function (combo) {
         var f = PENTA[Math.min(PENTA.length - 1, Math.max(0, (combo || 1) - 1))];
         playHat(0.026);

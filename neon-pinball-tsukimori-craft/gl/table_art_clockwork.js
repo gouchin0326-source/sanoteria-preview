@@ -279,13 +279,32 @@
       }
     }
 
-    // プランジャー待機プロンプト
+    // 3連ロールオーバー刻印（月・星・時）
+    if (tb.rollovers) {
+      var rLab = ['月', '星', '時'];
+      for (var rl = 0; rl < 3; rl++) {
+        var rp = projFn(tb.rollovers.xs[rl], 0.25, tb.rollovers.z);
+        if (!rp) continue;
+        ctx.fillStyle = tb.rollovers.lanes[rl] ? '#fff490' : 'rgba(180, 215, 255, 0.55)';
+        ctx.font = '900 ' + Math.max(9, Math.round(rp.s * 0.78)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.fillText(rLab[rl], rp.x, rp.y);
+      }
+    }
+
+    // プランジャー待機プロンプト＆引き心地パワー目盛り（⑧）
     if (rs.ballInLane) {
       var plP = projFn(10.62, 0.8, 16.2);
       if (plP) {
         ctx.fillStyle = 'rgba(255, 238, 130, ' + (0.55 + 0.45 * Math.sin(nowT * 7.0)).toFixed(2) + ')';
         ctx.font = '900 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText('▲ TAPで発射', Math.min(w - 48, plP.x), plP.y - 24);
+        ctx.fillText(rs.plungerCharge > 0.05 ? '引き具合 ' + Math.round(rs.plungerCharge * 100) + '%' : '▲ 長押し/TAPで発射', Math.min(w - 56, plP.x), plP.y - 24);
+        if (rs.plungerCharge > 0.02) {
+          var gx = Math.min(w - 18, plP.x + 14), gy = plP.y - 8, gh = 54;
+          ctx.fillStyle = 'rgba(10, 18, 42, 0.85)'; ctx.fillRect(gx - 3, gy, 6, gh);
+          ctx.fillStyle = rs.plungerCharge > 0.75 ? '#ff7048' : '#ffe566';
+          var fh = gh * Math.min(1, rs.plungerCharge);
+          ctx.fillRect(gx - 3, gy + gh - fh, 6, fh);
+        }
       }
     }
 
@@ -293,13 +312,17 @@
     var mq = projFn(PLAY_CX, 0.8, -29.8);
     if (mq) {
       var mh = Math.max(21, mq.s * 2.1);
-      var statusText = questActive
+      var mc = tb.moonClock || {};
+      var statusText = (mc.midnightTimer > 0)
+        ? ('👑 真夜中のからくり大解放!! 残り ' + Math.ceil(mc.midnightTimer) + 's 👑')
+        : questActive
         ? ('✦ ムーンクエスト STEP ' + tb.quest.step + '/' + tb.quest.maxSteps + '  ✦' + tb.quest.shardsEarned + ' ✦')
         : (tb.treasureShelf && tb.treasureShelf.active) ? '✦ 宝箱の3段棚 チャレンジ中!! ✦'
         : (ws.phase === 'star_rail') ? '✦ 流れ星レール突入!! ✦'
         : (ws.altarNear) ? '✦ チャンスタイム!! 祭壇へ入れっ!! ✦'
+        : (tb.rollovers && tb.rollovers.skillWindow > 0) ? '✦ SKILL SHOT! 光る上レーンを通せ!! ✦'
         : (tb.doors && tb.doors.angle > 0.25) ? '✦ 月の扉OPEN!! 中央の工房へ撃て!! ✦'
-        : ('月の秘宝 ✦' + (tb.relicPool || 1500).toLocaleString() + ' · 鍵穴・ランプ・星車輪を狙え');
+        : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 秘宝✦' + (tb.relicPool || 1500).toLocaleString());
       ctx.font = '900 ' + Math.max(9, Math.round(mh * 0.44)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
       var mw = Math.min(w * 0.88, Math.max(180, ctx.measureText(statusText).width + 24));
       ctx.fillStyle = theme.marqueeBg;

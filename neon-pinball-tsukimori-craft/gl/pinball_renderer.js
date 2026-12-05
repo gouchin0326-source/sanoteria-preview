@@ -9,9 +9,12 @@
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 
   var THEME_PALETTES = [
-    { a: [0.03, 0.06, 0.16], b: [0.09, 0.16, 0.35], acc: [0.36, 0.94, 1.0] }, // 0: 月時計・真鍮
-    { a: [0.05, 0.09, 0.24], b: [0.14, 0.22, 0.46], acc: [1.0, 0.44, 0.75] }, // 1: 星祭りの金時計
-    { a: [0.09, 0.05, 0.04], b: [0.18, 0.10, 0.08], acc: [0.38, 1.0, 0.78] }  // 2: からくり魔法陣
+    // 0: 月時計・真鍮（マホガニー木目 × 磨き真鍮 × 濃紺漆 × シアン）
+    { a: [0.03, 0.06, 0.16], b: [0.09, 0.16, 0.35], acc: [0.36, 0.94, 1.0], frame: [0.24, 0.085, 0.038], metal: [0.95, 0.76, 0.34] },
+    // 1: 星祭りの金時計（鏡面黒漆 × 純金ゴールド × 星空藍漆 × ローズピンク）
+    { a: [0.04, 0.06, 0.20], b: [0.13, 0.18, 0.42], acc: [1.0, 0.42, 0.74], frame: [0.045, 0.045, 0.065], metal: [1.0, 0.84, 0.26] },
+    // 2: からくり魔法陣（白緑大理石 × エメラルド銅 × 深紅紫漆 × ミント）
+    { a: [0.08, 0.035, 0.06], b: [0.16, 0.08, 0.12], acc: [0.36, 1.0, 0.76], frame: [0.76, 0.82, 0.78], metal: [0.72, 0.88, 0.68] }
   ];
 
   function calcCamera(outW, outH, rs) {
@@ -46,6 +49,7 @@
     var pS = null, pB = null, pBl = null, pC = null;
     var uS = null, uB = null, uBl = null, uC = null;
     var ballBuf = new Float32Array(6 * 4);
+    var ballVelBuf = new Float32Array(6 * 2);
     var bumperBuf = new Float32Array(6 * 4);
     var bumperColBuf = new Float32Array(6 * 3);
     var flipperBuf = new Float32Array(3 * 4);
@@ -97,12 +101,15 @@
         uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
         uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
         uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
-        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'),
-        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
+        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'), uFrameCol: gl.getUniformLocation(pS, 'uFrameCol'),
+        uMetalCol: gl.getUniformLocation(pS, 'uMetalCol'), uThemeId: gl.getUniformLocation(pS, 'uThemeId'),
+        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBallVel: gl.getUniformLocation(pS, 'uBallVel[0]'),
+        uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
         uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
         uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
         uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
-        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD')
+        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
+        uMechE: gl.getUniformLocation(pS, 'uMechE')
       };
       uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
       uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -141,10 +148,11 @@
         }
       }
 
-      ballBuf.fill(0);
+      ballBuf.fill(0); ballVelBuf.fill(0);
       for (var i = 0; i < Math.min(6, rs.balls.length); i++) {
         ballBuf[i * 4] = rs.balls[i].x; ballBuf[i * 4 + 1] = rs.balls[i].z;
         ballBuf[i * 4 + 2] = 1.0; ballBuf[i * 4 + 3] = rs.balls[i].elev || 0;
+        ballVelBuf[i * 2] = rs.balls[i].vx || 0; ballVelBuf[i * 2 + 1] = rs.balls[i].vz || 0;
       }
       bumperBuf.fill(0); bumperColBuf.fill(0);
       for (var j = 0; j < Math.min(6, rs.bumpers.length); j++) {
@@ -159,7 +167,8 @@
       }
 
       var tb = rs.table || {};
-      var pal = THEME_PALETTES[((tb.cabinetTheme || 0) % 3 + 3) % 3];
+      var themeIdx = ((tb.cabinetTheme || 0) % 3 + 3) % 3;
+      var pal = THEME_PALETTES[themeIdx];
       var ws = tb.workshop || {};
       var ct = tb.chanceTime || {};
       var dropMask = 0;
@@ -179,7 +188,9 @@
       gl.uniform3f(uS.uCamPos, cam.cx, cam.cy, cam.cz);
       gl.uniform3fv(uS.uCamForward, cam.fwd); gl.uniform3fv(uS.uCamRight, cam.right); gl.uniform3fv(uS.uCamUp, cam.up);
       gl.uniform3fv(uS.uThemeColA, pal.a); gl.uniform3fv(uS.uThemeColB, pal.b); gl.uniform3fv(uS.uAccentCol, pal.acc);
-      gl.uniform4fv(uS.uBalls, ballBuf); gl.uniform4fv(uS.uBumpers, bumperBuf);
+      gl.uniform3fv(uS.uFrameCol, pal.frame); gl.uniform3fv(uS.uMetalCol, pal.metal); gl.uniform1f(uS.uThemeId, themeIdx);
+      gl.uniform4fv(uS.uBalls, ballBuf); gl.uniform2fv(uS.uBallVel, ballVelBuf);
+      gl.uniform4fv(uS.uBumpers, bumperBuf);
       gl.uniform3fv(uS.uBumperCols, bumperColBuf); gl.uniform4fv(uS.uFlippers, flipperBuf);
       gl.uniform2f(uS.uSlingFlash, rs.slingshots[0] ? rs.slingshots[0].flash : 0, rs.slingshots[1] ? rs.slingshots[1].flash : 0);
       gl.uniform4f(uS.uSavePost, rs.savePost.x, rs.savePost.z, rs.savePost.active ? 1.0 : 0.0, rs.savePost.flash || 0);
@@ -187,6 +198,7 @@
       gl.uniform4f(uS.uMechB, ws.ballPos ? ws.ballPos.x : 0, ws.ballPos ? ws.ballPos.z : 0, (ws.phase && ws.phase !== 'idle' && ws.ballPos) ? 1.0 : 0.0, ws.altarNear ? 1.0 : 0.0);
       gl.uniform4f(uS.uMechC, dropMask, (tb.kickback && tb.kickback.lit) ? 1.0 : 0.0, (tb.lockHole && tb.lockHole.lit) ? 1.0 : 0.0, magState);
       gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
+      gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);

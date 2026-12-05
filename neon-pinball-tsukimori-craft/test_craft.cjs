@@ -261,4 +261,32 @@ test('Nudge tilt warning and temporary tilt lock prevent infinite shaking', () =
   assert(sawLock, 'excessive nudges should trigger temporary tilt lock');
 });
 
+// 10) 全部盛り検証：12時月時計ウィザードモード(3球ラッシュ＋GI暗転ライトショー)＆3連ロールオーバー(レーンチェンジ＆スキルショット)
+test('Full upgrade: 12-hour Moon Clock Midnight Rush, GI blackout light show, and 3-lane rollover lane-change + skill-shot', () => {
+  const g = CoreMod.createPinball(Table1);
+  g.setSeed(2026);
+  g.resetGame();
+  const tb = g.state.table;
+  // 発射→スキルショット窓オープン＆フリッパー連動レーンチェンジ
+  g.launchPlunger(0.9, []);
+  assert(tb.rollovers.skillWindow > 2.0, 'launch must open skill-shot window');
+  const before = tb.rollovers.lanes.slice();
+  g.tableApi.onFlipperPress('right');
+  assert.strictEqual(tb.rollovers.lanes[0], before[2], 'right flipper must shift rollover lanes right');
+  // スキルショット通過検証
+  const litIdx = tb.rollovers.lanes.indexOf(true);
+  g.state.balls[0].inLane = false;
+  g.state.balls[0].x = tb.rollovers.xs[litIdx]; g.state.balls[0].z = tb.rollovers.z;
+  const evSkill = g.step(0.016, {});
+  assert(evSkill.some((e) => e.type === 'skill_shot'), 'passing lit rollover during skill window must trigger skill_shot');
+  // 月時計を12時まで進める → 真夜中のからくり大解放(3球マルチボール＋GI暗転)
+  const evMid = [];
+  g.tableApi.advanceClock(12, evMid, -0.9, 6.2);
+  assert(evMid.some((e) => e.type === 'midnight_rush'), 'reaching 12 o clock must trigger midnight_rush');
+  assert(tb.moonClock.midnightTimer > 10.0, 'midnightTimer must be active');
+  assert(g.state.balls.length >= 2, 'midnight_rush must spawn extra multiball(s)');
+  g.step(0.1, {});
+  assert(tb.gi.level < 0.5, `GI light show should dim board during blackout phase, got ${tb.gi.level}`);
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);
