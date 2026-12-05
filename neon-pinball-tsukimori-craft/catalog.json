@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "A+",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
-  "totalBytes": 225618,
+  "totalBytes": 229378,
   "imageBytes": 0,
   "files": [
     {
@@ -42,8 +42,8 @@
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 51522,
-      "sha256": "ebc3a5b91add5a3c0be3fa2c8485f4e6a7e96bb66c43cf5d31330f5d1af88d05"
+      "bytes": 55282,
+      "sha256": "b069a8bba3881c294377e0f067de7d5af9ab36466a47988f55090f43c580ab9e"
     },
     {
       "path": "gl/pinball_renderer.js",
