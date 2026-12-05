@@ -109,7 +109,7 @@
         uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
         uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
         uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
-        uMechE: gl.getUniformLocation(pS, 'uMechE')
+        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF')
       };
       uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
       uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -199,6 +199,7 @@
       gl.uniform4f(uS.uMechC, dropMask, (tb.kickback && tb.kickback.lit) ? 1.0 : 0.0, (tb.lockHole && tb.lockHole.lit) ? 1.0 : 0.0, magState);
       gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
       gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0));
+      gl.uniform4f(uS.uMechF, typeof rs.captiveZ === 'number' ? rs.captiveZ : 0.6, rs.captiveFlash || 0, rs.orreryAng || 0, rs.jewelMask || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);

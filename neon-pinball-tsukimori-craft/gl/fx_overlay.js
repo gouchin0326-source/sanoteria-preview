@@ -74,6 +74,21 @@
           spawnPop(w * 0.5, h * 0.23, '👑 12時到達!! 真夜中のからくり大解放!! 👑', '#fff690', true);
           screenFlash = 1.0;
           if (shardShower) shardShower.spawn(w * 0.5, h * 0.42, 75, 1.35);
+        } else if (ev.type === 'captive_strike') {
+          spawnBurst(sx, sy, 36, '#ffe566', 340, 0.58); spawnRing(sx, sy, 150, '#ff6896', 0.48);
+          spawnPop(w * 0.5, h * 0.34, '✦ 黄金玉ストライク!! +3,000 & 時計+2時 ✦', '#fff080', true);
+          screenFlash = Math.max(screenFlash, 0.58);
+        } else if (ev.type === 'captive_hit' || ev.type === 'post_bounce') {
+          spawnBurst(sx, sy, 10, '#fff4c2', 240, 0.24);
+        } else if (ev.type === 'orrery_spin') {
+          spawnBurst(sx, sy, 18, '#ffe570', 240, 0.38); spawnRing(sx, sy, 90, '#7cf7ff', 0.34);
+          spawnPop(sx, sy - 16, '✦ 天球儀スピン!!', '#ffe885', false);
+        } else if (ev.type === 'jewel_hit') {
+          spawnBurst(sx, sy, 14, '#ff78c8', 240, 0.32); spawnRing(sx, sy, 52, '#ffe570', 0.26);
+        } else if (ev.type === 'jewel_complete') {
+          spawnBurst(w * 0.5, h * 0.46, 56, '#ff80d0', 380, 0.78); spawnRing(w * 0.5, h * 0.46, 220, '#ffe85c', 0.65);
+          spawnPop(w * 0.5, h * 0.30, '💎 ジュエル6連コンプリート!! +250✦ 💎', '#fff490', true);
+          screenFlash = Math.max(screenFlash, 0.75);
         } else if (ev.type === 'tilt_warn') {
           spawnPop(w * 0.5, h * 0.36, ev.locked ? '⚠ TILT! 揺らし一時ロック' : '⚠ 揺らし注意 (TILT警告)', '#ff7890', !!ev.locked);
         } else if (ev.type === 'nudge') {

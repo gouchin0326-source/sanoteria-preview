@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "A+",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
-  "totalBytes": 206014,
+  "totalBytes": 222180,
   "imageBytes": 0,
   "files": [
     {
@@ -12,8 +12,8 @@
     },
     {
       "path": "app.js",
-      "bytes": 16446,
-      "sha256": "190c41a5c918863b5f0d9a12ee6ed8536c7b4e836135d977714714736614ed98"
+      "bytes": 16874,
+      "sha256": "8362317cbec100413ab65ea22e5319483a0e69178cb578bf6b955f44bf70b108"
     },
     {
       "path": "budget.json",
@@ -32,23 +32,23 @@
     },
     {
       "path": "game/pinball_core.js",
-      "bytes": 22788,
-      "sha256": "3f3b0dd78564af8639dd22a41d31345d4647554251ce70674a4c5266dc10f13c"
+      "bytes": 23004,
+      "sha256": "d78523d609e125f220dd048e48071336446b6b8583fc36e9c4970183e52e9e3a"
     },
     {
       "path": "game/tables/clockwork_workshop.js",
-      "bytes": 50740,
-      "sha256": "3bd333b1cbd4567fe2328f58c460789efed9210cc4a8089f219654e2c0e3ad7f"
+      "bytes": 57862,
+      "sha256": "ba0df0ca00abaf81590decd0da7dff22f8744f123206da2ecb9648f4fc962b3f"
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 41881,
-      "sha256": "de03b7b46ff303ac7ee5e7b7f531604cadc2be20c8a7f93cc82d5c89be38e10a"
+      "bytes": 48941,
+      "sha256": "fa5cff65f274d154a0a6df4565f7a47a92faf8e732fe7283b4a32136282ef4ed"
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 13986,
-      "sha256": "69bc4ab99665b0ac73943f24c7001a0fec40d96fe8567b7a1ae5555dad9ee46c"
+      "bytes": 14175,
+      "sha256": "254676c384d66858ad7bb79557d111d8b2be808b53de314554004e8c8998a6cf"
     },
     {
       "path": "gl/table_art_clockwork.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 13865,
-      "sha256": "f98a2d6f6adb7ef7ed1f7d4c6c93e8c32492d89ecc76602c1cfb4c2599b2c8fd"
+      "bytes": 15016,
+      "sha256": "ce6be20ddfdc92f0a502997203328b63ef69a98da3327619884b9bcade4ee840"
     }
   ]
 }

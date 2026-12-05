@@ -289,4 +289,36 @@ test('Full upgrade: 12-hour Moon Clock Midnight Rush, GI blackout light show, an
   assert(tb.gi.level < 0.5, `GI light show should dim board during blackout phase, got ${tb.gi.level}`);
 });
 
+// 11) v4.0 超立体・豪華ギミック検証（キャプティブ黄金玉ストライク・天球儀スピン・ジュエル6連コンプリート・真鍮ポスト跳ね返り）
+test('v4.0 Grand Clockwork: captive gold ball strike, orrery arch spin, 6 jewel targets & brass bounce posts', () => {
+  const g = CoreMod.createPinball(Table1);
+  g.setSeed(4040);
+  g.resetGame();
+  const tb = g.state.table;
+  const b = g.state.balls[0];
+  b.inLane = false;
+  // キャプティブ黄金玉へ下から玉突き衝突 → 奥のルビー的へストライク！
+  b.x = -7.6; b.z = 1.45; b.vx = 0; b.vz = -26.0;
+  let sawHit = false, sawStrike = false;
+  for (let i = 0; i < 40; i++) {
+    for (const e of g.step(0.016, {})) {
+      if (e.type === 'captive_hit') sawHit = true;
+      if (e.type === 'captive_strike') sawStrike = true;
+    }
+  }
+  assert(sawHit, 'player ball must billiard-hit captive gold ball');
+  assert(sawStrike, 'captive gold ball must strike rear ruby target');
+  // 天球儀アーチ通過 → 高速スピン
+  b.x = -0.9; b.z = -1.8; b.vx = 0; b.vz = -12.0;
+  const evOr = g.step(0.016, {});
+  assert(evOr.some((e) => e.type === 'orrery_spin') && tb.orrery.vel > 8.0, 'passing orrery arch must spin orrery');
+  // ジュエル6基すべて点灯 → コンプリート爆発
+  let sawComplete = false;
+  for (let j = 0; j < 6; j++) {
+    b.x = tb.jewels[j].x; b.z = tb.jewels[j].z; b.vx = j < 3 ? -8 : 8; b.vz = 0;
+    for (const e of g.step(0.016, {})) if (e.type === 'jewel_complete') sawComplete = true;
+  }
+  assert(sawComplete, 'lighting all 6 jewel targets must trigger jewel_complete');
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

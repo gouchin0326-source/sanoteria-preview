@@ -232,6 +232,10 @@
       else if (ev.type === 'rollover_hit') { audio.playTarget(); dirty = true; }
       else if (ev.type === 'rollover_clear') { audio.playSkillShot(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'midnight_rush') { audio.playMidnightChime(); audio.playShardShower(true); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'captive_strike' || ev.type === 'jewel_complete') { audio.playSkillShot(); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'captive_hit' || ev.type === 'post_bounce') { audio.playBumper(3); }
+      else if (ev.type === 'orrery_spin') { audio.playSpinner(); haptic('bumper'); dirty = true; }
+      else if (ev.type === 'jewel_hit') { audio.playTarget(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'ball_lost') { audio.playBallLost(); dirty = true; }
       else if (ev.type === 'game_over') {
         audio.playBallLost(); dirty = true; persistSave();

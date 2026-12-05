@@ -120,7 +120,29 @@
         cds: [0, 0, 0],
         skillWindow: 0,
         skillTarget: 1
-      }
+      },
+      // ★v4.0 ① キャプティブボール（閉じ込められた黄金玉の玉突きケージ！）
+      captiveBall: { x: -7.6, z: 0.6, vz: 0, minZ: -1.5, maxZ: 0.7, flash: 0, hits: 0, cd: 0 },
+      // ★v4.0 ③ 3D 黄金の天球儀（オーラリー・アーチ）
+      orrery: { x: PLAY_CX, z: -1.8, angle: 0, vel: 1.5, flash: 0, cd: 0 },
+      // ★v4.0 ④ 3D ジュエル・スタンドアップターゲット（左右計6基）
+      jewels: [
+        { x: -10.8, z: 1.0, lit: false, flash: 0, cd: 0 },
+        { x: -10.8, z: 2.8, lit: false, flash: 0, cd: 0 },
+        { x: -10.8, z: 4.6, lit: false, flash: 0, cd: 0 },
+        { x:   9.0, z: 1.0, lit: false, flash: 0, cd: 0 },
+        { x:   9.0, z: 2.8, lit: false, flash: 0, cd: 0 },
+        { x:   9.0, z: 4.6, lit: false, flash: 0, cd: 0 }
+      ],
+      // ★v4.0 ④ 真鍮バウンスポスト＆発光ラバー（6本）
+      posts: [
+        { x: -5.5, z:  1.2, r: 0.42, flash: 0 },
+        { x:  3.7, z:  1.2, r: 0.42, flash: 0 },
+        { x: -6.8, z: -5.2, r: 0.42, flash: 0 },
+        { x:  5.0, z: -5.2, r: 0.42, flash: 0 },
+        { x: -5.0, z: -16.8, r: 0.38, flash: 0 },
+        { x:  3.2, z: -16.8, r: 0.38, flash: 0 }
+      ]
     };
 
     function triggerLightShow(dur) {
@@ -285,6 +307,10 @@
       st.moonClock.hour = 0; st.moonClock.displayHour = 0; st.moonClock.midnightTimer = 0; st.moonClock.midnightCount = 0;
       st.gi.level = 1.0; st.gi.showTimer = 0; st.gi.phase = 0;
       st.rollovers.lanes = [false, true, false]; st.rollovers.cds = [0, 0, 0]; st.rollovers.skillWindow = 0; st.rollovers.skillTarget = 1;
+      st.captiveBall.z = 0.6; st.captiveBall.vz = 0; st.captiveBall.flash = 0; st.captiveBall.hits = 0; st.captiveBall.cd = 0;
+      st.orrery.angle = 0; st.orrery.vel = 1.5; st.orrery.flash = 0; st.orrery.cd = 0;
+      for (var ji = 0; ji < st.jewels.length; ji++) { st.jewels[ji].lit = false; st.jewels[ji].flash = 0; st.jewels[ji].cd = 0; }
+      for (var pi = 0; pi < st.posts.length; pi++) st.posts[pi].flash = 0;
       for (var i = 0; i < st.keyholes.length; i++) { st.keyholes[i].cd = 0; st.keyholes[i].flash = 0; }
       for (var d = 0; d < st.dropTargets.length; d++) { st.dropTargets[d].down = false; st.dropTargets[d].flash = 0; }
       st.spinner.vel = 0; st.spinner.acc = 0; st.spinner.flash = 0; st.spinner.cd = 0;
@@ -342,6 +368,36 @@
       // ③ 3連ロールオーバー＆スキルショット窓
       if (st.rollovers.skillWindow > 0) st.rollovers.skillWindow = Math.max(0, st.rollovers.skillWindow - rawDt);
       for (var ri = 0; ri < 3; ri++) st.rollovers.cds[ri] = Math.max(0, st.rollovers.cds[ri] - rawDt);
+      // ★v4.0 ① キャプティブボール（檻の中の黄金玉：重力で戻り、奥のターゲット突き抜けで爆光！）
+      var cb = st.captiveBall;
+      cb.flash = Math.max(0, cb.flash - rawDt * 3.0);
+      cb.cd = Math.max(0, cb.cd - rawDt);
+      cb.vz += 18.0 * simDt;
+      cb.z += cb.vz * simDt;
+      if (cb.z < cb.minZ) {
+        cb.z = cb.minZ; cb.vz = Math.abs(cb.vz) * 0.65 + 4.0;
+        if (cb.cd <= 0) {
+          cb.cd = 0.55; cb.flash = 1.0; cb.hits++;
+          core.addScore(3000);
+          core.state.combo++; core.state.comboTimer = 3.2;
+          core.state.camShake = Math.max(core.state.camShake, 0.36);
+          awardShards(90, cb.x, cb.minZ, events, true);
+          advanceClock(2, events, cb.x, cb.minZ);
+          triggerDoors(1, events, cb.x, cb.minZ);
+          events.push({ type: 'captive_strike', hits: cb.hits, x: cb.x, z: cb.minZ });
+        }
+      }
+      if (cb.z > cb.maxZ) { cb.z = cb.maxZ; cb.vz = -Math.abs(cb.vz) * 0.28; if (Math.abs(cb.vz) < 0.8) cb.vz = 0; }
+      // ★v4.0 ③ 黄金の天球儀（オーラリー）回転減衰
+      st.orrery.angle += st.orrery.vel * rawDt;
+      st.orrery.vel += (1.5 - st.orrery.vel) * Math.min(1, rawDt * 1.4);
+      st.orrery.flash = Math.max(0, st.orrery.flash - rawDt * 2.6);
+      st.orrery.cd = Math.max(0, st.orrery.cd - rawDt);
+      for (var jStep = 0; jStep < st.jewels.length; jStep++) {
+        st.jewels[jStep].flash = Math.max(0, st.jewels[jStep].flash - rawDt * 3.2);
+        st.jewels[jStep].cd = Math.max(0, st.jewels[jStep].cd - rawDt);
+      }
+      for (var pStep = 0; pStep < st.posts.length; pStep++) st.posts[pStep].flash = Math.max(0, st.posts[pStep].flash - rawDt * 4.0);
 
       // 物理スピナー（星車輪）の減衰回転＆連続星のかけら加算！
       if (st.spinner.vel > 0.8) {
@@ -902,6 +958,77 @@
         if (enterWorkshop(b, false, events)) return true;
       }
 
+      // 9) ★v4.0 ① キャプティブボール（檻の左右ガイド壁＋黄金玉とのビリヤード玉突き物理！）
+      var cb = st.captiveBall;
+      if (b.z > -2.4 && b.z < 2.2 && b.x > -9.2 && b.x < -5.8) {
+        core.collideSegment(b, cb.x - 0.85, -1.7, cb.x - 0.85, 1.0, 0.5, 0);
+        core.collideSegment(b, cb.x + 0.85, -1.7, cb.x + 0.85, 1.0, 0.5, 0);
+        var dxC = b.x - cb.x, dzC = b.z - cb.z;
+        var distC = Math.hypot(dxC, dzC), minC = core.BALL_R + 0.62;
+        if (distC < minC && distC > 1e-4) {
+          var nxC = dxC / distC, nzC = dzC / distC;
+          b.x = cb.x + nxC * minC; b.z = cb.z + nzC * minC;
+          // 運動量を黄金玉へ伝達（玉突き！）
+          if (b.vz < -2.0) {
+            cb.vz = Math.min(cb.vz, b.vz * 1.15 - 8.0);
+            b.vz = Math.abs(b.vz) * 0.45 + 4.0;
+            cb.flash = 0.85;
+            events.push({ type: 'captive_hit', x: cb.x, z: cb.z });
+          } else {
+            b.vx += nxC * 6.0; b.vz += nzC * 6.0;
+          }
+        }
+      }
+
+      // 10) ★v4.0 ③ 3D黄金の天球儀（オーラリー・アーチ通過で高速スピン＆連鎖発光！）
+      if (st.orrery.cd <= 0 && Math.abs(b.x - st.orrery.x) < 2.4 && Math.abs(b.z - st.orrery.z) < 0.85) {
+        st.orrery.cd = 0.65;
+        st.orrery.vel = Math.min(28.0, st.orrery.vel + 14.0);
+        st.orrery.flash = 1.0;
+        core.state.combo++; core.state.comboTimer = 3.0;
+        awardShards(35, st.orrery.x, st.orrery.z, events, false);
+        events.push({ type: 'orrery_spin', x: st.orrery.x, z: st.orrery.z });
+      }
+
+      // 11) ★v4.0 ④ 3Dジュエル・スタンドアップターゲット（左右計6基：全点灯でコンプリート爆発！）
+      var allJewels = true;
+      for (var ji = 0; ji < st.jewels.length; ji++) {
+        var jw = st.jewels[ji];
+        if (jw.cd <= 0 && Math.hypot(b.x - jw.x, b.z - jw.z) < 0.72 + core.BALL_R) {
+          jw.cd = 0.45; jw.lit = true; jw.flash = 1.0;
+          b.vx = jw.x < 0 ? Math.max(11.0, Math.abs(b.vx) * 0.92) : -Math.max(11.0, Math.abs(b.vx) * 0.92);
+          core.state.combo++; core.state.comboTimer = 3.0;
+          awardShards(30, jw.x, jw.z, events, false);
+          events.push({ type: 'jewel_hit', id: ji, x: jw.x, z: jw.z });
+        }
+        if (!jw.lit) allJewels = false;
+      }
+      if (allJewels) {
+        for (var jr = 0; jr < st.jewels.length; jr++) { st.jewels[jr].lit = false; st.jewels[jr].flash = 1.0; }
+        awardShards(250, PLAY_CX, 2.5, events, true);
+        advanceClock(2, events, PLAY_CX, 2.5);
+        triggerLightShow(1.6);
+        events.push({ type: 'jewel_complete', x: PLAY_CX, z: 2.5 });
+      }
+
+      // 12) ★v4.0 ④ 真鍮バウンスポスト＆発光ラバー（6本：カンッ！と小気味よい跳ね返り）
+      for (var pi = 0; pi < st.posts.length; pi++) {
+        var pt = st.posts[pi];
+        var dxP = b.x - pt.x, dzP = b.z - pt.z;
+        var distP = Math.hypot(dxP, dzP), minP = core.BALL_R + pt.r;
+        if (distP < minP && distP > 1e-4) {
+          var nxP = dxP / distP, nzP = dzP / distP;
+          b.x = pt.x + nxP * minP; b.z = pt.z + nzP * minP;
+          var vnP = b.vx * nxP + b.vz * nzP;
+          if (vnP < 0) {
+            b.vx -= 1.85 * vnP * nxP; b.vz -= 1.85 * vnP * nzP;
+            pt.flash = 1.0;
+            awardShards(12, pt.x, pt.z, events, false);
+            events.push({ type: 'post_bounce', x: pt.x, z: pt.z });
+          }
+        }
+      }
+
       return false;
     }
 
@@ -918,6 +1045,8 @@
       isHoldingPlayfield: function () { return !!st.treasureShelf.active; },
       getRenderExtras: function () {
         var rMask = (st.rollovers.lanes[0] ? 1 : 0) + (st.rollovers.lanes[1] ? 2 : 0) + (st.rollovers.lanes[2] ? 4 : 0);
+        var jMask = 0;
+        for (var jm = 0; jm < st.jewels.length; jm++) if (st.jewels[jm].lit) jMask += (1 << jm);
         return {
           spinner: st.spinner,
           doorGauge: st.doorGauge,
@@ -928,7 +1057,11 @@
           giLevel: st.gi.level,
           rolloverMask: rMask,
           skillActive: st.rollovers.skillWindow > 0 ? 1 : 0,
-          midnightActive: st.moonClock.midnightTimer > 0 ? 1 : 0
+          midnightActive: st.moonClock.midnightTimer > 0 ? 1 : 0,
+          captiveZ: st.captiveBall.z,
+          captiveFlash: st.captiveBall.flash,
+          orreryAng: st.orrery.angle,
+          jewelMask: jMask
         };
       },
       triggerDoors: triggerDoors,
