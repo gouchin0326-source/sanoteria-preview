@@ -648,31 +648,31 @@
     var kImg = boardKoroImgs[styleKey] || boardKoroImgs['3d'] || boardKoroImgs['a'];
     if (kImg && kImg.complete && kImg.naturalWidth > 0) {
       if (styleKey === '3d' && kImg === boardKoroImgs['3d']) {
-        // 帯B主力：256px高精細ベイク3Dアトラス（4コマとことこ歩行＋ズサーッ＋お返し＋360°必殺ダンス！）
+        // 帯B主力：1024x1024 4x4 高精細ベイク3Dアトラス（商業8コマとことこ歩行＋ズサーッ＋お返し＋360°必殺ダンス！）
         var speed2D = Math.hypot(vx, r.vz || 0);
         var isWalking = !dancing && !catching && !((r.flickFlash || 0) > 0.14) && speed2D > 0.35;
         var frameIdx = 0;
         var mirrorX = 1;
         var wStep = 0;
         if (dancing) {
-          var ultSeq = [8, 9, 10, 11];
+          var ultSeq = [12, 13, 14, 15];
           frameIdx = ultSeq[Math.floor(time * 8.5) % 4];
         } else if (catching) {
           frameIdx = 2; // ズサーッ！銀玉キャッチ
         } else if ((r.flickFlash || 0) > 0.14) {
           frameIdx = 3; // お返し!!銀玉発射
         } else if (isWalking) {
-          // アニメーションのように「とことこ」4コマ歩行サイクル（歩幅＆足上げ連動！）
-          var walkHz = Math.max(7.2, Math.min(13.5, 6.2 + speed2D * 0.95));
-          wStep = Math.floor(time * walkHz) % 4;
+          // 商業8コマ「とことこ」歩行サイクル（歩幅・膝上げ・腕振り・耳揺れ連動！）
+          var walkHz = Math.max(12.5, Math.min(22.0, 11.5 + speed2D * 1.45));
+          wStep = Math.floor(time * walkHz) % 8;
           frameIdx = 4 + wStep;
           mirrorX = (vx < -0.25 || (Math.abs(vx) <= 0.25 && koroTurnX < -0.15)) ? -1 : 1;
         } else if ((time % 3.4) > 3.24) {
           frameIdx = 1; // にっこりまばたき(^ ^)
         }
 
-        // とことこ着地コマ（0・2）で足元に小さな「ぽふっ」砂煙！
-        if (isWalking && (wStep === 0 || wStep === 2)) {
+        // とことこ着地コマ（0・4）で足元に小さな「ぽふっ」砂煙！
+        if (isWalking && (wStep === 0 || wStep === 4)) {
           ctx.save();
           ctx.shadowBlur = 0;
           ctx.fillStyle = 'rgba(220, 248, 255, 0.52)';
@@ -682,13 +682,12 @@
           ctx.restore();
         }
 
-        var cw = kImg.naturalWidth / 4, ch = kImg.naturalHeight / 3;
+        var cw = kImg.naturalWidth / 4, ch = kImg.naturalHeight / 4;
         var sx3 = (frameIdx % 4) * cw, sy3 = Math.floor(frameIdx / 4) * ch;
-        var kSz3 = 90;
+        var kSz3 = 92;
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         if (ctx.imageSmoothingQuality) ctx.imageSmoothingQuality = 'high';
-        // 歩行・必殺ダンス時は過度な2D傾きを抑えて256pxベイク3Dのくっきり輪郭を活かす！
         if (dancing) ctx.rotate(-danceAng * 0.85);
         else if (isWalking) ctx.rotate(-(bank + waddle) * 0.65);
         ctx.scale(mirrorX, 1);

@@ -143,7 +143,18 @@
         tone(hz, p.d, p.t, p.g, hz * 1.08);
       },
       playFlipper: function (charged) {
-        tone(charged ? 260 : 185, charged ? 0.12 : 0.045, charged ? 'sawtooth' : 'square', 0.05, charged ? 640 : 72);
+        // 本物のアーケードピンボール風ソレノイド打鍵クリック＋低音パンチ！
+        playHat(0.032);
+        tone(charged ? 260 : 195, charged ? 0.12 : 0.048, charged ? 'sawtooth' : 'square', 0.058, charged ? 680 : 68);
+        tone(110, 0.035, 'triangle', 0.065, 48);
+      },
+      playRollover: function () {
+        tone(783.99, 0.09, 'sine', 0.065, 1046.5);
+        tone(1174.66, 0.12, 'triangle', 0.048, 1567.98, 0.04);
+      },
+      playSafeBounce: function () {
+        tone(523.25, 0.11, 'triangle', 0.075, 1046.5);
+        tone(783.99, 0.16, 'sine', 0.060, 1567.98, 0.04);
       },
       playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 700); },
       playBumper: function (combo) {
@@ -153,7 +164,10 @@
       },
       playSlingshot: function () { tone(420, 0.09, 'sawtooth', 0.055, 860); },
       playTarget: function () { tone(784, 0.14, 'sine', 0.07, 1175); },
-      playVortex: function () { tone(240, 0.22, 'sine', 0.06, 920); },
+      playVortex: function () {
+        tone(220, 0.26, 'sine', 0.065, 880);
+        tone(440, 0.22, 'triangle', 0.045, 1320, 0.05);
+      },
       playMochi: function () {
         tone(587.33, 0.09, 'sine', 0.07, 880);
         tone(880, 0.14, 'triangle', 0.07, 1318.5, 0.06);

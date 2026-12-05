@@ -333,19 +333,20 @@ test('Full Edition: on-device auto-save round-trip & Opening/Chapter/Ending cuts
   store.clear();
   assert.strictEqual(store.hasContinue(), false, 'cleared save must hide Continue');
 
-  // カットシーン遷移（OP4ビート -> トバリ戦 -> 幕間 -> 最終章 -> エンディング）
+  // カットシーン遷移（OP5ビート -> プレイ直後(stage 1)は割り込まない -> Ch1(4) -> Ch2(10) -> Final(18) -> エンディング）
   assert.strictEqual(StoryMod.getSceneForStage(0), 'prologue');
-  assert.strictEqual(StoryMod.getSceneForStage(1), 'ch0_vs');
-  assert.strictEqual(StoryMod.getSceneForStage(8), 'ch1');
+  assert.strictEqual(StoryMod.getSceneForStage(1), null, 'stage 1 must NOT interrupt player with an immediate cutscene');
+  assert.strictEqual(StoryMod.getSceneForStage(4), 'ch0_vs');
+  assert.strictEqual(StoryMod.getSceneForStage(10), 'ch1');
   assert.strictEqual(StoryMod.getSceneForStage(18), 'ch2');
   assert(Object.keys(StoryMod.SPEAKERS).length >= 6, 'all 6 characters must be cast as speakers');
   const cs = StoryMod.createCutscenePlayer();
   let finished = false;
   cs.start('prologue', () => { finished = true; });
   assert.strictEqual(cs.isPlaying(), true);
-  assert.strictEqual(cs.getState().total, 4);
-  for (let i = 0; i < 4; i++) cs.advance();
-  assert.strictEqual(finished, true, 'advancing past all 4 prologue beats must invoke onDone callback');
+  assert.strictEqual(cs.getState().total, 5);
+  for (let i = 0; i < 5; i++) cs.advance();
+  assert.strictEqual(finished, true, 'advancing past all 5 prologue beats must invoke onDone callback');
   assert.strictEqual(cs.isPlaying(), false);
 
   let endDone = false;
@@ -472,6 +473,74 @@ test('Lv.2.5 Commercial Portraits: all 6 characters, mood expressions & 2x offsc
   } finally {
     global.document = prevDoc;
   }
+});
+
+// 16) 帯B PC制作時ベイク3Dコロ（12コマ透過WebPアトラス・3種スタイル切替・予算表）検証
+test('Band B PC-baked 3D Koro atlas: 3-way style switch, asset presence & budget.json compliance', () => {
+  const Portraits = require('./gl/char_portraits.js');
+  const atlasPath = path.join(__dirname, 'assets/koro_3d_atlas.webp');
+  assert(fs.existsSync(atlasPath), 'assets/koro_3d_atlas.webp must exist');
+  const atlasBytes = fs.statSync(atlasPath).size;
+  assert(atlasBytes > 10000 && atlasBytes < 240000, `koro_3d_atlas.webp size out of range: ${atlasBytes}`);
+
+  assert.strictEqual(Portraits.getKoroStyle(), '3d', 'default koroStyle must be Band B 3d');
+  Portraits.setKoroStyle('a'); assert.strictEqual(Portraits.getKoroStyle(), 'a');
+  Portraits.setKoroStyle('b'); assert.strictEqual(Portraits.getKoroStyle(), 'b');
+  Portraits.setKoroStyle('3d'); assert.strictEqual(Portraits.getKoroStyle(), '3d');
+
+  const budget = JSON.parse(fs.readFileSync(path.join(__dirname, 'budget.json'), 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
+  assert.strictEqual(budget.band, 'B', 'budget.json must declare Band B');
+  assert.strictEqual(budget.limits.maxWebGLContexts, 1, 'Band B must enforce single WebGL2 context');
+  assert(catalog.totalBytes <= budget.limits.maxTotalBytes, `totalBytes ${catalog.totalBytes} exceeds Band B budget ${budget.limits.maxTotalBytes}`);
+});
+
+// 17) WebGL2 コンテキスト喪失・復元＆ヒステリシスDRS 回帰検証（Issue #92 指摘対応）
+test('WebGL2 Renderer resilience: single context, webglcontextlost/restored handlers & hysteresis DRS', () => {
+  const rendererSrc = fs.readFileSync(path.join(__dirname, 'gl/pinball_renderer.js'), 'utf8');
+  assert(rendererSrc.includes("webglcontextlost"), 'pinball_renderer.js must handle webglcontextlost');
+  assert(rendererSrc.includes("webglcontextrestored"), 'pinball_renderer.js must handle webglcontextrestored');
+  assert(rendererSrc.includes("drsCooldown"), 'pinball_renderer.js must apply DRS step-up cooldown');
+  const appSrc = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+  assert(!appSrc.includes("getContext('webgl2')"), 'app.js must not open extra WebGL2 contexts beyond pinball_renderer');
+});
+
+// 18) 固定カメラ（縦スマホ＆PC両方で下フリッパー・中央バンパー常時表示）＋3段センターバンパー＋M-O-Nロールオーバー検証
+test('Fixed full-table camera & deep pinball loop: flippers/center bumper visible on portrait & desktop, 3-shield center save, M-O-N rollovers', () => {
+  const { calcCamera } = require('./gl/pinball_renderer.js');
+  const projY = (w, h, z) => {
+    const cam = calcCamera(w, h, { time: 0 }, -15);
+    const dx = -0.9 - cam.cx, dy = 0 - cam.cy, dz = z - cam.cz;
+    const cz = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+    const cy = dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2];
+    return 0.5 - (cam.fov / cz) * cy;
+  };
+  for (const [w, h] of [[360, 640], [390, 844], [1280, 720]]) {
+    const yTop = projY(w, h, -32.0);
+    const yFlip = projY(w, h, 15.2);
+    const yPost = projY(w, h, 16.5);
+    assert(yTop > 0.04 && yTop < 0.30, `${w}x${h} top arch out of frame: ${yTop}`);
+    assert(yFlip > 0.65 && yFlip < 0.88, `${w}x${h} bottom flippers out of frame: ${yFlip}`);
+    assert(yPost > 0.68 && yPost < 0.92, `${w}x${h} center bumper out of frame: ${yPost}`);
+  }
+  const pb = PhysicsMod.createPinball();
+  pb.resetGame();
+  assert.strictEqual(pb.state.savePost.active, true, 'Center Bumper must be active on ball start');
+  assert.strictEqual(pb.state.savePost.shield, 3, 'Center Bumper must start with 3 shield rings');
+  assert.strictEqual(pb.state.rollovers.length, 3, 'Top M-O-N rollover gates must exist');
+  // Test M-O-N completion increases multiplier & recharges shield
+  pb.state.savePost.shield = 1;
+  const b = pb.state.balls[0];
+  b.inLane = false; b.vx = 0; b.vz = -10;
+  let cleared = false;
+  for (const ro of pb.state.rollovers) {
+    b.x = ro.x; b.z = ro.z;
+    const evs = pb.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'rollover_clear')) cleared = true;
+  }
+  assert.strictEqual(cleared, true, 'Lighting all 3 M-O-N rollovers must trigger rollover_clear');
+  assert.strictEqual(pb.state.multiplier, 2, 'M-O-N clear must boost score multiplier');
+  assert.strictEqual(pb.state.savePost.shield, 3, 'M-O-N clear must recharge Center Bumper shield to 3/3');
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

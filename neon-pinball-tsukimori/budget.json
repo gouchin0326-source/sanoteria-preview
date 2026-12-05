@@ -13,10 +13,10 @@
   "measuredBuild": {
     "koro3dAtlas": {
       "path": "assets/koro_3d_atlas.webp",
-      "dimensions": "1024x768",
-      "grid": "4x3",
-      "frames": 12,
-      "estimatedVramMiB": 3.0,
+      "dimensions": "1024x1024",
+      "grid": "4x4",
+      "frames": 16,
+      "estimatedVramMiB": 4.0,
       "runtimeCompileMs": 0
     }
   },

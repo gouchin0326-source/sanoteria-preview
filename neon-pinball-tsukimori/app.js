@@ -542,9 +542,12 @@
       }
       else if (ev.type === 'tower_collapse') { audio.playMultiball(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'vortex_in' || ev.type === 'warp_portal') { audio.playVortex(); haptic('bumper'); }
+      else if (ev.type === 'rollover') { if (audio.playRollover) audio.playRollover(); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'rollover_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'post_save') { if (audio.playSafeBounce) audio.playSafeBounce(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'luno_ring') { if (audio.playLunoRing) audio.playLunoRing(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'yakumo_weak') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'hyper_rail' || ev.type === 'post_save' || ev.type === 'gate_boost' || ev.type === 'sky_ramp') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost' || ev.type === 'sky_ramp') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'spin_tick') { audio.playTarget(); hudDirty = true; }
       else if (ev.type === 'mochi_grab' || ev.type === 'rabbit_ability') { audio.playMochi(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'rabbit_bounce' || ev.type === 'rabbit_catch') { audio.playRabbitBounce(); haptic('bumper'); hudDirty = true; }
@@ -566,17 +569,9 @@
             setScreenMode('cutscene');
             cutscene.start('ending', function () { setScreenMode('title'); });
           } else {
+            // プレイ中のテンポを絶対に切らない！途中イベントで強制中断せず盤面内で爽快に次世界へ移行
             persistSave();
-            var interlude = storyMod ? storyMod.getSceneForStage(pinball.state.worldIdx) : null;
-            if (interlude && interlude !== 'prologue' && cutscene) {
-              setScreenMode('cutscene');
-              cutscene.start(interlude, function () {
-                setScreenMode('play');
-                showBanner(ev.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 1.1, false);
-              });
-            } else {
-              showBanner(ev.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 0.95, false);
-            }
+            showBanner('STAGE CLEAR!  →  ' + ev.world.name, 'STAGE ' + (pinball.state.worldIdx + 1) + ' / 24', 1.35, false);
           }
         } else {
           showBanner(ev.world.name, '', 0.9, false);
@@ -601,8 +596,10 @@
           audio.playBallLost();
           hudDirty = true;
           persistSave();
-          var star = (ev.score > 0 && ev.score >= pinball.state.highScore) ? '★ ' : '';
-          showBanner(star + ev.score.toLocaleString(), '↻', 0, true);
+          var sc = ev.score || 0;
+          var rank = sc >= 80000 ? '★★★ RANK S' : (sc >= 30000 ? '★★☆ RANK A' : (sc >= 10000 ? '★☆☆ RANK B' : 'RANK C'));
+          var detail = rank + '  ·  MAX COMBO ' + (pinball.state.maxCombo || 0) + '  ·  JP ' + (pinball.state.jackpotCount || 0) + '  ·  ↻ タップでもういちど';
+          showBanner('SCORE ' + sc.toLocaleString(), detail, 0, true);
         }
       }
     }

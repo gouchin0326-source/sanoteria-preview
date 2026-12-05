@@ -136,22 +136,40 @@
           spawnBurst(sx, sy, 5, '#58f4ff', 140, 0.22);
         } else if (ev.type === 'warp_portal') {
           var tp = projectTable(ev.tx, 0.8, ev.tz, cam);
-          spawnRing(sx, sy, 100, '#62f8ff', 0.42);
+          spawnRing(sx, sy, 110, '#62f8ff', 0.42);
+          spawnPop(sx, sy - 14, '★ MYSTERY WARP!', '#e69aff', true);
           if (tp) {
-            arcs.push({ x0: sx, y0: sy, x1: tp.x, y1: tp.y, age: 0, dur: 0.32, col: '#d870ff' });
-            spawnRing(tp.x, tp.y, 120, '#d870ff', 0.44);
+            arcs.push({ x0: sx, y0: sy, x1: tp.x, y1: tp.y, age: 0, dur: 0.34, col: '#d870ff' });
+            spawnRing(tp.x, tp.y, 130, '#d870ff', 0.46);
           }
+        } else if (ev.type === 'vortex_in') {
+          spawnBurst(sx, sy, 32, '#ffe878', 320, 0.52);
+          spawnRing(sx, sy, 145, '#7ef8ff', 0.48);
+          spawnPop(sx, sy - 16, '★ BALL LOCK ' + (ev.nextLock || 1) + '/2!', '#ffe878', true);
+        } else if (ev.type === 'rollover') {
+          spawnBurst(sx, sy, 14, '#7ef8ff', 210, 0.34);
+          spawnRing(sx, sy, 62, '#ffe878', 0.30);
+          spawnPop(sx, sy - 10, ev.label || '★', '#7ef8ff', false);
+        } else if (ev.type === 'rollover_clear') {
+          screenFlash = Math.max(screenFlash, 0.38);
+          spawnBurst(sx, sy, 48, '#ffe878', 410, 0.65);
+          spawnRing(sx, sy, 190, '#7ef8ff', 0.56);
+          spawnPop(sx, sy - 16, 'MOON ×' + (ev.mult || 2) + ' & SHIELD MAX!', '#ffe878', true);
         } else if (ev.type === 'post_save') {
-          spawnBurst(sx, sy, 22, '#ffe052', 290, 0.44);
-          spawnRing(sx, sy, 92, '#ffe052', 0.36);
+          spawnBurst(sx, sy, 26, '#7ef8ff', 310, 0.44);
+          spawnRing(sx, sy, 105, '#ffe052', 0.38);
+          spawnPop(sx, sy - 14, 'SAFE BOUNCE!', '#7ef8ff', false);
         } else if (ev.type === 'bank_clear' || ev.type === 'jackpot') {
-          spawnBurst(sx, sy, 44, '#ffe052', 400, 0.74);
-          spawnRing(sx, sy, 195, '#ffe052', 0.62);
-          spawnPop(sx, sy - 16, '+' + ev.pts.toLocaleString(), '#ffe052', true);
+          screenFlash = Math.max(screenFlash, ev.superJp ? 0.55 : 0.32);
+          spawnBurst(sx, sy, ev.superJp ? 64 : 44, '#ffe052', 430, 0.78);
+          spawnRing(sx, sy, ev.superJp ? 235 : 195, '#ffe052', 0.64);
+          spawnPop(sx, sy - 18, (ev.superJp ? '★ SUPER JACKPOT +' : 'JACKPOT +') + ev.pts.toLocaleString(), '#ffe052', true);
         } else if (ev.type === 'multiball') {
-          spawnBurst(w * 0.5, h * 0.42, 60, '#5ef8ff', 440, 0.88);
-          spawnBurst(w * 0.5, h * 0.42, 42, '#ff6ec7', 380, 0.82);
-          spawnRing(w * 0.5, h * 0.42, 250, '#ffe052', 0.78);
+          screenFlash = Math.max(screenFlash, 0.65);
+          spawnBurst(w * 0.5, h * 0.42, 68, '#5ef8ff', 450, 0.90);
+          spawnBurst(w * 0.5, h * 0.42, 48, '#ff6ec7', 390, 0.84);
+          spawnRing(w * 0.5, h * 0.42, 260, '#ffe052', 0.78);
+          spawnPop(w * 0.5, h * 0.30, '★ MULTIBALL FEVER!! ★', '#ffe878', true);
         } else if (ev.type === 'launch') {
           spawnBurst(sx, sy, 16, '#58f4ff', 240, 0.36);
           spawnRing(sx, sy, 74, '#58f4ff', 0.32);
@@ -187,6 +205,96 @@
 
       var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
       var nowT = rs.time || 0;
+
+      // 0a) ピンボールの攻略導線（上段 M・O・N ロールオーバー／月のLOCK穴ビーコン／右上MYSTERY穴／フリッパー間・安心センターバンパー！）
+      if (rs.rollovers && rs.rollovers.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (var rli = 0; rli < rs.rollovers.length; rli++) {
+          var ro = rs.rollovers[rli];
+          var rp = projFn(ro.x, 0.3, ro.z);
+          if (!rp) continue;
+          var rRad = Math.max(8, rp.s * 0.92);
+          ctx.fillStyle = ro.lit ? 'rgba(255, 232, 110, 0.92)' : 'rgba(18, 42, 86, 0.72)';
+          ctx.strokeStyle = ro.lit ? '#ffffff' : 'rgba(110, 224, 255, 0.65)';
+          ctx.lineWidth = ro.lit ? 2.4 : 1.5;
+          ctx.beginPath(); ctx.arc(rp.x, rp.y, rRad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = ro.lit ? '#102040' : '#9eeeff';
+          ctx.font = '900 ' + Math.round(rRad * 1.15) + 'px system-ui, sans-serif';
+          ctx.fillText(ro.label, rp.x, rp.y + 0.5);
+        }
+        ctx.restore();
+      }
+      // 最上部の月シンクホール（LOCK 1/2 → FEVER の明確な狙い目ガイド！）
+      if (rs.vortex) {
+        var vp = projFn(rs.vortex.x, 0.4, rs.vortex.z);
+        if (vp) {
+          var vr = Math.max(14, vp.s * 1.65);
+          var pulse = 0.65 + 0.35 * Math.sin(nowT * 6.5);
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = rs.feverTimer > 0 ? '#ffe878' : ('rgba(110, 244, 255, ' + (0.65 + pulse * 0.35).toFixed(2) + ')');
+          ctx.lineWidth = 3.0;
+          ctx.beginPath(); ctx.arc(vp.x, vp.y, vr, 0, Math.PI * 2); ctx.stroke();
+          // 点滅ガイド矢印（▼ LOCK）
+          var arrY = vp.y + vr + 10 + Math.sin(nowT * 8) * 3.5;
+          ctx.fillStyle = rs.feverTimer > 0 ? '#ffe878' : '#7ef8ff';
+          ctx.font = '900 11px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          var lockTxt = rs.feverTimer > 0 ? '▲ SUPER JACKPOT!' : ('▲ LOCK ' + ((rs.vortexLocks || 0) % 2) + '/2');
+          ctx.fillText(lockTxt, vp.x, arrY);
+          ctx.restore();
+        }
+      }
+      // 右上・星のミステリー穴ガイド
+      if (rs.portalA) {
+        var pp = projFn(rs.portalA.x, 0.4, rs.portalA.z);
+        if (pp) {
+          var pr = Math.max(11, pp.s * 1.38);
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = 'rgba(224, 130, 255, ' + (0.6 + 0.4 * Math.sin(nowT * 5.5 + 1.2)).toFixed(2) + ')';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(pp.x, pp.y, pr, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#eeb2ff';
+          ctx.font = '900 10px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('★ MYSTERY', pp.x, pp.y + pr + 11);
+          ctx.restore();
+        }
+      }
+      // フリッパー間の「安心センターバンパー」（3段シールド表示で落ちない安心感を視覚化！）
+      if (rs.savePost) {
+        var spP = projFn(rs.savePost.x, 0.45, rs.savePost.z);
+        if (spP) {
+          var sr = Math.max(10, spP.s * 1.15);
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          if (rs.savePost.active) {
+            var shN = rs.savePost.shield || 0;
+            var sCol = shN >= 3 ? '#68f8ff' : (shN === 2 ? '#ffe878' : '#ff8a78');
+            var gP = ctx.createRadialGradient(spP.x, spP.y, 2, spP.x, spP.y, sr * 1.6);
+            gP.addColorStop(0, '#ffffff'); gP.addColorStop(0.45, sCol); gP.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gP;
+            ctx.beginPath(); ctx.arc(spP.x, spP.y, sr * 1.6, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = sCol; ctx.lineWidth = 2.4;
+            for (var siP = 0; siP < Math.max(1, shN); siP++) {
+              ctx.beginPath();
+              ctx.arc(spP.x, spP.y, sr * (0.78 + siP * 0.24), nowT * 2 + siP * 2.1, nowT * 2 + siP * 2.1 + 1.6);
+              ctx.stroke();
+            }
+          } else {
+            ctx.strokeStyle = 'rgba(130, 180, 220, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 4]);
+            ctx.beginPath(); ctx.arc(spP.x, spP.y, sr * 0.9, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.restore();
+        }
+      }
 
       // 0) モード別3Dギミック描画（対戦パドル＆ゴール門／重力井戸＆公転軌道／月塔12クリスタル）
       if (rs.mode === 'vs_duel' && rs.vs) {

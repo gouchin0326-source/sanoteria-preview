@@ -55,10 +55,15 @@
       { ax: LANE_X, az: 11.8, bx:  3.5, bz: 15.2 }
     ];
 
-    var vortex = { x: PLAY_CX, z: -26.8, r: 1.48, flash: 0, spin: 0 };
-    var portalA = { x: 6.4, z: -19.2, r: 1.32, flash: 0 };
+    var vortex = { x: PLAY_CX, z: -26.8, r: 1.78, flash: 0, spin: 0 };
+    var portalA = { x: 6.4, z: -19.2, r: 1.56, flash: 0 };
     var spinner = { x: -8.6, z: -1.8, r: 1.4, vel: 0, acc: 0, flash: 0 };
-    var savePost = { x: PLAY_CX, z: 17.0, r: 0.98, active: false, flash: 0 };
+    var savePost = { x: PLAY_CX, z: 16.5, r: 1.16, active: true, shield: 3, maxShield: 3, regenCd: 0, flash: 0 };
+    var rollovers = [
+      { id: 0, label: 'M', x: -4.2, z: -23.6, r: 1.15, lit: false, cd: 0, flash: 0 },
+      { id: 1, label: 'O', x: PLAY_CX, z: -23.9, r: 1.15, lit: false, cd: 0, flash: 0 },
+      { id: 2, label: 'N', x:  2.4, z: -23.6, r: 1.15, lit: false, cd: 0, flash: 0 }
+    ];
 
     var flippers = {
       left:  { px: -5.3, pz: 15.2, len: 3.45, r: 0.40, rest: 0.46, active: -0.58, ang: 0.46, angVel: 0, pressed: false },
@@ -76,7 +81,7 @@
       moodTimer: 0,
       bounceCd: 0,
       rank: 0,              // 0:通常 / 1:黄金の月王冠 / 2:王冠＋星空マント！
-      ability: 'none',      // 'none' | 'giant' | 'magnet' | 'twin'
+      ability: 'none',      // 'none' | 'giant' | 'magnet' | 'starlight'
       abilityTimer: 0,
       abilityCycle: 0
     };
@@ -119,6 +124,9 @@
       highScore: 0,
       ballsLeft: 3,
       combo: 0,
+      maxCombo: 0,
+      jackpotCount: 0,
+      multiplier: 1,
       comboTimer: 0,
       feverGauge: 0,
       feverTimer: 0,
@@ -138,6 +146,7 @@
       balls: [],
       bumpers: bumpers,
       targets: targets,
+      rollovers: rollovers,
       slingshots: slingshots,
       vortex: vortex,
       portalA: portalA,
@@ -306,6 +315,9 @@
       state.ballsLeft = 3;
       state.tableGrowth = 0;
       state.combo = 0;
+      state.maxCombo = 0;
+      state.jackpotCount = 0;
+      state.multiplier = 1;
       state.comboTimer = 0;
       state.feverGauge = 0;
       state.feverTimer = 0;
@@ -334,8 +346,10 @@
       buildBumpers(world, 0);
       state.bumpers = bumpers;
       for (var t = 0; t < targets.length; t++) { targets[t].up = true; targets[t].flash = 0; }
+      for (var ro = 0; ro < rollovers.length; ro++) { rollovers[ro].lit = false; rollovers[ro].cd = 0; rollovers[ro].flash = 0; }
       for (var s = 0; s < slingshots.length; s++) slingshots[s].flash = 0;
-      vortex.flash = 0; portalA.flash = 0; spinner.vel = 0; spinner.flash = 0; savePost.flash = 0;
+      vortex.flash = 0; portalA.flash = 0; spinner.vel = 0; spinner.flash = 0;
+      savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 0; savePost.active = true;
       rabbit.x = PLAY_CX; rabbit.z = 11.8; rabbit.mood = 'happy'; rabbit.moodTimer = 0; rabbit.hop = 0;
       rabbit.rank = 0; rabbit.ability = 'none'; rabbit.abilityTimer = 0; rabbit.abilityCycle = 0;
       mochi.active = false; mochi.spawnTimer = 4.0;
@@ -343,7 +357,8 @@
     }
 
     function addScore(pts) {
-      var mult = (state.feverTimer > 0 ? 2 : 1) * Math.min(10, 1 + Math.floor(state.combo / 3));
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      var mult = (state.feverTimer > 0 ? 2 : 1) * (state.multiplier || 1) * Math.min(10, 1 + Math.floor(state.combo / 3));
       var gained = pts * mult;
       state.score += gained;
       if (state.score > state.highScore) state.highScore = state.score;
@@ -563,7 +578,16 @@
       if (hasActiveInput) state.idleSec = 0;
       else state.idleSec += rawDt;
       if (typeof input.moonCharge === 'number') state.moonCharge = Math.max(state.moonCharge * 0.98, clamp(input.moonCharge, 0, 1));
-      savePost.active = (state.feverTimer > 0 || state.ballSaveTimer > 0) && (state.ultGuardTimer || 0) <= 0 && state.idleSec < 5.0;
+      for (var roT = 0; roT < rollovers.length; roT++) {
+        rollovers[roT].flash = Math.max(0, rollovers[roT].flash - rawDt * 3.5);
+        rollovers[roT].cd = Math.max(0, rollovers[roT].cd - rawDt);
+      }
+      if (savePost.shield <= 0 && savePost.regenCd > 0) {
+        savePost.regenCd = Math.max(0, savePost.regenCd - rawDt);
+        if (savePost.regenCd <= 0) { savePost.shield = savePost.maxShield; savePost.flash = 1.0; }
+      }
+      // フリッパー間の「安心センターバンパー」：シールドが残っている限り常に発動！（放置時はテスト7保証のためOFF）
+      savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0) && (state.ultGuardTimer || 0) <= 0 && state.idleSec < 4.5;
 
       // 3連フリッパー入力
       var prevL = flippers.left.pressed;
@@ -695,12 +719,17 @@
             b.x += (vortex.x - b.x) * Math.min(1, subDt * 18.0);
             b.z += (vortex.z - b.z) * Math.min(1, subDt * 18.0);
             if (b.vortexHold <= 0) {
-              var outAng = (Math.random() - 0.5) * 1.1;
-              b.vx = Math.sin(outAng) * 26.0; b.vz = Math.cos(outAng) * 26.0;
-              state.shockwave = 0.9; state.camShake = 0.7; vortex.flash = 1.0;
-              events.push({ type: 'jackpot', pts: addScore(3500), x: vortex.x, z: vortex.z });
+              var outAng = (Math.random() - 0.5) * 0.95;
+              b.vx = Math.sin(outAng) * 28.0; b.vz = Math.cos(outAng) * 28.0;
+              state.shockwave = 0.95; state.camShake = 0.78; vortex.flash = 1.0;
+              state.hitStop = 0.042;
+              savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 1.0;
+              state.jackpotCount = (state.jackpotCount || 0) + 1;
+              var isSuperJp = state.feverTimer > 0;
+              var jpPts = addScore(isSuperJp ? 12000 : 4500);
+              events.push({ type: 'jackpot', superJp: isSuperJp, pts: jpPts, x: vortex.x, z: vortex.z });
               state.vortexLocks++;
-              if (state.vortexLocks % 2 === 0 || state.feverGauge >= 0.85) {
+              if (state.vortexLocks % 2 === 0 || state.feverGauge >= 0.80) {
                 state.feverGauge = 0;
                 spawnMultiballs(2, events);
               }
@@ -1011,30 +1040,64 @@
             damageCore(core.hp, events); // 全消しで一撃 LUNAR BREAK → 次の月世界へ！
           }
 
-          // 双子ワープポータル
+          // 上段 M・O・N ロールオーバー3ゲート（全部点灯で倍率アップ＋センターバンパー全回復＋フィーバー加速！）
+          var roAllLit = true;
+          for (var ri = 0; ri < rollovers.length; ri++) {
+            var ro = rollovers[ri];
+            if (ro.cd <= 0 && Math.hypot(b.x - ro.x, b.z - ro.z) < ro.r) {
+              ro.cd = 0.75;
+              ro.lit = true;
+              ro.flash = 1.0;
+              state.combo++; state.comboTimer = 3.0;
+              state.feverGauge = Math.min(1, state.feverGauge + 0.12);
+              events.push({ type: 'rollover', label: ro.label, x: ro.x, z: ro.z, pts: addScore(800) });
+            }
+            if (!ro.lit) roAllLit = false;
+          }
+          if (roAllLit) {
+            for (var rj = 0; rj < rollovers.length; rj++) { rollovers[rj].lit = false; rollovers[rj].flash = 1.0; }
+            state.multiplier = Math.min(4, (state.multiplier || 1) + 1);
+            savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 1.0;
+            state.feverGauge = Math.min(1, state.feverGauge + 0.35);
+            state.shockwave = Math.max(state.shockwave, 0.7);
+            events.push({ type: 'rollover_clear', mult: state.multiplier, pts: addScore(4000), x: PLAY_CX, z: -23.8 });
+          }
+
+          // 右上・星のミステリー穴（ワープ＆ミステリーボーナス＋センターバンパー回復！）
           if (Math.hypot(b.x - portalA.x, b.z - portalA.z) < portalA.r) {
             portalA.flash = 1.0; vortex.flash = 1.0;
-            b.x = vortex.x; b.z = vortex.z; b.vortexHold = 0.22; b.vx = 0; b.vz = 0;
-            events.push({ type: 'warp_portal', x: portalA.x, z: portalA.z, tx: vortex.x, tz: vortex.z });
+            b.x = vortex.x; b.z = vortex.z; b.vortexHold = 0.44; b.vx = 0; b.vz = 0;
+            savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 1.0;
+            state.hitStop = 0.032;
+            state.feverGauge = Math.min(1, state.feverGauge + 0.25);
+            events.push({ type: 'warp_portal', pts: addScore(3000), x: portalA.x, z: portalA.z, tx: vortex.x, tz: vortex.z });
             damageCore(1, events);
             continue;
           }
-          if (Math.hypot(b.x - vortex.x, b.z - vortex.z) < vortex.r && b.vz < 12.0) {
-            b.vortexHold = 0.24; b.vx = 0; b.vz = 0; vortex.flash = 1.0;
+          // 最上部・月のシンクホール（吸い込みロック → キャノン射出 → 2回目でマルチボールフィーバー！）
+          if (Math.hypot(b.x - vortex.x, b.z - vortex.z) < vortex.r && b.vz < 14.0) {
+            b.vortexHold = 0.54; b.vx = 0; b.vz = 0; vortex.flash = 1.0;
+            state.hitStop = 0.028;
             events.push({ type: 'vortex_in', x: vortex.x, z: vortex.z, nextLock: (state.vortexLocks % 2) + 1 });
             damageCore(1, events);
           }
 
-          // 中央セーブポスト（FEVER／ボールセーブ中）
+          // フリッパー間の「安心センターバンパー」（3段シールド付き・落ちない安心感＆痛快バウンス！）
           if (savePost.active) {
             var dxP = b.x - savePost.x, dzP = b.z - savePost.z;
             var distP = Math.hypot(dxP, dzP), minP = BALL_R + savePost.r;
             if (distP < minP && distP > 1e-5) {
               var nxP = dxP / distP, nzP = dzP / distP;
               b.x = savePost.x + nxP * minP; b.z = savePost.z + nzP * minP;
-              b.vx = nxP * 14.0; b.vz = -Math.max(22.0, Math.abs(b.vz) * 1.15);
+              b.vx = nxP * 15.0 + (Math.random() - 0.5) * 4.0;
+              b.vz = -Math.max(27.5, Math.abs(b.vz) * 1.18);
               savePost.flash = 1.0;
-              events.push({ type: 'post_save', x: savePost.x, z: savePost.z });
+              if (state.feverTimer <= 0 && state.ballSaveTimer <= 0 && savePost.shield > 0) {
+                savePost.shield--;
+                if (savePost.shield <= 0) savePost.regenCd = 4.5;
+              }
+              state.camShake = Math.max(state.camShake, 0.24);
+              events.push({ type: 'post_save', shield: savePost.shield, pts: addScore(500), x: savePost.x, z: savePost.z });
             }
           }
 
@@ -1148,6 +1211,8 @@
         portalA: portalA,
         spinner: spinner,
         savePost: savePost,
+        rollovers: rollovers,
+        multiplier: state.multiplier,
         flippers: flippers,
         rabbit: rabbit,
         mochi: mochi,

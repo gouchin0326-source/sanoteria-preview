@@ -2,22 +2,22 @@
   "app": "neon-pinball-tsukimori",
   "band": "B",
   "title": "TSUKIMORI PINBALL (Band B: PC-Baked 12-Pose 3D Koro, 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial)",
-  "totalBytes": 796597,
+  "totalBytes": 845054,
   "files": [
     {
       "path": "index.html",
-      "bytes": 13792,
-      "sha256": "d03f6abc39efd61c7853ca0eab6ee54478e103e4a9de9be5e957dcfd0bbe29f3"
+      "bytes": 13822,
+      "sha256": "0045c5d51c7ce15221c31351d1bd44fe5538ed0ef4d1f4272550d1523ad31d1c"
     },
     {
       "path": "app.js",
-      "bytes": 31737,
-      "sha256": "3bc1eecb39f7906740d528c4cfe985d876a0eee2d0f424a5edb212cddeb418c8"
+      "bytes": 32034,
+      "sha256": "bb9ce6b5d5f286e677ff0cbba5416854b633823d5ab41b89a9a1d237edb1979c"
     },
     {
       "path": "budget.json",
-      "bytes": 835,
-      "sha256": "741da503cc458d75dbdf5ff7be1faa1fc9b157bbc6150c6a616266a006758fcd"
+      "bytes": 836,
+      "sha256": "9292e0e10fd1f97c48d434c5c5e5f8509e00babb376e35a3355315daa32c012d"
     },
     {
       "path": "core/face_pinball.js",
@@ -26,13 +26,13 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 7535,
-      "sha256": "9118a1d59083e2fe6c4f6c328323391adf792dbff288ca2b43cc6b7a6c70d496"
+      "bytes": 8103,
+      "sha256": "364c909b52b8aa5bafb85dd915029323a2028692e7967618a427365d1e113426"
     },
     {
       "path": "core/save_story.js",
-      "bytes": 27531,
-      "sha256": "308df3bf89c4121cee4cf0b1f733ab34985a6e195cdd57e3ee0e0f5b260fd5a1"
+      "bytes": 34408,
+      "sha256": "745fd6b27e62949e912481c77cd4f0429285c1567914d4cbda8003b1ad5e11d9"
     },
     {
       "path": "game/worlds.js",
@@ -41,18 +41,18 @@
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 53438,
-      "sha256": "0260f3e96dd3bd292a51544e9e522fa90f894696fe6704b2fe5fa307f2c56f45"
+      "bytes": 57535,
+      "sha256": "ebd9cccbeb7025dc5f6f0742236437d6fe10906379aff523867dccfd3da0c6db"
     },
     {
       "path": "gl/char_portraits.js",
-      "bytes": 54042,
-      "sha256": "238ec1e494c23ae80dca034bea7031bd91a676d344ce8e208a229eda6b095a28"
+      "bytes": 54064,
+      "sha256": "c07fd6e7c3d52325168b197f5680670d83edf19615095238708fb150bc784749"
     },
     {
       "path": "gl/rabbit_mascot.js",
-      "bytes": 43163,
-      "sha256": "05af8853b013e9b48e87ca56049841a29c49341db3e5cd30b925a079bf26791a"
+      "bytes": 43056,
+      "sha256": "c269d9db9e306e44aa6b4c27a657d8f31dd74e512a72c2f17215f86ec2435cbb"
     },
     {
       "path": "gl/pinball_shader.js",
@@ -61,18 +61,18 @@
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 14834,
-      "sha256": "cf517a7240800c31b6ab05709bec3b5922d9943fe2781de5390c2f9a91c542b7"
+      "bytes": 14731,
+      "sha256": "25b0512b55850b81fe0b993cc8be5a96656043e3cc41673eac6778d18fa6f0c2"
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 33558,
-      "sha256": "500e82740c47ecd39a4f01b44afeaf205b129796b2fc9af7ecc35cc5ec999d37"
+      "bytes": 39241,
+      "sha256": "361f04ca4e5e3cf7c9c92b42bfb2c5f0e03b83d1936548c343a7141636827a01"
     },
     {
       "path": "assets/koro_3d_atlas.webp",
-      "bytes": 188854,
-      "sha256": "c47de4ebd74df44b773213c099048d9612375b3977915baa2c627aff451ea94c"
+      "bytes": 219946,
+      "sha256": "bb1676f9a0f6a2b65a62f8591eeb50c904f0d552f773dad46e964a808d051238"
     },
     {
       "path": "assets/koro_a.webp",

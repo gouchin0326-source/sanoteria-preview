@@ -10,23 +10,21 @@
 
   function calcCamera(outW, outH, rs, smoothFocusZ) {
     var aspect = outW / Math.max(1, outH);
-    var isCompactPortrait = aspect < 0.75;
-    var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.48;
+    var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.36;
     var time = (rs && rs.time) || 0;
     var gravTilt = (rs && rs.gravTilt) || 0;
-    var panZ = smoothFocusZ * (isCompactPortrait ? 0.08 : 0.42);
-    var camX = sh * Math.sin(time * 67.0) + gravTilt * 1.3;
-    var camY = isCompactPortrait ? 41.5 : 29.0;
-    var camZ = (isCompactPortrait ? 28.4 : 18.5) + panZ + sh * Math.cos(time * 53.0);
-    var tgtZ = (isCompactPortrait ? -1.0 : -4.5) + panZ * (isCompactPortrait ? 0.5 : 0.85);
+    // 100%固定カメラ（盤面最上部の月穴 z=-32 〜 下フリッパー z=15.2・中央バンパー z=16.5・下端 z=20.2 まで常に画面内！）
+    var camX = sh * Math.sin(time * 67.0) + gravTilt * 0.55;
+    var camY = 52.0;
+    var camZ = 32.5 + sh * Math.cos(time * 53.0);
+    var tgtZ = -0.4;
     var fwd = normalize(-camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
-    var dist = Math.hypot(-camX, -camY, tgtZ - camZ);
-    var zoom = 1.0 + Math.max(0, Math.min(1, (rs && rs.zoomPulse) || 0)) * 0.08;
-    var fov = (isCompactPortrait
-      ? Math.min(0.84, (0.5 * aspect * dist) / 14.2)
-      : Math.min(1.04, (0.5 * aspect * dist) / 12.8)) * zoom;
+    // 縦フィット(上穴〜下端)と横フィット(両壁・プランジャーレーン)の小さい方を採用し、全比率で絶対見切れない！
+    var fovV = 1.06;
+    var fovH = (0.48 * aspect) / 0.255;
+    var fov = Math.min(fovV, fovH);
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 
