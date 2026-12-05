@@ -240,9 +240,18 @@
     '          matCol = mix(uFrameCol * 0.55, uFrameCol * 1.05, vein); matRgh = 0.12;', // 大理石ベイン
     '        }',
     '        float isMetal = clamp(smoothstep(0.26, 0.04, abs(dT - 0.16)) + smoothstep(0.26, 0.04, abs(dT - 1.95)), 0.0, 1.0);',
+    '        // ★v4.5 プレミア仕上げ：木枠中央の黄金リベット鋲（スタッズ）＆下コーナー真鍮金具＆上部王冠ルビー宝石',
+    '        float studZ = abs(fract(hp.z * 0.25) - 0.5);',
+    '        float studs = smoothstep(0.14, 0.04, length(vec2(dT - 1.05, studZ * 2.2))) * step(-21.0, hp.z) * step(hp.z, 19.5);',
+    '        float cornerPlate = smoothstep(17.8, 19.2, hp.z) * smoothstep(0.35, 0.05, abs(dT - 1.05)) * 0.85;',
+    '        float topCrown = smoothstep(2.6, 0.8, length(hp.xz - vec2(0.0, -33.2)));',
+    '        float crownGem = smoothstep(0.65, 0.35, length(hp.xz - vec2(0.0, -33.3)));',
+    '        isMetal = clamp(isMetal + studs + cornerPlate + topCrown, 0.0, 1.0);',
     '        vec2 tg = tableGrad(hp.xz); float bv = smoothstep(0.28, 0.0, dT) - smoothstep(1.85, 2.15, dT);',
     '        gN = normalize(vec3(-tg.x * bv * 0.55, 1.0, -tg.y * bv * 0.55));',
-    '        gAlb = mix(matCol, BRASS, isMetal); gMet = mix(0.05, 0.95, isMetal); gRgh = mix(matRgh, 0.13, isMetal); gEm = vec3(0.0);',
+    '        gAlb = mix(mix(matCol, BRASS, isMetal), vec3(1.0, 0.18, 0.38), crownGem);',
+    '        gMet = mix(0.05, 0.96, isMetal) * (1.0 - crownGem * 0.6); gRgh = mix(matRgh, 0.11, isMetal);',
+    '        gEm = vec3(1.15, 0.24, 0.48) * crownGem * 1.1 + BRASS * topCrown * 0.22;',
     '      }',
     '    }',
     '    float tFloor = -ro.y / rd.y;',
@@ -625,10 +634,23 @@
     '    col = shadeChromeBall(ro, rd, vec3(-7.6, 0.64, uMechF.x), 0.62, pxScale, vec3(1.0, 0.80, 0.28), col, bestT);',
     '  }',
     '',
-    '  // 9) 天板ガラスの微かな斜め反射＋チャンスタイム・スポットライト',
+    '  // 9) ★v4.5 天板ガラスのシャンパンゴールド斜めライトビーム＋下段ロイヤルエプロン装飾＋スポットライト',
     '  if(rd.y < -1e-4){',
     '    float tg = (2.45 - ro.y) / rd.y;',
-    '    if(tg > 0.0){ vec2 gp = (ro + rd * tg).xz; if(tableMask(gp) < 0.0) col += vec3(0.90, 0.95, 1.0) * exp(-pow((gp.x * 0.46 + gp.y * 0.28 + 2.2) * 0.17, 2.0)) * 0.055; }',
+    '    if(tg > 0.0){',
+    '      vec2 gp = (ro + rd * tg).xz;',
+    '      if(tableMask(gp) < 0.0){',
+    '        float beam1 = exp(-pow((gp.x * 0.44 + gp.y * 0.26 + 2.2 + sin(uTime * 0.35) * 1.4) * 0.16, 2.0));',
+    '        float beam2 = exp(-pow((gp.x * 0.44 + gp.y * 0.26 - 6.8 - cos(uTime * 0.28) * 1.2) * 0.22, 2.0));',
+    '        col += vec3(0.95, 0.90, 0.78) * beam1 * 0.055 + vec3(1.0, 0.84, 0.46) * beam2 * 0.045;',
+    '      }',
+    '    }',
+    '    // 下段エプロン（手前額縁の真鍮二重ライン＆ルビー宝石装飾）',
+    '    if(pApprox.y > 17.8 && pApprox.y < 20.1 && abs(pApprox.x - PLAY_CX) < 8.8){',
+    '      float apLine = exp(-abs(pApprox.y - 18.25) * 16.0) + exp(-abs(pApprox.y - 19.65) * 16.0);',
+    '      float apGem = exp(-length(pApprox - vec2(PLAY_CX - 6.8, 18.95)) * 3.5) + exp(-length(pApprox - vec2(PLAY_CX + 6.8, 18.95)) * 3.5);',
+    '      col += BRASS * apLine * 0.42 + vec3(1.15, 0.22, 0.45) * apGem * 0.75;',
+    '    }',
     '    if(uMechD.y > 0.05){',
     '      col *= mix(1.0, 0.35 + 0.78 * smoothstep(7.5, 2.2, length(pApprox - uMechD.zw)), uMechD.y);',
     '    }',
@@ -641,7 +663,7 @@
     '#version 300 es',
     'precision highp float;',
     'in vec2 vUv; out vec4 oCol; uniform sampler2D uScene;',
-    'void main(){ vec3 c = texture(uScene, vUv).rgb; float br = max(c.r, max(c.g, c.b)); oCol = vec4(c * smoothstep(0.95, 1.95, br), 1.0); }'
+    'void main(){ vec3 c = texture(uScene, vUv).rgb; float br = max(c.r, max(c.g, c.b)); oCol = vec4(c * smoothstep(0.88, 1.85, br), 1.0); }'
   ].join('\n');
 
   var FRAG_BLUR = [
@@ -651,6 +673,7 @@
     'void main(){ vec3 s = texture(uTex, vUv).rgb * 0.28; s += (texture(uTex, vUv + uDir * 1.5).rgb + texture(uTex, vUv - uDir * 1.5).rgb) * 0.24; s += (texture(uTex, vUv + uDir * 3.5).rgb + texture(uTex, vUv - uDir * 3.5).rgb) * 0.12; oCol = vec4(s, 1.0); }'
   ].join('\n');
 
+  // ★v4.5 プレミア光学合成：ACES＋アナモルフィック・シャンパンゴールド水平フレア＋ベルベットビネット
   var FRAG_COMP = [
     '#version 300 es',
     'precision highp float;',
@@ -659,9 +682,16 @@
     'void main(){',
     '  vec2 uv = vUv;',
     '  if(uShockwave > 0.01){ vec2 d = uv - 0.5; uv += normalize(d + 1e-4) * sin(length(d) * 26.0 - uShockwave * 10.0) * 0.0045 * uShockwave; }',
-    '  vec3 c = texture(uScene, uv).rgb + texture(uBloom, uv).rgb * (0.48 + uFever * 0.24);',
-    '  c = pow(aces(c), vec3(0.92));',
-    '  if(uSlowMo > 0.05) c = mix(c, c * vec3(1.06, 1.01, 0.90), uSlowMo * 0.35);',
+    '  vec3 bl = texture(uBloom, uv).rgb;',
+    '  // アナモルフィック水平シャンパンゴールド光条（高級宝石・限定版筐体の輝き）',
+    '  vec3 streak = (texture(uBloom, uv + vec2(0.018, 0.0)).rgb + texture(uBloom, uv - vec2(0.018, 0.0)).rgb) * 0.22',
+    '              + (texture(uBloom, uv + vec2(0.042, 0.0)).rgb + texture(uBloom, uv - vec2(0.042, 0.0)).rgb) * 0.14;',
+    '  vec3 c = texture(uScene, uv).rgb + bl * (0.50 + uFever * 0.26) + streak * vec3(1.08, 0.94, 0.68) * (0.38 + uFever * 0.28);',
+    '  c = pow(aces(c), vec3(0.91));',
+    '  // シネマティック・ベルベットビネット（四隅を締めて中央の宝石箱を際立たせる）',
+    '  float vig = smoothstep(0.95, 0.34, length((vUv - 0.5) * vec2(1.05, 1.15)));',
+    '  c *= mix(0.76, 1.04, vig);',
+    '  if(uSlowMo > 0.05) c = mix(c, c * vec3(1.07, 1.01, 0.88), uSlowMo * 0.35);',
     '  oCol = vec4(c, 1.0);',
     '}'
   ].join('\n');

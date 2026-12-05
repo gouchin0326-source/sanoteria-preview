@@ -324,11 +324,15 @@
         : (tb.doors && tb.doors.angle > 0.25) ? '✦ 月の扉OPEN!! 中央の工房へ撃て!! ✦'
         : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 秘宝✦' + (tb.relicPool || 1500).toLocaleString());
       ctx.font = '900 ' + Math.max(9, Math.round(mh * 0.44)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      var mw = Math.min(w * 0.88, Math.max(180, ctx.measureText(statusText).width + 24));
-      ctx.fillStyle = theme.marqueeBg;
-      ctx.strokeStyle = (questActive || chanceActive) ? '#ffe658' : theme.deckEdge; ctx.lineWidth = 1.8;
+      var mw = Math.min(w * 0.88, Math.max(186, ctx.measureText(statusText).width + 30));
+      var mg = ctx.createLinearGradient(mq.x - mw * 0.5, mq.y - mh * 0.5, mq.x + mw * 0.5, mq.y + mh * 0.5);
+      mg.addColorStop(0, 'rgba(18, 24, 52, 0.96)'); mg.addColorStop(0.5, 'rgba(32, 24, 48, 0.96)'); mg.addColorStop(1, 'rgba(16, 22, 46, 0.96)');
+      ctx.fillStyle = mg;
+      ctx.strokeStyle = (questActive || chanceActive || mc.midnightTimer > 0) ? '#fff080' : '#f0c868'; ctx.lineWidth = 2.0;
       ctx.beginPath(); ctx.roundRect(mq.x - mw * 0.5, mq.y - mh * 0.5, mw, mh, mh * 0.45); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = (questActive || ws.altarNear || chanceActive) ? '#ffe866' : '#e6f8ff';
+      ctx.strokeStyle = 'rgba(255, 232, 150, 0.45)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.roundRect(mq.x - mw * 0.5 + 3, mq.y - mh * 0.5 + 3, mw - 6, mh - 6, mh * 0.38); ctx.stroke();
+      ctx.fillStyle = (questActive || ws.altarNear || chanceActive || mc.midnightTimer > 0) ? '#ffe866' : '#f6ecd2';
       ctx.fillText(statusText, mq.x, mq.y + 0.5);
       if (chanceActive && ct.maxTimer > 0) {
         var frac = Math.max(0, Math.min(1, ct.timer / ct.maxTimer));
@@ -336,6 +340,14 @@
         ctx.fillStyle = 'rgba(10, 18, 42, 0.85)'; ctx.beginPath(); ctx.roundRect(mq.x - gw * 0.5, gy, gw, 4, 2); ctx.fill();
         ctx.fillStyle = '#ffe55c'; ctx.beginPath(); ctx.roundRect(mq.x - gw * 0.5, gy, gw * frac, 4, 2); ctx.fill();
       }
+    }
+
+    // 3b) 下段エプロン真鍮刻印プレート（手前額縁の限定版プレミア感）
+    var apP = projFn(PLAY_CX, 0.15, 18.95);
+    if (apP) {
+      ctx.fillStyle = 'rgba(248, 214, 128, 0.72)';
+      ctx.font = '800 ' + Math.max(8, Math.round(apP.s * 0.62)) + 'px system-ui, serif';
+      ctx.fillText('◆ TSUKIMORI · ROYAL EDITION ◆', apP.x, apP.y);
     }
 
     // 4) 宝箱の3段棚オーバーレイ＆下部チャンスタイム帯

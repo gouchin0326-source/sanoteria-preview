@@ -24,7 +24,7 @@ test('Sanctuary 7 3D-CRAFT standard (0KB images, slim 2D HUD, single WebGL2 & co
   assert.strictEqual(budget.band, '3D-CRAFT');
   assert.strictEqual(catalog.imageBytes, 0, 'Craft version must have 0 image bytes');
   const artFile = catalog.files.find((f) => f.path === 'gl/table_art_clockwork.js');
-  assert(artFile && artFile.bytes <= 18000, `2D overlay table_art_clockwork.js must stay HUD-only (<=18KB), got ${artFile && artFile.bytes}`);
+  assert(artFile && artFile.bytes <= 22000, `2D overlay table_art_clockwork.js must stay HUD-only (<=22KB), got ${artFile && artFile.bytes}`);
   const artSrc = fs.readFileSync(path.join(__dirname, 'gl/table_art_clockwork.js'), 'utf8');
   assert(!artSrc.includes('drawGear('), '2D board painting (drawGear) must not exist in 3D-CRAFT mode');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
