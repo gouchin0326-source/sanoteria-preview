@@ -256,7 +256,7 @@
       return cam;
     }
 
-    return { resize: resize, render: render };
+    return { resize: resize, render: render, isArtReady: function () { return texLoaded[0] === 1 && texLoaded[1] === 1; } };
   }
 
   return { createRenderer: createRenderer, calcCamera: calcCamera };

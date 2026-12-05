@@ -37,9 +37,46 @@
   .settings-card{width:min(90vw,320px);padding:20px;border-radius:20px;background:#120d18;border:1.5px solid rgba(232,192,104,.5);display:flex;flex-direction:column;gap:10px}
   .settings-title{font-size:15px;font-weight:900;text-align:center;color:#ffe588;margin-bottom:4px;letter-spacing:.08em}
   .setting-row{min-height:48px;border-radius:12px;border:1px solid rgba(232,192,104,.22);background:rgba(255,255,255,.05);color:#f6e6bc;font-size:13px;font-weight:800;cursor:pointer}
+  /* ★NOW LOADING：月うさぎマスコットのとことこ歩きローディング画面 */
+  .loading-overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 44%,#171024,#07050a 74%);transition:opacity .45s ease}
+  .loading-overlay.done{opacity:0;pointer-events:none}
+  .load-stage{position:relative;width:220px;height:86px;overflow:hidden;border-bottom:1.5px solid rgba(232,192,104,.55)}
+  .mascot-walk{position:absolute;bottom:2px;left:0;width:62px;height:66px;animation:walkAcross 2.8s linear infinite,hopBob .36s ease-in-out infinite}
+  .mascot-walk .leg-a{transform-origin:24px 48px;animation:legSwingA .36s ease-in-out infinite}
+  .mascot-walk .leg-b{transform-origin:38px 48px;animation:legSwingB .36s ease-in-out infinite}
+  .mascot-walk .ear-r{transform-origin:34px 20px;animation:earBob .36s ease-in-out infinite}
+  .load-label{margin-top:16px;font-size:13px;font-weight:900;letter-spacing:.22em;color:#ffe79a;text-shadow:0 2px 12px rgba(255,212,92,.4)}
+  .load-sub{margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.1em;color:rgba(232,208,158,.72)}
+  @keyframes walkAcross{0%{transform:translateX(-48px)}100%{transform:translateX(232px)}}
+  @keyframes hopBob{0%,100%{margin-bottom:0}50%{margin-bottom:5px}}
+  @keyframes legSwingA{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(22deg)}}
+  @keyframes legSwingB{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-20deg)}}
+  @keyframes earBob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(8deg)}}
 </style>
 </head>
 <body class="in-play">
+  <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
+    <div class="load-stage" aria-hidden="true">
+      <svg class="mascot-walk" viewBox="0 0 64 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="32" cy="63" rx="14" ry="3" fill="rgba(232,192,104,.22)"/>
+        <g class="leg-a"><rect x="21" y="47" width="7" height="13" rx="3.5" fill="#e6dcc8"/></g>
+        <g class="leg-b"><rect x="35" y="47" width="7" height="13" rx="3.5" fill="#fff8eb"/></g>
+        <circle cx="16" cy="44" r="5" fill="#fff8eb"/>
+        <ellipse cx="31" cy="40" rx="15" ry="13" fill="#fff8eb" stroke="#d8b058" stroke-width="1.5"/>
+        <circle cx="38" cy="24" r="12" fill="#fff8eb" stroke="#d8b058" stroke-width="1.5"/>
+        <ellipse cx="32" cy="9" rx="4" ry="10" transform="rotate(-12 32 9)" fill="#fff8eb" stroke="#d8b058" stroke-width="1.4"/>
+        <ellipse class="ear-r" cx="41" cy="9" rx="4" ry="10" transform="rotate(14 41 9)" fill="#fff8eb" stroke="#d8b058" stroke-width="1.4"/>
+        <circle cx="43" cy="23" r="2.2" fill="#1e1528"/>
+        <circle cx="44" cy="22.3" r="0.8" fill="#ffffff"/>
+        <circle cx="37" cy="21" r="4.2" fill="rgba(120,230,255,.28)" stroke="#e6b850" stroke-width="1.6"/>
+        <circle cx="47" cy="27" r="1.4" fill="#f298a8"/>
+        <circle cx="34" cy="42" r="5" fill="#f5d26a" stroke="#9e6d1c" stroke-width="1.4"/>
+        <path d="M34 39v3l2 1.5" stroke="#3b2408" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="load-label">NOW LOADING...</div>
+    <div class="load-sub">月時計の工房を準備中</div>
+  </div>
   <canvas id="glCanvas" aria-label="TSUKIMORI CRAFT 3D Pinball"></canvas>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
 

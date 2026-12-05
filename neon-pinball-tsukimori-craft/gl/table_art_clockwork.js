@@ -63,41 +63,45 @@
   function createShardShower() {
     var shards = [];
     function spawn(x, y, count, power) {
-      var n = Math.min(85, count || 14);
+      var n = Math.min(18, Math.max(4, Math.round((count || 10) * 0.35)));
       var sp = power || 1.0;
       for (var i = 0; i < n; i++) {
-        if (shards.length > 140) shards.shift();
-        var ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.9;
-        var spd = (190 + Math.random() * 320) * sp;
+        if (shards.length > 36) shards.shift();
+        var side = (x < 180) ? -1 : 1;
         shards.push({
-          x: x + (Math.random() - 0.5) * 32, y: y + (Math.random() - 0.5) * 16,
-          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 85 * sp,
-          spin: Math.random() * Math.PI * 2, spinV: 6 + Math.random() * 10,
-          r: 6.5 + Math.random() * 4.5, life: 0, maxLife: 1.45 + Math.random() * 0.85,
-          col: (i % 3 === 0) ? '#7cf7ff' : '#ffe570', bounced: false
+          sx: x + (Math.random() - 0.5) * 18, sy: y + (Math.random() - 0.5) * 14,
+          cx: (side < 0 ? 22 : Math.max(220, x + 70)) + (Math.random() - 0.5) * 30,
+          cy: Math.max(40, y - 60 - Math.random() * 50),
+          spin: Math.random() * Math.PI * 2, spinV: 4 + Math.random() * 6,
+          r: 2.6 + Math.random() * 1.6, life: 0, maxLife: (0.55 + Math.random() * 0.28) / Math.min(1.2, Math.max(0.8, sp)),
+          col: (i % 3 === 0) ? '#9ff6ff' : '#ffe588'
         });
       }
     }
     function stepAndDraw(ctx, dt, w, h) {
       if (!shards.length) return;
       ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalCompositeOperation = 'lighter';
+      var tx = 44, ty = 26;
       for (var i = shards.length - 1; i >= 0; i--) {
         var s = shards[i];
         s.life += dt;
         if (s.life >= s.maxLife) { shards.splice(i, 1); continue; }
-        s.vy += 820 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.spin += s.spinV * dt;
-        if (s.y > h - 30 && !s.bounced) { s.y = h - 30; s.vy = -Math.abs(s.vy) * 0.45; s.vx *= 0.82; s.bounced = true; }
-        var alpha = s.life > s.maxLife - 0.35 ? Math.max(0, (s.maxLife - s.life) / 0.35) : 1;
+        var t = s.life / s.maxLife;
+        var u = 1 - t;
+        // 二次ベジェ曲線で盤面中央を避けつつ左上スコアへ吸い込まれる
+        var px = u * u * s.sx + 2 * u * t * s.cx + t * t * tx;
+        var py = u * u * s.sy + 2 * u * t * s.cy + t * t * ty;
+        s.spin += s.spinV * dt;
+        var alpha = (t < 0.15 ? t / 0.15 : (1 - t)) * 0.56;
         ctx.save();
-        ctx.globalAlpha = alpha; ctx.translate(s.x, s.y); ctx.rotate(s.spin);
+        ctx.globalAlpha = alpha; ctx.translate(px, py); ctx.rotate(s.spin);
         ctx.beginPath();
         for (var k = 0; k < 8; k++) {
-          var ka = (k * Math.PI) / 4, kr = (k % 2 === 0) ? s.r * 1.15 : s.r * 0.42;
+          var ka = (k * Math.PI) / 4, kr = (k % 2 === 0) ? s.r * 1.15 : s.r * 0.36;
           if (k === 0) ctx.moveTo(Math.cos(ka) * kr, Math.sin(ka) * kr); else ctx.lineTo(Math.cos(ka) * kr, Math.sin(ka) * kr);
         }
         ctx.closePath(); ctx.fillStyle = s.col; ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke();
         ctx.restore();
       }
       ctx.restore();

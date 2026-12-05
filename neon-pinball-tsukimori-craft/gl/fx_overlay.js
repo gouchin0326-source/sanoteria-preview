@@ -30,15 +30,18 @@
     }
 
     function spawnBurst(x, y, count, col, spd, life) {
-      for (var i = 0; i < count; i++) {
-        if (particles.length > 260) particles.shift();
-        var a = Math.random() * Math.PI * 2, v = (0.35 + Math.random() * 0.85) * spd;
-        particles.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, maxLife: life * (0.7 + Math.random() * 0.5), col: col, r: 2.2 + Math.random() * 2.6 });
+      var n = Math.min(18, Math.max(3, Math.round(count * 0.42)));
+      var s = spd * 0.58;
+      var l = Math.min(0.36, life * 0.65);
+      for (var i = 0; i < n; i++) {
+        if (particles.length > 90) particles.shift();
+        var a = Math.random() * Math.PI * 2, v = (0.35 + Math.random() * 0.75) * s;
+        particles.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, maxLife: l * (0.7 + Math.random() * 0.4), col: col, r: 1.3 + Math.random() * 1.3 });
       }
     }
     function spawnRing(x, y, maxR, col, dur) {
-      if (rings.length > 24) rings.shift();
-      rings.push({ x: x, y: y, r: 10, maxR: maxR, col: col, life: 0, maxLife: dur || 0.42 });
+      if (rings.length > 14) rings.shift();
+      rings.push({ x: x, y: y, r: 8, maxR: Math.min(130, maxR * 0.72), col: col, life: 0, maxLife: Math.min(0.38, dur || 0.30) });
     }
     function spawnPop(x, y, text, col, big) {
       if (pops.length > 14) pops.shift();

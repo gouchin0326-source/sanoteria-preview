@@ -18,12 +18,13 @@
     var isChance = false;
     var isGameOver = false;
     var comboLv = 0;
-    var bgmTempoMs = 210; // 優雅なワルツ／オーケストラ8分音符（約143BPM）
+    var bgmTempoMs = 235; // 荘厳なアヴェ・マリア調12/8拍子（ゆったりと流れる8分三連符）
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
 
+    // ★大聖堂ステレオ・コンボリューションリバーブ（2.6秒の豊かな聖堂残響）
     function buildHallReverb(ac) {
-      var len = Math.floor(ac.sampleRate * 1.85);
+      var len = Math.floor(ac.sampleRate * 2.6);
       var buf = ac.createBuffer(2, len, ac.sampleRate);
       for (var c = 0; c < 2; c++) {
         var ch = buf.getChannelData(c);
@@ -31,16 +32,16 @@
         for (var i = 0; i < len; i++) {
           seed = (seed * 16807) % 2147483647;
           var n = (seed / 1073741823.5) - 1.0;
-          var env = Math.pow(1 - i / len, 2.6) * (i < 420 ? i / 420 : 1.0);
-          ch[i] = n * env * 0.42;
+          var env = Math.pow(1 - i / len, 2.2) * (i < 600 ? i / 600 : 1.0);
+          ch[i] = n * env * 0.45;
         }
       }
       var conv = ac.createConvolver();
       conv.buffer = buf;
       var lp = ac.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 3400;
+      lp.type = 'lowpass'; lp.frequency.value = 3000;
       var wet = ac.createGain();
-      wet.gain.value = 0.44;
+      wet.gain.value = 0.56;
       conv.connect(lp); lp.connect(wet); wet.connect(ac.destination);
       return conv;
     }
@@ -50,7 +51,7 @@
         var AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           ctx = new AC();
-          dryBus = ctx.createGain(); dryBus.gain.value = 0.88; dryBus.connect(ctx.destination);
+          dryBus = ctx.createGain(); dryBus.gain.value = 0.85; dryBus.connect(ctx.destination);
           hallBus = buildHallReverb(ctx);
         }
       }
@@ -79,80 +80,72 @@
       osc.start(t0); osc.stop(t0 + dur + 0.02);
     }
 
-    // ★オーケストラ楽器①：弦楽合奏（デチューン2重ノコギリ波＋温かなローパス＋弓のうねり）
+    // ★聖堂パイプオルガン＆弦楽聖歌隊パッド（深く温かい和声の土台）
     function playStringNote(midi, dur, vol, delay) {
       if (!enabled || !ctx) return;
       var t0 = ctx.currentTime + (delay || 0);
       var hz = midiHz(midi);
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(isFever ? 2400 : 1650, t0);
-      flt.Q.value = 1.2;
+      flt.frequency.setValueAtTime(isFever ? 2100 : 1380, t0);
+      flt.Q.value = 0.9;
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.28, dur * 0.35));
-      g.gain.setValueAtTime(vol * 0.86, t0 + dur * 0.72);
+      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.45, dur * 0.35));
+      g.gain.setValueAtTime(vol * 0.88, t0 + dur * 0.72);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var detunes = [-7, 7];
-      for (var i = 0; i < 2; i++) {
-        var o = ctx.createOscillator();
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t0); o.detune.setValueAtTime(detunes[i], t0);
-        o.connect(flt); o.start(t0); o.stop(t0 + dur + 0.04);
-      }
+      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+      o1.type = 'sawtooth'; o1.frequency.setValueAtTime(hz, t0); o1.detune.setValueAtTime(-5, t0);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(hz * 2.0, t0); o2.detune.setValueAtTime(5, t0);
+      var g2 = ctx.createGain(); g2.gain.value = 0.28;
+      o1.connect(flt); o2.connect(g2); g2.connect(flt);
       flt.connect(g); outBus(g, true);
+      o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.06); o2.stop(t0 + dur + 0.06);
     }
 
-    // ★オーケストラ楽器②：チェレスタ＆コンサートハープ（透明な金属倍音＋澄んだ余韻）
-    function playCelesta(midi, dur, vol, delay) {
-      if (!enabled || !ctx) return;
-      var t0 = ctx.currentTime + (delay || 0);
-      var hz = midiHz(midi);
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
-      o1.type = 'sine'; o1.frequency.setValueAtTime(hz, t0);
-      o2.type = 'triangle'; o2.frequency.setValueAtTime(hz * 2.0, t0);
-      g2.gain.value = 0.26;
-      o1.connect(g); o2.connect(g2); g2.connect(g); outBus(g, true);
-      o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.03); o2.stop(t0 + dur + 0.03);
-    }
-
-    // ★オーケストラ楽器③：フレンチホルン／金管スウェル（フィーバー＆盛り上がり用）
-    function playHorn(midi, dur, vol, delay) {
-      if (!enabled || !ctx) return;
-      var t0 = ctx.currentTime + (delay || 0);
-      var hz = midiHz(midi);
-      var flt = ctx.createBiquadFilter();
-      flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(480, t0);
-      flt.frequency.linearRampToValueAtTime(1750, t0 + Math.min(0.24, dur * 0.4));
-      flt.frequency.exponentialRampToValueAtTime(620, t0 + dur);
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + 0.14);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var o = ctx.createOscillator();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t0);
-      o.connect(flt); flt.connect(g); outBus(g, true);
-      o.start(t0); o.stop(t0 + dur + 0.04);
-    }
-
-    // ★オーケストラ楽器④：ティンパニ（重厚な音程付き大太鼓）
-    function playTimpani(midi, vol) {
+    // ★歌うソロ・バイオリン＆ソプラノ・カンタービレ（ビブラートLFO付き主旋律）
+    function playCantabile(midi, dur, vol) {
       if (!enabled || !ctx) return;
       var t0 = ctx.currentTime;
       var hz = midiHz(midi);
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(hz * 1.18, t0);
-      o.frequency.exponentialRampToValueAtTime(hz, t0 + 0.06);
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(1150, t0);
+      flt.frequency.linearRampToValueAtTime(isFever ? 2750 : 2150, t0 + Math.min(0.42, dur * 0.4));
+      flt.frequency.exponentialRampToValueAtTime(1250, t0 + dur);
+      var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.46);
-      o.connect(g); outBus(g, true);
-      o.start(t0); o.stop(t0 + 0.50);
+      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.26, dur * 0.28));
+      g.gain.setValueAtTime(vol * 0.90, t0 + dur * 0.74);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      var osc = ctx.createOscillator();
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(hz, t0);
+      // 優雅なクラシック・ビブラート（5.2Hz / ±9セント）
+      var lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+      lfo.type = 'sine'; lfo.frequency.setValueAtTime(5.2, t0);
+      lfoG.gain.setValueAtTime(0.0, t0);
+      lfoG.gain.linearRampToValueAtTime(9.5, t0 + 0.35);
+      lfo.connect(lfoG); lfoG.connect(osc.detune);
+      osc.connect(flt); flt.connect(g); outBus(g, true);
+      osc.start(t0); lfo.start(t0);
+      osc.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+    }
+
+    // ★アヴェ・マリア調・流れるコンサートハープ＆チェレスタ分散和音
+    function playHarp(midi, dur, vol) {
+      if (!enabled || !ctx) return;
+      var t0 = ctx.currentTime;
+      var hz = midiHz(midi);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.009);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
+      o1.type = 'triangle'; o1.frequency.setValueAtTime(hz, t0);
+      o2.type = 'sine'; o2.frequency.setValueAtTime(hz * 2.0, t0);
+      g2.gain.value = 0.24;
+      o1.connect(g); o2.connect(g2); g2.connect(g); outBus(g, true);
+      o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.04); o2.stop(t0 + dur + 0.04);
     }
 
     function playHat(vol) {
@@ -171,27 +164,31 @@
       src.start();
     }
 
-    // 完全オリジナル組曲『月時計の工房 — 交響的ワルツ（ニ短調 3/4拍子・全8小節48ステップ）』
-    // 和声進行：Dm → Bb → Gm → A7 → Dm → F → C → A7（優雅で幻想的な時計工房オーケストラ）
+    // 完全オリジナル聖歌クラシック『月光のアリア — Ave Luna（ヘ長調 F Major・12/8拍子・全8小節48拍）』
+    // 荘厳な古典和声：F → Dm7 → Gm7 → C7 → F → Am → Bb → C7sus4→C7
     var CHORDS = [
-      [50, 57, 62, 65], // Dm
-      [46, 53, 58, 62], // Bb
-      [43, 50, 55, 58], // Gm
-      [45, 52, 57, 61], // A7
-      [50, 57, 62, 65], // Dm
-      [41, 48, 53, 57], // F
-      [48, 55, 60, 64], // C
-      [45, 52, 57, 61]  // A7
+      [53, 57, 60, 65], // F (F-A-C-F)
+      [50, 57, 60, 65], // Dm7 (D-A-C-F)
+      [55, 58, 62, 65], // Gm7 (G-Bb-D-F)
+      [48, 55, 58, 64], // C7 (C-G-Bb-E)
+      [53, 57, 60, 65], // F
+      [57, 60, 64, 69], // Am (A-C-E-A)
+      [46, 53, 58, 62], // Bb (Bb-F-Bb-D)
+      [48, 55, 60, 64]  // C (C-G-C-E)
     ];
-    // バイオリン＆チェレスタ主旋律（48ステップ・8小節×6拍）
-    var MELODY = [
-      74, 0, 77, 81, 0, 79,  77, 0, 74, 70, 0, 74,
-      79, 0, 77, 74, 0, 70,  73, 0, 76, 81, 0, 0,
-      86, 0, 81, 77, 0, 74,  81, 0, 77, 72, 0, 77,
-      79, 0, 76, 72, 0, 76,  81, 0, 79, 76, 73, 0
-    ];
-    // ハープ分散和音パターン（6拍ワルツ）
-    var HARP_IDX = [0, 1, 2, 3, 2, 1];
+    // 伸びやかで祈るように美しい完全オリジナル・カンタービレ旋律（長さは拍数で指定：[step, midi, beats]）
+    var ARIA_NOTES = {
+      0: [77, 4], 4: [76, 1], 5: [77, 1],
+      6: [74, 4], 10: [72, 2],
+      12: [70, 3], 15: [74, 2], 17: [77, 1],
+      18: [76, 4], 22: [72, 2],
+      24: [77, 3], 27: [81, 3],
+      30: [84, 3], 33: [81, 2], 35: [79, 1],
+      36: [77, 3], 39: [74, 3],
+      42: [76, 4], 46: [79, 2]
+    };
+    // アヴェ・マリア特有の波打つ6連ハープ分散和音
+    var HARP_PAT = [0, 1, 2, 3, 2, 1];
 
     function tickBgm() {
       if (!enabled || !ctx || ctx.state !== 'running' || isGameOver) return;
@@ -200,40 +197,35 @@
       var beat = step % 6;
       bgmStep++;
       var ch = CHORDS[bar];
-      var tr = isFever ? 2 : 0; // フィーバー時は全音転調（ホ短調）で高揚感！
+      var tr = isFever ? 2 : 0; // フィーバー時はト長調（G Major）へ気高く転調！
+      var stepSec = bgmTempoMs / 1000.0;
 
-      // 1) 弦楽アンサンブル（毎小節頭で深い4声パッド＋チェロ低音）
+      // 1) 聖堂パイプオルガン＆弦楽聖歌隊（毎小節頭で荘厳な4声持続和音）
       if (beat === 0) {
-        var barDur = (bgmTempoMs * 6) / 1000.0;
-        playStringNote(ch[0] - 12 + tr, barDur * 1.08, isFever ? 0.046 : 0.036); // コントラバス＆チェロ
-        playStringNote(ch[1] + tr, barDur * 1.05, 0.022);
-        playStringNote(ch[2] + tr, barDur * 1.05, 0.022);
-        playStringNote(ch[3] + tr, barDur * 1.05, 0.020);
-        // ティンパニ（重厚な拍頭）
-        playTimpani(ch[0] - 12 + tr, isFever ? 0.095 : 0.055);
+        var barDur = stepSec * 6.35;
+        playStringNote(ch[0] - 12 + tr, barDur, isFever ? 0.044 : 0.034); // 低音ペダルバス
+        playStringNote(ch[1] + tr, barDur, 0.020);
+        playStringNote(ch[2] + tr, barDur, 0.020);
+        playStringNote(ch[3] + tr, barDur, 0.018);
       }
 
-      // 2) コンサートハープ＆チェレスタの優雅な3拍子アルペジオ
-      var hNote = ch[HARP_IDX[beat]] + 12 + tr;
-      playCelesta(hNote, 0.55, beat === 0 ? 0.030 : 0.019);
+      // 2) アヴェ・マリア風の流れるハープ分散和音（毎拍、水面の月光のように揺らぐ）
+      var hMidi = ch[HARP_PAT[beat]] + (beat === 3 ? 12 : 0) + tr;
+      playHarp(hMidi, stepSec * 4.2, beat === 0 ? 0.034 : 0.022);
 
-      // 3) 機械式懐中時計のエスケープメント・チクタク刻音（微細なアクセント）
-      if (beat % 2 === 0) tone(beat === 0 ? 3200 : 2680, 0.011, 'sine', 0.008);
-
-      // 4) 主旋律（チェレスタ＋高コンボ／フィーバー時はバイオリン弦楽がユニゾンで歌う！）
-      var mNote = MELODY[step];
-      if (mNote > 0) {
-        playCelesta(mNote + tr, 0.72, isFever ? 0.036 : 0.028);
-        if (isFever || comboLv >= 2 || bar >= 4) {
-          playStringNote(mNote + tr, (bgmTempoMs * 2.2) / 1000.0, isFever ? 0.026 : 0.016);
+      // 3) 祈りのソロ・カンタービレ旋律（ビブラート付き弦楽ソプラノ）
+      var note = ARIA_NOTES[step];
+      if (note) {
+        var mDur = stepSec * (note[1] * 1.05);
+        playCantabile(note[0] + tr, mDur, isFever ? 0.034 : 0.028);
+        // フィーバー／チャンス時は1オクターブ上＆聖堂チャイムで天上のクライマックス！
+        if (isFever || isChance) {
+          playHarp(note[0] + 12 + tr, mDur * 1.2, 0.020);
         }
       }
 
-      // 5) フィーバー／チャンスタイム時のフレンチホルン金管＆ティンパニ連打！
-      if ((isFever || isChance) && (beat === 0 || beat === 3)) {
-        playHorn(ch[beat === 0 ? 2 : 3] + tr, (bgmTempoMs * 3.2) / 1000.0, 0.028);
-        if (beat === 3) playTimpani(ch[0] - 5 + tr, 0.068);
-      }
+      // 4) 懐中時計の極微細なエスケープメント刻音（世界観を壊さない上品なパルス）
+      if (beat === 0 || beat === 3) tone(beat === 0 ? 2800 : 2400, 0.010, 'sine', 0.005);
     }
 
     function startBgm() { if (!bgmTimer) { bgmStep = 0; bgmTimer = setInterval(tickBgm, bgmTempoMs); } }
@@ -253,7 +245,7 @@
         isChance = !!chanceActive;
         isGameOver = !!gameOver;
         comboLv = combo || 0;
-        setTempoMs(chanceActive ? 160 : (fever ? 176 : 210));
+        setTempoMs(chanceActive ? 195 : (fever ? 210 : 235));
       },
       playFlipper: function (charged) {
         playHat(0.032);

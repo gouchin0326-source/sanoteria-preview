@@ -29,9 +29,15 @@
   var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, items: {}, settings: { sound: true, haptics: true } };
 
   var pinball = window.TsukimoriCraftCore.createPinball(window.TsukimoriTableClockwork);
-  var renderer = window.NeonPinballRenderer ? window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders) : null;
+  var renderer = null;
   var fx = window.TsukimoriCraftFX ? window.TsukimoriCraftFX.createFX(fxCanvas) : null;
   var audio = window.TsukimoriCraftAudio.createAudio();
+  setTimeout(function () {
+    if (window.NeonPinballRenderer) {
+      renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
+      if (renderer) renderer.resize(window.innerWidth, window.innerHeight);
+    }
+  }, 60);
 
   if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
   if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
@@ -246,9 +252,20 @@
   window.addEventListener('resize', resize);
   resize(); syncTitleMeta(); syncHUD();
 
+  var loadingOverlay = document.getElementById('loadingOverlay');
+  var loadStart = performance.now();
+  var loadDone = false;
   var lastTs = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
+    if (!loadDone && loadingOverlay) {
+      var el = now - loadStart;
+      var ready = !!(renderer && renderer.isArtReady && renderer.isArtReady());
+      if ((ready && el >= 1200) || el >= 4500) {
+        loadDone = true;
+        loadingOverlay.classList.add('done');
+      }
+    }
     var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) hideBanner(); }
