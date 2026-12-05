@@ -9,6 +9,8 @@ const FILES = [
   'index.html',
   'app.js',
   'budget.json',
+  'assets/playfield_art.webp',
+  'assets/backbox_art.webp',
   'core/audio_fx.js',
   'core/save_collection.js',
   'game/pinball_core.js',
@@ -31,8 +33,8 @@ function computeCatalog() {
   });
   return {
     app: 'neon-pinball-tsukimori-craft',
-    band: 'A+',
-    title: 'TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)',
+    band: '3D-CRAFT',
+    title: 'TSUKIMORI CRAFT — Clockwork Workshop Pinball (3D-CRAFT: Museum WebP Art, WebGL2 PBR, Symphonic Orchestra BGM)',
     totalBytes,
     imageBytes,
     files
@@ -47,20 +49,21 @@ if (budget.limits.maxTotalBytes != null && fresh.totalBytes > budget.limits.maxT
   console.error(`BUDGET EXCEEDED: ${fresh.totalBytes} > ${budget.limits.maxTotalBytes}`);
   process.exit(1);
 }
-if (fresh.imageBytes > (budget.limits.maxImageBytes || 0)) {
+if (budget.limits.maxImageBytes != null && fresh.imageBytes > budget.limits.maxImageBytes) {
   console.error(`IMAGE BUDGET EXCEEDED: ${fresh.imageBytes} > ${budget.limits.maxImageBytes}`);
   process.exit(1);
 }
 
 const capLabel = budget.limits.maxTotalBytes != null ? `cap ${(budget.limits.maxTotalBytes / 1024).toFixed(0)} KB` : 'uncapped (3D-CRAFT)';
+const imgLabel = `images ${(fresh.imageBytes / 1024).toFixed(1)} KB`;
 if (process.argv.includes('--check')) {
   const existing = JSON.parse(fs.readFileSync(catPath, 'utf8'));
   if (JSON.stringify(existing) !== JSON.stringify(fresh)) {
     console.error('catalog.json is out of sync. Run: node samples/neon-pinball-tsukimori-craft/build_catalog.cjs');
     process.exit(1);
   }
-  console.log(`OK ${fresh.files.length}/${fresh.files.length} SHA-256 verified (${(fresh.totalBytes / 1024).toFixed(1)} KB, ${capLabel}, images 0 KB)`);
+  console.log(`OK ${fresh.files.length}/${fresh.files.length} SHA-256 verified (${(fresh.totalBytes / 1024).toFixed(1)} KB, ${capLabel}, ${imgLabel})`);
 } else {
   fs.writeFileSync(catPath, JSON.stringify(fresh, null, 2) + '\n');
-  console.log(`Wrote catalog.json: ${fresh.files.length} files, ${(fresh.totalBytes / 1024).toFixed(1)} KB (${capLabel}, images 0 KB)`);
+  console.log(`Wrote catalog.json: ${fresh.files.length} files, ${(fresh.totalBytes / 1024).toFixed(1)} KB (${capLabel}, ${imgLabel})`);
 }

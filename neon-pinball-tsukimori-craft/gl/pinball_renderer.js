@@ -46,6 +46,7 @@
     var scale = 1.0, outW = 640, outH = 480, contextLost = false;
     var dtSum = 0, dtCount = 0, drsCooldown = 0;
     var vao = null, tScene = null, tA = null, tB = null;
+    var texPf = null, texBb = null, texLoaded = [0, 0];
     var pS = null, pB = null, pBl = null, pC = null;
     var uS = null, uB = null, uBl = null, uC = null;
     var ballBuf = new Float32Array(6 * 4);
@@ -64,6 +65,30 @@
       var p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { var l = gl.getProgramInfoLog(p); gl.deleteProgram(p); throw new Error(l); }
       gl.deleteShader(v); gl.deleteShader(f); return p;
+    }
+
+    function mkImgTex(url, idx) {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 18, 38, 255]));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (typeof Image !== 'undefined') {
+        var img = new Image();
+        img.onload = function () {
+          if (contextLost) return;
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          texLoaded[idx] = 1;
+        };
+        img.src = url;
+      }
+      return tex;
     }
 
     function mkT(w, h) {
@@ -94,6 +119,9 @@
       pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
       pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
       pC = link(Shaders.VERT, Shaders.FRAG_COMP);
+      texLoaded = [0, 0];
+      texPf = mkImgTex('./assets/playfield_art.webp', 0);
+      texBb = mkImgTex('./assets/backbox_art.webp', 1);
       uS = {
         uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
         uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
@@ -109,7 +137,10 @@
         uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
         uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
         uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
-        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF')
+        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF'),
+        uPlayfieldTex: gl.getUniformLocation(pS, 'uPlayfieldTex'),
+        uBackboxTex: gl.getUniformLocation(pS, 'uBackboxTex'),
+        uHasTex: gl.getUniformLocation(pS, 'uHasTex')
       };
       uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
       uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
@@ -200,6 +231,9 @@
       gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
       gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0));
       gl.uniform4f(uS.uMechF, typeof rs.captiveZ === 'number' ? rs.captiveZ : 0.6, rs.captiveFlash || 0, rs.orreryAng || 0, rs.jewelMask || 0);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texPf); gl.uniform1i(uS.uPlayfieldTex, 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texBb); gl.uniform1i(uS.uBackboxTex, 3);
+      gl.uniform2f(uS.uHasTex, texLoaded[0], texLoaded[1]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);

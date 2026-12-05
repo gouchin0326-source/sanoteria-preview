@@ -7,15 +7,12 @@
   var bestVal = document.getElementById('bestVal');
   var ballDots = document.getElementById('ballDots');
   var themeTag = document.getElementById('themeTag');
-  var titleMeta = document.getElementById('titleMeta');
   var banner = document.getElementById('banner');
   var bannerTitle = document.getElementById('bannerTitle');
   var bannerSub = document.getElementById('bannerSub');
 
-  var btnPlay = document.getElementById('btnPlay');
   var btnShelf = document.getElementById('btnShelf');
   var btnSettings = document.getElementById('btnSettings');
-  var btnMenu = document.getElementById('btnMenu');
   var btnAudio = document.getElementById('btnAudio');
   var btnShelfPrev = document.getElementById('btnShelfPrev');
   var btnShelfBack = document.getElementById('btnShelfBack');
@@ -39,7 +36,9 @@
   if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
   if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
 
-  var screenMode = 'title';
+  // 起動と同時に美しいピンボール台を即表示・即プレイ開始！
+  pinball.resetGame();
+  var screenMode = 'play';
   var shelfState = { open: false, idx: 0 };
   var bannerTimer = 0;
   var keys = { left: false, right: false, plunge: false };
@@ -73,13 +72,7 @@
   }
   function hideBanner() { banner.classList.remove('show', 'clickable'); bannerTimer = 0; }
 
-  function syncTitleMeta() {
-    var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12, rate: 0 };
-    var parts = ['お宝 ' + col.owned + '/' + col.total + ' (' + col.rate + '%)'];
-    if (saveData.bestShards > 0) parts.push('最高 ✦' + saveData.bestShards.toLocaleString());
-    if (saveData.altarHits > 0) parts.push('祭壇 ' + saveData.altarHits + '回');
-    titleMeta.textContent = parts.join('  ·  ');
-  }
+  function syncTitleMeta() {}
   function syncSettingsUI() {
     var s = saveData.settings || {};
     setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
@@ -95,27 +88,23 @@
     var html = '';
     for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
-    themeTag.textContent = '筐体：' + getThemeLabel() + ' ▸';
   }
   function setScreenMode(mode) {
     screenMode = mode; shelfState.open = mode === 'shelf';
-    document.body.classList.toggle('in-title', mode === 'title');
     document.body.classList.toggle('in-play', mode === 'play');
     document.body.classList.toggle('in-shelf', mode === 'shelf');
     if (mode !== 'play') hideBanner();
-    syncTitleMeta();
   }
   function startPlay() {
     ensureAudio(); pinball.resetGame(); setScreenMode('play'); syncHUD(); hideBanner();
     pendingLaunch = true;
   }
 
-  btnPlay.addEventListener('click', startPlay);
-  btnShelf.addEventListener('click', function () { ensureAudio(); setScreenMode('shelf'); });
+  btnShelf.addEventListener('click', function (e) { e.stopPropagation(); ensureAudio(); setScreenMode('shelf'); });
   btnShelfPrev.addEventListener('click', function () { shelfState.idx = (shelfState.idx - 1 + 12) % 12; });
   btnShelfNext.addEventListener('click', function () { shelfState.idx = (shelfState.idx + 1) % 12; });
-  btnShelfBack.addEventListener('click', function () { setScreenMode('title'); });
-  btnSettings.addEventListener('click', function () { syncSettingsUI(); settingsModal.classList.add('open'); });
+  btnShelfBack.addEventListener('click', function () { setScreenMode('play'); });
+  btnSettings.addEventListener('click', function (e) { e.stopPropagation(); syncSettingsUI(); settingsModal.classList.add('open'); });
   setClose.addEventListener('click', function () { settingsModal.classList.remove('open'); });
   setSound.addEventListener('click', function () {
     saveData.settings.sound = saveData.settings.sound === false;
@@ -124,8 +113,7 @@
     persistSave(); syncSettingsUI();
   });
   setHaptics.addEventListener('click', function () { saveData.settings.haptics = saveData.settings.haptics === false; persistSave(); syncSettingsUI(); });
-  setClear.addEventListener('click', function () { if (saveStore) saveData = saveStore.clear(); syncSettingsUI(); syncTitleMeta(); syncHUD(); });
-  btnMenu.addEventListener('click', function (e) { e.stopPropagation(); persistSave(); setScreenMode('title'); });
+  setClear.addEventListener('click', function () { if (saveStore) saveData = saveStore.clear(); syncSettingsUI(); syncHUD(); });
   btnAudio.addEventListener('click', function (e) {
     e.stopPropagation();
     if (audio.isEnabled()) { audio.disable(); btnAudio.classList.remove('on'); saveData.settings.sound = false; }

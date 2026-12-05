@@ -1,29 +1,39 @@
 {
   "app": "neon-pinball-tsukimori-craft",
-  "band": "A+",
-  "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
-  "totalBytes": 233660,
-  "imageBytes": 0,
+  "band": "3D-CRAFT",
+  "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (3D-CRAFT: Museum WebP Art, WebGL2 PBR, Symphonic Orchestra BGM)",
+  "totalBytes": 697223,
+  "imageBytes": 458976,
   "files": [
     {
       "path": "index.html",
-      "bytes": 8125,
-      "sha256": "472a9734f8a33bcf31b9bcec855d09e7ed75d54e3bc7c8ed6f8e288adfe4bba2"
+      "bytes": 6749,
+      "sha256": "063586c30653b22ef94d704dac1a21c1f3f458a2f391313021df7e39777eef7f"
     },
     {
       "path": "app.js",
-      "bytes": 16874,
-      "sha256": "8362317cbec100413ab65ea22e5319483a0e69178cb578bf6b955f44bf70b108"
+      "bytes": 16116,
+      "sha256": "d8089456808433d9d4ede03a58cafbf228598bf9e700e2f25aeced2971eb71cd"
     },
     {
       "path": "budget.json",
-      "bytes": 440,
-      "sha256": "13e7397e41f4cf283359456ab63f615cab624d925f6405da953a0b98e6b40256"
+      "bytes": 481,
+      "sha256": "d6a7aec3eb3e74bc68bc0ed35bda9a5f57e7c476ac402389bc0da9026a5f3ca2"
+    },
+    {
+      "path": "assets/playfield_art.webp",
+      "bytes": 385292,
+      "sha256": "f0e2586f1e5c9cbf8d16a7a4870eaf37fd54370847fe2bfbd2c58e6c746f68a6"
+    },
+    {
+      "path": "assets/backbox_art.webp",
+      "bytes": 73684,
+      "sha256": "4ed52344ee9353369518bf8999debe40dbbcc7c74c58408fca769fa450821985"
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 9202,
-      "sha256": "954d1b170fc60fac01e407a2a585db6d7c9a74c64699a121d18faef2cea60efe"
+      "bytes": 16012,
+      "sha256": "b4a5e009a7e4fd85c928674509ad9161a8a2296c98cb5eadd8923fd94419d599"
     },
     {
       "path": "core/save_collection.js",
@@ -42,13 +52,13 @@
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 59564,
-      "sha256": "d9a10f682dc1d860be35a76776c7d4a8d84a85a9fd10fd22b876a15e133050ee"
+      "bytes": 57664,
+      "sha256": "65329586051e24d26364586012899c422db85712ea4ab4cbfc674dea4cca2cb6"
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 14175,
-      "sha256": "254676c384d66858ad7bb79557d111d8b2be808b53de314554004e8c8998a6cf"
+      "bytes": 15945,
+      "sha256": "aa6297e224a7bf9dc53a57809d0bbe8c4d19699484a4cab1365e2d875305b95e"
     },
     {
       "path": "gl/table_art_clockwork.js",

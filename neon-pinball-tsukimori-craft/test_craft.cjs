@@ -17,12 +17,13 @@ function test(name, fn) {
   console.log(`PASS [${passed}] ${name}`);
 }
 
-// 1) 新・聖域7 3D-CRAFT基準（総上限撤廃・画像0KB・2D盤面塗り絵禁止・単一WebGL2・CSP検証）
-test('Sanctuary 7 3D-CRAFT standard (0KB images, slim 2D HUD, single WebGL2 & connect-src none)', () => {
+// 1) 新・聖域7 3D-CRAFT基準（総上限撤廃・専用WebP盤面＆バックボックス・2D塗り絵禁止・単一WebGL2・CSP検証）
+test('Sanctuary 7 3D-CRAFT standard (bespoke WebP museum art, slim 2D HUD, FACE-WING instant launch & connect-src none)', () => {
   const budget = JSON.parse(fs.readFileSync(path.join(__dirname, 'budget.json'), 'utf8'));
   const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8'));
   assert.strictEqual(budget.band, '3D-CRAFT');
-  assert.strictEqual(catalog.imageBytes, 0, 'Craft version must have 0 image bytes');
+  assert(catalog.files.some((f) => f.path === 'assets/playfield_art.webp'), 'playfield_art.webp must be tracked in catalog.json');
+  assert(catalog.files.some((f) => f.path === 'assets/backbox_art.webp'), 'backbox_art.webp must be tracked in catalog.json');
   const artFile = catalog.files.find((f) => f.path === 'gl/table_art_clockwork.js');
   assert(artFile && artFile.bytes <= 22000, `2D overlay table_art_clockwork.js must stay HUD-only (<=22KB), got ${artFile && artFile.bytes}`);
   const artSrc = fs.readFileSync(path.join(__dirname, 'gl/table_art_clockwork.js'), 'utf8');
@@ -30,6 +31,8 @@ test('Sanctuary 7 3D-CRAFT standard (0KB images, slim 2D HUD, single WebGL2 & co
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert(html.includes("connect-src 'none'"), 'index.html must enforce connect-src none');
   assert(html.includes('min-height:48px'), 'touch controls must be >= 48dp');
+  assert(!html.includes('id="titleOverlay"'), 'opening titleOverlay must be removed for instant launch');
+  assert(html.includes('class="fw-btn"'), 'FACE-WING simple buttons must be present');
 });
 
 // 2) 固定フルテーブルカメラ（縦スマホ360x640/390x844 & PC1280x720で下フリッパー・中央バンパー常時表示）

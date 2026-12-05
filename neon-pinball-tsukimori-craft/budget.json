@@ -1,10 +1,10 @@
 {
   "app": "neon-pinball-tsukimori-craft",
   "band": "3D-CRAFT",
-  "description": "Sanctuary 7 3D Craft Standard: Uncapped total size with 100% per-file byte transparency, 0 KB images, WebGL2 PBR 3D geometry only (no 2D canvas board painting), single WebGL2 context",
+  "description": "Sanctuary 7 3D Craft Standard: Uncapped total size with 100% per-file byte transparency, bespoke WebP museum playfield & backbox art, WebGL2 PBR 3D geometry & lighting (no 2D canvas board painting), single WebGL2 context",
   "limits": {
     "maxTotalBytes": null,
-    "maxImageBytes": 0,
+    "maxImageBytes": null,
     "maxWebGLContexts": 1,
     "targetFrameMs": 16.6,
     "minTouchDp": 48,
