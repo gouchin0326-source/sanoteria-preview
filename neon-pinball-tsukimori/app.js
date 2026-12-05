@@ -148,12 +148,12 @@
 
   function syncSettingsUI() {
     var s = saveData.settings || {};
-    var ks = (s.koroStyle === 'b') ? 'b' : 'a';
+    var ks = (s.koroStyle === 'a' || s.koroStyle === 'b' || s.koroStyle === '3d') ? s.koroStyle : '3d';
     if (window.NeonTsukimoriPortraits && window.NeonTsukimoriPortraits.setKoroStyle) {
       window.NeonTsukimoriPortraits.setKoroStyle(ks);
     }
-    if (btnStyle) btnStyle.textContent = ks === 'b' ? 'コロB' : 'コロA';
-    if (setStyleVal) setStyleVal.textContent = ks === 'b' ? 'B (アニメRPG)' : 'A (3D立体)';
+    if (btnStyle) btnStyle.textContent = ks === '3d' ? 'コロ3D' : (ks === 'b' ? 'コロB' : 'コロA');
+    if (setStyleVal) setStyleVal.textContent = ks === '3d' ? '3D (高精細ベイク)' : (ks === 'b' ? 'B (アニメRPG)' : 'A (3D立体絵)');
     if (setSoundVal) setSoundVal.textContent = s.sound !== false ? 'ON' : 'OFF';
     if (setNodVal) setNodVal.textContent = s.nodFlip !== false ? 'ON' : 'OFF';
     if (setHapticsVal) setHapticsVal.textContent = s.haptics !== false ? 'ON' : 'OFF';
@@ -165,7 +165,8 @@
   }
 
   function toggleKoroStyle() {
-    saveData.settings.koroStyle = (saveData.settings.koroStyle === 'b') ? 'a' : 'b';
+    var cur = saveData.settings.koroStyle || '3d';
+    saveData.settings.koroStyle = cur === '3d' ? 'a' : (cur === 'a' ? 'b' : '3d');
     persistSave();
     syncSettingsUI();
     if (audio.playTarget) audio.playTarget();

@@ -24,7 +24,7 @@
         nodFlip: true,
         haptics: true,
         sensitivity: 1.0,
-        koroStyle: 'a'
+        koroStyle: '3d'
       }
     };
   }
@@ -466,14 +466,22 @@
     spG.addColorStop(0, sp.col + '42'); spG.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = spG; ctx.beginPath(); ctx.arc(w * 0.5, cy, 150 * sc, 0, Math.PI * 2); ctx.fill();
 
-    // キャラを大きく中央描画（タップで喋る！）
-    drawPortrait(ctx, item.id, w * 0.5, cy, sc, time, talking, talking, talking ? 'excited' : 'happy', 'cheer');
+    // キャラを大きく中央描画（3Dコロはタップで360°回転＆アクション鑑賞！）
+    var koroPoseSeq = [0, 2, 9, 10, 11, 3, 6, 7];
+    var koroPoseLabels = ['正面', '右滑空', '横スピン', '背面・三日月尻尾', '逆スピン', '左滑空', 'ズサーッ!', 'お返し!!'];
+    var curStyle = (PortraitsMod && PortraitsMod.getKoroStyle) ? PortraitsMod.getKoroStyle() : '3d';
+    var isKoro3D = (item.id === 'koro' && curStyle === '3d');
+    var zPose = isKoro3D ? koroPoseSeq[(zukanState.quoteIdx || 0) % koroPoseSeq.length] : 'cheer';
+    drawPortrait(ctx, item.id, w * 0.5, cy, sc, time, talking, talking, talking ? 'excited' : 'happy', zPose);
 
     // ヘッダー
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe27a';
     ctx.font = '900 13px system-ui, sans-serif';
-    ctx.fillText('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで喋る！', w * 0.5, Math.max(36, h * 0.08));
+    var zHint = isKoro3D
+      ? ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで360°回転 (' + koroPoseLabels[(zukanState.quoteIdx || 0) % koroPoseLabels.length] + ')')
+      : ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで喋る！');
+    ctx.fillText(zHint, w * 0.5, Math.max(36, h * 0.08));
 
     // プロフィール＆セリフカード
     var boxW = Math.min(w - 28, 460), boxH = 176;

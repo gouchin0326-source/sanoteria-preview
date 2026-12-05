@@ -1,0 +1,27 @@
+{
+  "app": "neon-pinball-tsukimori",
+  "band": "B",
+  "bandDefinition": "PC build-time baked 3D sprite atlas + 2D motion/parts + commercial WebP portraits + single WebGL2 world stage",
+  "limits": {
+    "maxTotalBytes": 900000,
+    "maxWebGLContexts": 1,
+    "maxAtlasVramMiB": 4.0,
+    "requireContextLostRecovery": true,
+    "connectSrc": "none",
+    "biometricStorage": 0
+  },
+  "measuredBuild": {
+    "koro3dAtlas": {
+      "path": "assets/koro_3d_atlas.webp",
+      "dimensions": "640x480",
+      "grid": "4x3",
+      "frames": 12,
+      "estimatedVramMiB": 1.23,
+      "runtimeCompileMs": 0
+    }
+  },
+  "deviceQaPending": {
+    "targets": ["Mali mid-range Android", "Adreno mid-range Android"],
+    "metrics": ["coldStartToInputMs", "15min_p95_ms", "15min_p99_ms", "over16_7ms_ratio", "bgResume_contextRestored_playable"]
+  }
+}

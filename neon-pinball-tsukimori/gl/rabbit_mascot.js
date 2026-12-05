@@ -30,6 +30,10 @@
       im.src = 'assets/koro_' + k + '.webp';
       boardKoroImgs[k] = im;
     });
+    var im3d = new Image();
+    im3d.decoding = 'async';
+    im3d.src = 'assets/koro_3d_atlas.webp';
+    boardKoroImgs['3d'] = im3d;
   }
 
   function worldRgb(col, alpha) {
@@ -640,15 +644,44 @@
     ctx.shadowBlur = isFever ? 16 : 11;
 
     var styleKey = (typeof window !== 'undefined' && window.NeonTsukimoriPortraits && window.NeonTsukimoriPortraits.getKoroStyle)
-      ? window.NeonTsukimoriPortraits.getKoroStyle() : 'a';
-    var kImg = boardKoroImgs[styleKey];
+      ? window.NeonTsukimoriPortraits.getKoroStyle() : '3d';
+    var kImg = boardKoroImgs[styleKey] || boardKoroImgs['3d'] || boardKoroImgs['a'];
     if (kImg && kImg.complete && kImg.naturalWidth > 0) {
-      var faceDir = (koroTurnX < -0.15) ? -1 : 1;
-      var kSz = 78;
-      ctx.save();
-      ctx.scale(faceDir, 1);
-      ctx.drawImage(kImg, -kSz * 0.5, -kSz * 0.54, kSz, kSz);
-      ctx.restore();
+      if (styleKey === '3d' && kImg === boardKoroImgs['3d']) {
+        // 帯B主力：PC制作時ベイク12コマ高精細3D（0msコンパイル・1.2MB VRAM・本物の3D角度＆アクション切替！）
+        var frameIdx = 0;
+        if (dancing) {
+          var ultSeq = [8, 9, 10, 11];
+          frameIdx = ultSeq[Math.floor(time * 8.5) % 4];
+        } else if (catching) {
+          frameIdx = 6; // ズサーッ！銀玉キャッチ
+        } else if ((r.flickFlash || 0) > 0.14) {
+          frameIdx = 7; // お返し!!銀玉発射
+        } else if (koroTurnX > 0.28) {
+          frameIdx = 2; // 3D右向き滑空
+        } else if (koroTurnX < -0.28) {
+          frameIdx = 3; // 3D左向き滑空
+        } else if (Math.abs(vx) > 2.2) {
+          frameIdx = (Math.sin((r.runPhase || 0) * 1.4) >= 0) ? 4 : 5; // かけっこステップA/B
+        } else if ((time % 3.4) > 3.24) {
+          frameIdx = 1; // にっこりまばたき(^ ^)
+        }
+        var cw = kImg.naturalWidth / 4, ch = kImg.naturalHeight / 3;
+        var sx3 = (frameIdx % 4) * cw, sy3 = Math.floor(frameIdx / 4) * ch;
+        var kSz3 = 86;
+        // 必殺ダンス時は本物の3D背面コマ(10)へ切り替わるため、2D回転を打ち消して立体回転を見せる！
+        ctx.save();
+        if (dancing) ctx.rotate(-danceAng * 0.85);
+        ctx.drawImage(kImg, sx3, sy3, cw, ch, -kSz3 * 0.5, -kSz3 * 0.54, kSz3, kSz3);
+        ctx.restore();
+      } else {
+        var faceDir = (koroTurnX < -0.15) ? -1 : 1;
+        var kSz = 78;
+        ctx.save();
+        ctx.scale(faceDir, 1);
+        ctx.drawImage(kImg, -kSz * 0.5, -kSz * 0.54, kSz, kSz);
+        ctx.restore();
+      }
     } else {
       var st = {
         time: time, mood: mood, vx: vx, hop: r.hop || 0, runPhase: r.runPhase || 0,

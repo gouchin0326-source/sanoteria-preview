@@ -14,16 +14,18 @@
   var CACHE = {};
   var CACHE_SCALE = 2; // 2x スーパーサンプリング（フォールバック用）
   var SPRITE_URLS = {
-    koro_a: 'assets/koro_a.webp',
-    koro_b: 'assets/koro_b.webp',
-    pin:    'assets/pin.webp',
-    luno:   'assets/luno.webp',
-    tobari: 'assets/tobari.webp',
-    komari: 'assets/komari.webp',
-    yakumo: 'assets/yakumo.webp'
+    koro_3d: 'assets/koro_3d_atlas.webp',
+    koro_a:  'assets/koro_a.webp',
+    koro_b:  'assets/koro_b.webp',
+    pin:     'assets/pin.webp',
+    luno:    'assets/luno.webp',
+    tobari:  'assets/tobari.webp',
+    komari:  'assets/komari.webp',
+    yakumo:  'assets/yakumo.webp'
   };
   var SPRITES = {};
-  var koroStyle = 'a'; // 'a' = 3Dもふもふ立体 / 'b' = 日本RPGアニメ
+  var koroStyle = '3d'; // '3d' = 高精細3Dベイク(帯B主力) / 'a' = 3D立体絵 / 'b' = 日本RPGアニメ
+  var ATLAS_COLS = 4, ATLAS_ROWS = 3;
 
   function preloadSprites() {
     if (typeof Image === 'undefined') return;
@@ -38,7 +40,7 @@
   preloadSprites();
 
   function setKoroStyle(st) {
-    koroStyle = (st === 'b') ? 'b' : 'a';
+    koroStyle = (st === 'a' || st === 'b' || st === '3d') ? st : '3d';
   }
   function getKoroStyle() { return koroStyle; }
 
@@ -884,18 +886,41 @@
     var hop = talking ? Math.abs(Math.sin(time * 7.2)) * (typing ? 11.0 : 5.5) : 0;
     var sway = Math.sin(time * 2.4) * 0.028 + (talking ? Math.sin(time * 8.5) * 0.032 : 0);
     var cheerBoost = (gesture === 'cheer' && talking) ? (1.0 + Math.abs(Math.sin(time * 8)) * 0.05) : 1.0;
-    var sz = 216 * sc * cheerBoost;
+    var sz = (key === 'koro_3d' ? 236 : 216) * sc * cheerBoost;
 
     ctx.save();
     ctx.translate(x, y + hover - hop);
     ctx.rotate(sway);
     ctx.scale((facingLeft ? -1 : 1) * (1 - breathe * 0.65), 1 + breathe);
-    ctx.drawImage(img, -sz * 0.5, -sz * 0.52, sz, sz);
+    if (key === 'koro_3d') {
+      // 帯B制作時ベイク3Dアトラス：表情・まばたき・ずかん360°ターンテーブル連動！
+      var fIdx = 0;
+      if (typeof gesture === 'number') {
+        fIdx = ((gesture % 12) + 12) % 12;
+      } else if (gesture === 'cheer' || mood === 'excited') {
+        fIdx = (Math.sin(time * 6) > 0.3) ? 7 : 0;
+      } else if (mood === 'surprised' || mood === 'panic') {
+        fIdx = 6;
+      } else if ((time % 3.5) > 3.34) {
+        fIdx = 1; // にっこりまばたき
+      }
+      var cw = img.naturalWidth / ATLAS_COLS, ch = img.naturalHeight / ATLAS_ROWS;
+      ctx.drawImage(img, (fIdx % ATLAS_COLS) * cw, Math.floor(fIdx / ATLAS_COLS) * ch, cw, ch, -sz * 0.5, -sz * 0.52, sz, sz);
+    } else {
+      ctx.drawImage(img, -sz * 0.5, -sz * 0.52, sz, sz);
+    }
 
-    // 喋っているときの輝き＆感情オーラ粒子をイラスト上へ重ねて命を吹き込む！
+    // 動く月光リムライト＆喋りオーラを全キャラ立ち絵へ重ねて立体感を強調！
+    ctx.globalCompositeOperation = 'lighter';
+    var lx = Math.cos(time * 1.4) * sz * 0.22, ly = -sz * 0.14 + Math.sin(time * 1.4) * sz * 0.10;
+    var rimG = ctx.createRadialGradient(lx, ly, sz * 0.04, lx, ly, sz * 0.44);
+    rimG.addColorStop(0, talking ? 'rgba(255, 240, 165, 0.22)' : 'rgba(130, 232, 255, 0.12)');
+    rimG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rimG;
+    ctx.beginPath(); ctx.arc(lx, ly, sz * 0.44, 0, Math.PI * 2); ctx.fill();
+
     if (talking) {
-      var glowCol = (mood === 'menace') ? 'rgba(255, 92, 72, 0.22)' : 'rgba(255, 236, 150, 0.20)';
-      ctx.globalCompositeOperation = 'lighter';
+      var glowCol = (mood === 'menace') ? 'rgba(255, 92, 72, 0.22)' : 'rgba(255, 236, 150, 0.18)';
       var g = ctx.createRadialGradient(0, -sz * 0.06, sz * 0.08, 0, -sz * 0.06, sz * 0.48);
       g.addColorStop(0, glowCol); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
@@ -920,25 +945,30 @@
     else if (who === 'yakumo') drawPortraitYakumo(ctx, x, y, sc, time, talking, mood);
   }
 
-  // 必殺技発動中の超ド派手カットイン（商業イラスト版コロが光の帯とともに登場！）
+  // 必殺技発動中の超ド派手カットイン（3Dベイク／商業イラスト版コロが光の帯とともに登場！）
   function drawUltCutin(ctx, w, h, ultDance, time) {
     if (!ultDance || ultDance <= 0) return;
     var key = 'koro_' + koroStyle;
-    var img = SPRITES[key];
+    var img = SPRITES[key] || SPRITES.koro_3d;
     if (!img || !img.complete || !(img.naturalWidth > 0)) return;
     var p = Math.min(1, ultDance / 1.15);
     var alpha = Math.sin(p * Math.PI);
     var slideX = (1 - Math.min(1, (1 - p) * 4.5)) * 120;
-    var sz = Math.min(w, h) * 0.54;
+    var sz = Math.min(w, h) * 0.56;
     ctx.save();
     ctx.globalAlpha = Math.min(0.92, alpha * 1.35);
-    // 斜めの黄金カットイン帯
     ctx.fillStyle = 'rgba(10, 22, 56, 0.72)';
     ctx.beginPath();
     ctx.moveTo(0, h * 0.34); ctx.lineTo(w, h * 0.24);
     ctx.lineTo(w, h * 0.56); ctx.lineTo(0, h * 0.66); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#ffe878'; ctx.lineWidth = 3.0; ctx.stroke();
-    ctx.drawImage(img, w * 0.5 - sz * 0.5 + slideX, h * 0.45 - sz * 0.5, sz, sz);
+    if (key === 'koro_3d') {
+      var ultF = (p > 0.5) ? 7 : 8; // お返し発射 → 必殺スピン
+      var cw = img.naturalWidth / ATLAS_COLS, ch = img.naturalHeight / ATLAS_ROWS;
+      ctx.drawImage(img, (ultF % ATLAS_COLS) * cw, Math.floor(ultF / ATLAS_COLS) * ch, cw, ch, w * 0.5 - sz * 0.5 + slideX, h * 0.45 - sz * 0.5, sz, sz);
+    } else {
+      ctx.drawImage(img, w * 0.5 - sz * 0.5 + slideX, h * 0.45 - sz * 0.5, sz, sz);
+    }
     ctx.restore();
   }
 

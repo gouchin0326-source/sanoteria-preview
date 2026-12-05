@@ -37,10 +37,13 @@
     if (!gl) return null;
 
     var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = 0.72, fps = 60, tuneAcc = 0, outW = 640, outH = 480;
+    var scale = 0.72, outW = 640, outH = 480;
     var smoothFocusZ = 2.0;
-    var vao = gl.createVertexArray();
-    var tScene = null, tA = null, tB = null;
+    var contextLost = false;
+    var dtSum = 0, dtCount = 0, drsCooldown = 0;
+    var vao = null, tScene = null, tA = null, tB = null;
+    var pS = null, pB = null, pBl = null, pC = null;
+    var uS = null, uB = null, uBl = null, uC = null;
     var ballBuf = new Float32Array(6 * 4);
     var bumperBuf = new Float32Array(10 * 4);
     var bumperColBuf = new Float32Array(10 * 3);
@@ -59,34 +62,39 @@
       gl.deleteShader(v); gl.deleteShader(f); return p;
     }
 
-    var pS = link(Shaders.VERT, Shaders.FRAG_SCENE);
-    var pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
-    var pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
-    var pC = link(Shaders.VERT, Shaders.FRAG_COMP);
-
-    var uS = {
-      uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
-      uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
-      uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
-      uEclipse: gl.getUniformLocation(pS, 'uEclipse'), uPattern: gl.getUniformLocation(pS, 'uPattern'),
-      uCoreMeta: gl.getUniformLocation(pS, 'uCoreMeta'), uModeMeta: gl.getUniformLocation(pS, 'uModeMeta'),
-      uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
-      uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
-      uSkyA: gl.getUniformLocation(pS, 'uSkyA'), uSkyB: gl.getUniformLocation(pS, 'uSkyB'),
-      uMoonCol: gl.getUniformLocation(pS, 'uMoonCol'), uRailCol: gl.getUniformLocation(pS, 'uRailCol'),
-      uGlassCol: gl.getUniformLocation(pS, 'uGlassCol'),
-      uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
-      uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uTargets: gl.getUniformLocation(pS, 'uTargets[0]'),
-      uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'), uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'),
-      uGimmicks: gl.getUniformLocation(pS, 'uGimmicks'), uSavePost: gl.getUniformLocation(pS, 'uSavePost')
-    };
-    var uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
-    var uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
-    var uC = {
-      uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
-      uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave'),
-      uSlowMo: gl.getUniformLocation(pC, 'uSlowMo')
-    };
+    function initGL() {
+      useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+      vao = gl.createVertexArray();
+      pS = link(Shaders.VERT, Shaders.FRAG_SCENE);
+      pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
+      pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
+      pC = link(Shaders.VERT, Shaders.FRAG_COMP);
+      uS = {
+        uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
+        uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
+        uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
+        uEclipse: gl.getUniformLocation(pS, 'uEclipse'), uPattern: gl.getUniformLocation(pS, 'uPattern'),
+        uCoreMeta: gl.getUniformLocation(pS, 'uCoreMeta'), uModeMeta: gl.getUniformLocation(pS, 'uModeMeta'),
+        uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
+        uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
+        uSkyA: gl.getUniformLocation(pS, 'uSkyA'), uSkyB: gl.getUniformLocation(pS, 'uSkyB'),
+        uMoonCol: gl.getUniformLocation(pS, 'uMoonCol'), uRailCol: gl.getUniformLocation(pS, 'uRailCol'),
+        uGlassCol: gl.getUniformLocation(pS, 'uGlassCol'),
+        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
+        uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uTargets: gl.getUniformLocation(pS, 'uTargets[0]'),
+        uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'), uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'),
+        uGimmicks: gl.getUniformLocation(pS, 'uGimmicks'), uSavePost: gl.getUniformLocation(pS, 'uSavePost')
+      };
+      uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
+      uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
+      uC = {
+        uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
+        uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave'),
+        uSlowMo: gl.getUniformLocation(pC, 'uSlowMo')
+      };
+      tScene = null; tA = null; tB = null;
+      rebuild();
+    }
 
     function mkT(w, h) {
       var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -100,12 +108,28 @@
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { fbo: fbo, tex: tex, w: w, h: h };
     }
-    function freeT(t) { if (t) { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); } }
+    function freeT(t) { if (t && !contextLost) { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); } }
     function rebuild() {
+      if (contextLost) return;
       var sw = Math.max(160, Math.round(outW * scale)), sh = Math.max(120, Math.round(outH * scale));
       if (tScene && tScene.w === sw && tScene.h === sh) return;
       freeT(tScene); freeT(tA); freeT(tB);
       tScene = mkT(sw, sh); tA = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1)); tB = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1));
+    }
+
+    initGL();
+
+    // Android WebView バックグラウンド復帰時のコンテキスト喪失・復元を完全保証！
+    if (canvas && canvas.addEventListener) {
+      canvas.addEventListener('webglcontextlost', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        contextLost = true;
+        tScene = null; tA = null; tB = null;
+      }, false);
+      canvas.addEventListener('webglcontextrestored', function () {
+        contextLost = false;
+        try { initGL(); } catch (_) { contextLost = true; }
+      }, false);
     }
 
     function resize(cssW, cssH, dpr) {
@@ -121,13 +145,25 @@
     }
 
     function render(rs, dt) {
+      var cam = computeCamera(rs, dt);
+      if (contextLost || (gl.isContextLost && gl.isContextLost())) return cam;
       if (!tScene) rebuild();
       if (dt > 0.001 && dt < 0.2) {
-        fps = fps * 0.92 + (1 / dt) * 0.08; tuneAcc += dt;
-        if (tuneAcc > 1.2) {
-          tuneAcc = 0;
-          if (fps < 44 && scale > 0.50) { scale = Math.max(0.50, scale - 0.06); rebuild(); }
-          else if (fps > 57 && scale < 0.88) { scale = Math.min(0.88, scale + 0.04); rebuild(); }
+        // ヒステリシス付きDRS：30コマ平均が20ms(60fpsの1.2倍)超で即1段下げ、上げ戻しは3秒クールダウン
+        dtSum += dt; dtCount++;
+        if (drsCooldown > 0) drsCooldown = Math.max(0, drsCooldown - dt);
+        if (dtCount >= 30) {
+          var avgMs = (dtSum / dtCount) * 1000;
+          dtSum = 0; dtCount = 0;
+          if (avgMs > 20.0 && scale > 0.50) {
+            scale = Math.max(0.50, scale - 0.06);
+            drsCooldown = 3.0;
+            rebuild();
+          } else if (avgMs < 15.2 && drsCooldown <= 0 && scale < 0.88) {
+            scale = Math.min(0.88, scale + 0.04);
+            drsCooldown = 3.0;
+            rebuild();
+          }
         }
       }
 
@@ -153,7 +189,6 @@
       }
 
       var w = rs.world || { skyA: [0.02, 0.04, 0.14], skyB: [0.16, 0.08, 0.28], moonCol: [1, 0.9, 0.56], railCol: [0.18, 0.92, 1], glassCol: [0.016, 0.028, 0.068], eclipse: 0 };
-      var cam = computeCamera(rs, dt);
 
       gl.bindVertexArray(vao);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tScene.fbo); gl.viewport(0, 0, tScene.w, tScene.h);
