@@ -37,44 +37,88 @@
   .settings-card{width:min(90vw,320px);padding:20px;border-radius:20px;background:#120d18;border:1.5px solid rgba(232,192,104,.5);display:flex;flex-direction:column;gap:10px}
   .settings-title{font-size:15px;font-weight:900;text-align:center;color:#ffe588;margin-bottom:4px;letter-spacing:.08em}
   .setting-row{min-height:48px;border-radius:12px;border:1px solid rgba(232,192,104,.22);background:rgba(255,255,255,.05);color:#f6e6bc;font-size:13px;font-weight:800;cursor:pointer}
-  /* ★NOW LOADING：月うさぎマスコットのとことこ歩きローディング画面 */
-  .loading-overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 44%,#171024,#07050a 74%);transition:opacity .45s ease}
+  /* ★v7.2 作り込み月うさぎマスコット『とことこ歩き』＆ゴールド進捗ゲージ＋％表示 */
+  .loading-overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 44%,#1b122c,#07050a 76%);transition:opacity .48s ease}
   .loading-overlay.done{opacity:0;pointer-events:none}
-  .load-stage{position:relative;width:220px;height:86px;overflow:hidden;border-bottom:1.5px solid rgba(232,192,104,.55)}
-  .mascot-walk{position:absolute;bottom:2px;left:0;width:62px;height:66px;animation:walkAcross 2.8s linear infinite,hopBob .36s ease-in-out infinite}
-  .mascot-walk .leg-a{transform-origin:24px 48px;animation:legSwingA .36s ease-in-out infinite}
-  .mascot-walk .leg-b{transform-origin:38px 48px;animation:legSwingB .36s ease-in-out infinite}
-  .mascot-walk .ear-r{transform-origin:34px 20px;animation:earBob .36s ease-in-out infinite}
-  .load-label{margin-top:16px;font-size:13px;font-weight:900;letter-spacing:.22em;color:#ffe79a;text-shadow:0 2px 12px rgba(255,212,92,.4)}
-  .load-sub{margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.1em;color:rgba(232,208,158,.72)}
-  @keyframes walkAcross{0%{transform:translateX(-48px)}100%{transform:translateX(232px)}}
-  @keyframes hopBob{0%,100%{margin-bottom:0}50%{margin-bottom:5px}}
-  @keyframes legSwingA{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(22deg)}}
-  @keyframes legSwingB{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-20deg)}}
-  @keyframes earBob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(8deg)}}
+  .load-stage{position:relative;width:250px;height:98px}
+  .mascot-walker{position:absolute;bottom:8px;left:0%;width:76px;height:84px;margin-left:-38px;transition:left .18s ease-out;animation:hopBob .34s ease-in-out infinite}
+  .mascot-walker .leg-f{transform-origin:44px 66px;animation:legA .34s ease-in-out infinite}
+  .mascot-walker .leg-b{transform-origin:27px 66px;animation:legB .34s ease-in-out infinite}
+  .mascot-walker .arm-f{transform-origin:46px 50px;animation:legB .34s ease-in-out infinite}
+  .mascot-walker .ear-l{transform-origin:34px 26px;animation:earL .34s ease-in-out infinite}
+  .mascot-walker .ear-r{transform-origin:44px 26px;animation:earR .34s ease-in-out infinite}
+  .mascot-walker .cape{transform-origin:30px 44px;animation:capeWave .34s ease-in-out infinite}
+  .load-bar-wrap{width:250px;height:10px;border-radius:999px;background:rgba(255,255,255,.08);border:1.2px solid rgba(232,192,104,.55);padding:1.5px;box-shadow:0 0 18px rgba(232,192,104,.18)}
+  .load-bar-fill{width:8%;height:100%;border-radius:999px;background:linear-gradient(90deg,#a67218,#ffe680,#fff6c8);box-shadow:0 0 10px rgba(255,224,112,.75);transition:width .18s ease-out}
+  .load-meta{margin-top:14px;display:flex;align-items:baseline;gap:10px}
+  .load-label{font-size:13px;font-weight:900;letter-spacing:.20em;color:#ffe79a;text-shadow:0 2px 12px rgba(255,212,92,.4)}
+  .load-pct{font-size:16px;font-weight:900;letter-spacing:.06em;color:#fff8d6;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  .load-sub{margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.1em;color:rgba(232,208,158,.74)}
+  @keyframes hopBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+  @keyframes legA{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(26deg)}}
+  @keyframes legB{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-24deg)}}
+  @keyframes earL{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(6deg)}}
+  @keyframes earR{0%,100%{transform:rotate(8deg)}50%{transform:rotate(-8deg)}}
+  @keyframes capeWave{0%,100%{transform:rotate(4deg)}50%{transform:rotate(-8deg)}}
 </style>
 </head>
 <body class="in-play">
   <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
     <div class="load-stage" aria-hidden="true">
-      <svg class="mascot-walk" viewBox="0 0 64 68" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="32" cy="63" rx="14" ry="3" fill="rgba(232,192,104,.22)"/>
-        <g class="leg-a"><rect x="21" y="47" width="7" height="13" rx="3.5" fill="#e6dcc8"/></g>
-        <g class="leg-b"><rect x="35" y="47" width="7" height="13" rx="3.5" fill="#fff8eb"/></g>
-        <circle cx="16" cy="44" r="5" fill="#fff8eb"/>
-        <ellipse cx="31" cy="40" rx="15" ry="13" fill="#fff8eb" stroke="#d8b058" stroke-width="1.5"/>
-        <circle cx="38" cy="24" r="12" fill="#fff8eb" stroke="#d8b058" stroke-width="1.5"/>
-        <ellipse cx="32" cy="9" rx="4" ry="10" transform="rotate(-12 32 9)" fill="#fff8eb" stroke="#d8b058" stroke-width="1.4"/>
-        <ellipse class="ear-r" cx="41" cy="9" rx="4" ry="10" transform="rotate(14 41 9)" fill="#fff8eb" stroke="#d8b058" stroke-width="1.4"/>
-        <circle cx="43" cy="23" r="2.2" fill="#1e1528"/>
-        <circle cx="44" cy="22.3" r="0.8" fill="#ffffff"/>
-        <circle cx="37" cy="21" r="4.2" fill="rgba(120,230,255,.28)" stroke="#e6b850" stroke-width="1.6"/>
-        <circle cx="47" cy="27" r="1.4" fill="#f298a8"/>
-        <circle cx="34" cy="42" r="5" fill="#f5d26a" stroke="#9e6d1c" stroke-width="1.4"/>
-        <path d="M34 39v3l2 1.5" stroke="#3b2408" stroke-width="1.2" stroke-linecap="round"/>
-      </svg>
+      <div id="mascotWalker" class="mascot-walker">
+        <svg viewBox="0 0 80 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="furG" cx="42%" cy="32%" r="65%"><stop offset="0%" stop-color="#fffdf8"/><stop offset="72%" stop-color="#f5ecd8"/><stop offset="100%" stop-color="#decba8"/></radialGradient>
+            <linearGradient id="capeG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2b3d7a"/><stop offset="100%" stop-color="#111a3a"/></linearGradient>
+            <linearGradient id="brassG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff2a8"/><stop offset="55%" stop-color="#d89e2e"/><stop offset="100%" stop-color="#7c5210"/></linearGradient>
+          </defs>
+          <ellipse cx="40" cy="82" rx="18" ry="3.5" fill="rgba(232,192,104,.24)"/>
+          <!-- 後ろ足 -->
+          <g class="leg-b"><rect x="24" y="62" width="9" height="16" rx="4.5" fill="#e5d6ba" stroke="#b99352" stroke-width="1.2"/><ellipse cx="30" cy="77" rx="6" ry="3.2" fill="#e5d6ba"/></g>
+          <!-- ふわふわ尻尾 -->
+          <circle cx="17" cy="58" r="6.5" fill="url(#furG)" stroke="#cbb07e" stroke-width="1.2"/>
+          <!-- ふわり揺れるロイヤルマント（金縁） -->
+          <g class="cape"><path d="M27 42 C16 47 13 59 18 66 C26 65 34 61 38 54 Z" fill="url(#capeG)" stroke="#e8c068" stroke-width="1.5"/></g>
+          <!-- ぷっくり胴体 -->
+          <ellipse cx="37" cy="55" rx="16" ry="15" fill="url(#furG)" stroke="#c8a668" stroke-width="1.5"/>
+          <!-- 前足（とことこ交互に動く） -->
+          <g class="leg-f"><rect x="40" y="63" width="9" height="16" rx="4.5" fill="url(#furG)" stroke="#c8a668" stroke-width="1.2"/><ellipse cx="46" cy="78" rx="6.5" ry="3.3" fill="url(#furG)" stroke="#c8a668" stroke-width="1.1"/></g>
+          <!-- 揺れる手＆金の懐中時計 -->
+          <g class="arm-f">
+            <rect x="44" y="48" width="7" height="13" rx="3.5" transform="rotate(-18 44 48)" fill="url(#furG)" stroke="#c8a668" stroke-width="1.2"/>
+            <line x1="51" y1="58" x2="54" y2="66" stroke="#f0c860" stroke-width="1.4"/>
+            <circle cx="55" cy="69" r="5.2" fill="url(#brassG)" stroke="#704a0c" stroke-width="1.2"/>
+            <circle cx="55" cy="69" r="3.4" fill="#fff9e2"/>
+            <path d="M55 66.8v2.2l1.6 1" stroke="#3a2208" stroke-width="1.1" stroke-linecap="round"/>
+          </g>
+          <!-- 左耳・右耳（ピンクの内耳＋とことこ揺れ） -->
+          <g class="ear-l">
+            <ellipse cx="33" cy="14" rx="5.2" ry="13.5" transform="rotate(-14 33 14)" fill="url(#furG)" stroke="#c8a668" stroke-width="1.4"/>
+            <ellipse cx="33.5" cy="15" rx="2.6" ry="8.5" transform="rotate(-14 33.5 15)" fill="#f8b8c4"/>
+          </g>
+          <g class="ear-r">
+            <ellipse cx="45" cy="14" rx="5.2" ry="13.5" transform="rotate(14 45 14)" fill="url(#furG)" stroke="#c8a668" stroke-width="1.4"/>
+            <ellipse cx="44.5" cy="15" rx="2.6" ry="8.5" transform="rotate(14 44.5 15)" fill="#f8b8c4"/>
+          </g>
+          <!-- まるい顔＆首元リボン -->
+          <circle cx="43" cy="34" r="14.5" fill="url(#furG)" stroke="#c8a668" stroke-width="1.5"/>
+          <path d="M35 45 L43 48 L51 45 L47 51 L43 49 L39 51 Z" fill="#c82848" stroke="#ffe082" stroke-width="1.0"/>
+          <!-- 真鍮ゴーグル（おでこに装着） -->
+          <path d="M29 27 Q43 22 57 27" stroke="#8a5a14" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="38" cy="25" r="5.0" fill="rgba(120,235,255,.32)" stroke="url(#brassG)" stroke-width="2.0"/>
+          <circle cx="50" cy="25.5" r="4.6" fill="rgba(120,235,255,.32)" stroke="url(#brassG)" stroke-width="2.0"/>
+          <path d="M36 23.5 L38.5 22.5 M48.5 24 L51 23" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+          <!-- くりくり瞳＆ほっぺ＆小さな口 -->
+          <circle cx="49.5" cy="34.5" r="3.1" fill="#1e142c"/>
+          <circle cx="50.6" cy="33.3" r="1.15" fill="#ffffff"/>
+          <circle cx="48.5" cy="35.8" r="0.55" fill="#ffe89e"/>
+          <ellipse cx="53.5" cy="39" rx="2.6" ry="1.6" fill="rgba(255,142,162,.68)"/>
+          <path d="M55 37.5 Q56.5 39 55 40" stroke="#7c5642" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
     </div>
-    <div class="load-label">NOW LOADING...</div>
+    <div class="load-bar-wrap" aria-hidden="true"><div id="loadBarFill" class="load-bar-fill"></div></div>
+    <div class="load-meta"><span class="load-label">NOW LOADING...</span><span id="loadPct" class="load-pct">0%</span></div>
     <div class="load-sub">月時計の工房を準備中</div>
   </div>
   <canvas id="glCanvas" aria-label="TSUKIMORI CRAFT 3D Pinball"></canvas>

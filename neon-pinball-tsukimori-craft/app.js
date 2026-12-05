@@ -253,7 +253,11 @@
   resize(); syncTitleMeta(); syncHUD();
 
   var loadingOverlay = document.getElementById('loadingOverlay');
+  var loadBarFill = document.getElementById('loadBarFill');
+  var loadPctEl = document.getElementById('loadPct');
+  var mascotWalker = document.getElementById('mascotWalker');
   var loadStart = performance.now();
+  var loadPct = 0;
   var loadDone = false;
   var lastTs = performance.now();
   function loop(now) {
@@ -261,7 +265,16 @@
     if (!loadDone && loadingOverlay) {
       var el = now - loadStart;
       var ready = !!(renderer && renderer.isArtReady && renderer.isArtReady());
-      if ((ready && el >= 1200) || el >= 4500) {
+      var texP = (renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0;
+      var targetPct = ready ? 100 : Math.min(92, Math.round(14 + (renderer ? 34 : 0) + texP * 44 + Math.min(18, el * 0.015)));
+      if (el >= 4500) targetPct = 100;
+      loadPct += (targetPct - loadPct) * 0.14;
+      if (targetPct === 100 && loadPct > 98.5) loadPct = 100;
+      var showPct = Math.min(100, Math.max(0, Math.round(loadPct)));
+      if (loadBarFill) loadBarFill.style.width = showPct + '%';
+      if (loadPctEl) loadPctEl.textContent = showPct + '%';
+      if (mascotWalker) mascotWalker.style.left = Math.max(8, Math.min(94, showPct)) + '%';
+      if (showPct >= 100 && el >= 1350) {
         loadDone = true;
         loadingOverlay.classList.add('done');
       }
