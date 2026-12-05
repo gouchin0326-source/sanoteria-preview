@@ -1,14 +1,15 @@
 (function (root, factory) {
   'use strict';
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rabbit_mascot.js'));
-  else root.NeonPinballFX = factory(root.NeonRabbitMascot);
-}(typeof globalThis === 'object' ? globalThis : this, function (RabbitMod) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rabbit_mascot.js'), require('./cabinet_art.js'));
+  else root.NeonPinballFX = factory(root.NeonRabbitMascot, root.TsukimoriCabinetArt);
+}(typeof globalThis === 'object' ? globalThis : this, function (RabbitMod, CabinetMod) {
   'use strict';
 
   function createFX(canvas) {
     var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     var w = 640, h = 480, dpr = 1;
     var particles = [], rings = [], arcs = [], pops = [], trails = {};
+    var medalShower = CabinetMod && CabinetMod.createMedalShower ? CabinetMod.createMedalShower() : null;
     var lastBumperPos = null;
     var screenFlash = 0;
 
@@ -192,6 +193,59 @@
           var kc = rowCols[(ev.row || 0) % 3];
           spawnBurst(sx, sy, 20, kc, 280, 0.45);
           spawnRing(sx, sy, 72, kc, 0.32);
+        } else if (ev.type === 'chacker') {
+          spawnBurst(sx, sy, 22, '#ffe052', 260, 0.45);
+          spawnRing(sx, sy, 95, ev.opens >= 2 ? '#ff68a8' : '#ffe052', 0.42);
+          spawnPop(sx, sy - 16, ev.opens >= 2 ? '★ 2回開放チャッカー!! ★' : '★ 羽根OPEN! ★', '#ffe875', ev.opens >= 2);
+        } else if (ev.type === 'wing_open') {
+          spawnRing(sx, sy, 130, '#ffe468', 0.48);
+        } else if (ev.type === 'drop_bank_clear') {
+          spawnBurst(sx, sy, 36, '#ffe052', 320, 0.62);
+          spawnRing(sx, sy, 150, '#ffe875', 0.52);
+          spawnPop(w * 0.5, h * 0.34, '★ 3連撃破! SP確定＆羽根2回!! ★', '#ffe875', true);
+          screenFlash = Math.max(screenFlash, 0.72);
+        } else if (ev.type === 'yakumono_in') {
+          spawnBurst(sx, sy, 24, '#66f4ff', 260, 0.48);
+          spawnRing(sx, sy, 110, '#66f4ff', 0.42);
+          if (!ev.bonus) spawnPop(w * 0.5, h * 0.36, '役物突入!! シーソー突破なるか!?', '#8cf8ff', false);
+        } else if (ev.type === 'sp_route') {
+          spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68);
+          spawnRing(sx, sy, 185, '#ffe85c', 0.58);
+          spawnPop(w * 0.5, h * 0.32, '★ 激アツ!! SPルート突入!! ★', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.85);
+        } else if (ev.type === 'v_reach') {
+          spawnRing(sx, sy, 155, '#ff5c96', 0.52);
+          spawnPop(w * 0.5, h * 0.34, ev.sp ? '★ 激アツ V-CHANCE!! ★' : '★ V-CHANCE!! 入れっ!! ★', '#ffe868', true);
+        } else if (ev.type === 'v_in') {
+          spawnBurst(sx, sy, 68, '#ffe85c', 440, 0.92);
+          spawnBurst(sx, sy, 44, '#ff58b8', 380, 0.85);
+          spawnRing(sx, sy, 280, '#ffe85c', 0.82);
+          spawnPop(w * 0.5, h * 0.28, '★ V IN!! 大当たり!! ★', '#fff480', true);
+          screenFlash = 1.0;
+          if (medalShower) medalShower.spawn(w * 0.5, h * 0.42, 42, 1.2);
+        } else if (ev.type === 'v_miss') {
+          spawnBurst(sx, sy, 14, '#70c8ff', 180, 0.35);
+          spawnPop(sx, sy - 14, '惜しい!! +MEDAL', '#a8e4ff', false);
+        } else if (ev.type === 'roulette_lock') {
+          spawnBurst(w * 0.5, h * 0.44, 58, '#ffe458', 420, 0.88);
+          spawnRing(w * 0.5, h * 0.44, 260, ev.rounds >= 16 ? '#ff4488' : '#ffe458', 0.78);
+          spawnPop(w * 0.5, h * 0.26, ev.rounds >= 16 ? '👑 16R BIG BONUS確定!! 👑' : ('★ ' + ev.rounds + 'R BONUS確定!! ★'), '#fff078', true);
+          screenFlash = 1.0;
+          if (medalShower) medalShower.spawn(w * 0.5, h * 0.44, ev.rounds >= 16 ? 55 : 28, 1.15);
+        } else if (ev.type === 'round_clear') {
+          spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68);
+          spawnRing(sx, sy, 190, '#ffe85c', 0.55);
+          spawnPop(w * 0.5, h * 0.32, 'ROUND ' + ev.round + '/' + ev.maxRounds + ' CLEAR! +' + ev.pay + '🪙', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.75);
+          if (medalShower) medalShower.spawn(sx, sy, 32, 1.08);
+        } else if (ev.type === 'grand_jp') {
+          spawnBurst(w * 0.5, h * 0.38, 80, '#ffe85c', 480, 1.05);
+          spawnRing(w * 0.5, h * 0.38, 320, '#ff68c4', 0.92);
+          spawnPop(w * 0.5, h * 0.26, '👑 GRAND JACKPOT!! +' + ev.jp + '🪙 👑', '#fff690', true);
+          screenFlash = 1.0;
+          if (medalShower) medalShower.spawn(w * 0.5, h * 0.35, 85, 1.35);
+        } else if (ev.type === 'medal_burst') {
+          if (medalShower) medalShower.spawn(sx, sy, ev.big ? 24 : 8, ev.big ? 1.05 : 0.78);
         }
       }
     }
@@ -206,8 +260,14 @@
       var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
       var nowT = rs.time || 0;
 
-      // 0a) ピンボールの攻略導線（上段 M・O・N ロールオーバー／月のLOCK穴ビーコン／右上MYSTERY穴／フリッパー間・安心センターバンパー！）
-      if (rs.rollovers && rs.rollovers.length) {
+      // 0) 精巧な羽根モノ・メダル筐体盤面（真鍮歯車・外周電飾・チャッカー・大羽根・クリスタル役物・5穴回転体Vゾーン・SPランプ・ルーレット盤）
+      if (CabinetMod && CabinetMod.renderBoard) {
+        CabinetMod.renderBoard(ctx, rs, projFn, w, h);
+      }
+
+      // 0a) ピンボールの攻略導線（非羽根モノ時のみ旧M・O・N／LOCK／MYSTERYを表示、羽根モノ台は筐体一体表示でスッキリ！）
+      var isHm = !!(rs.hanemono && rs.hanemono.enabled);
+      if (!isHm && rs.rollovers && rs.rollovers.length) {
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.textAlign = 'center';
@@ -227,8 +287,7 @@
         }
         ctx.restore();
       }
-      // 最上部の月シンクホール（LOCK 1/2 → FEVER の明確な狙い目ガイド！）
-      if (rs.vortex) {
+      if (!isHm && rs.vortex) {
         var vp = projFn(rs.vortex.x, 0.4, rs.vortex.z);
         if (vp) {
           var vr = Math.max(14, vp.s * 1.65);
@@ -238,7 +297,6 @@
           ctx.strokeStyle = rs.feverTimer > 0 ? '#ffe878' : ('rgba(110, 244, 255, ' + (0.65 + pulse * 0.35).toFixed(2) + ')');
           ctx.lineWidth = 3.0;
           ctx.beginPath(); ctx.arc(vp.x, vp.y, vr, 0, Math.PI * 2); ctx.stroke();
-          // 点滅ガイド矢印（▼ LOCK）
           var arrY = vp.y + vr + 10 + Math.sin(nowT * 8) * 3.5;
           ctx.fillStyle = rs.feverTimer > 0 ? '#ffe878' : '#7ef8ff';
           ctx.font = '900 11px system-ui, sans-serif';
@@ -248,8 +306,7 @@
           ctx.restore();
         }
       }
-      // 右上・星のミステリー穴ガイド
-      if (rs.portalA) {
+      if (!isHm && rs.portalA) {
         var pp = projFn(rs.portalA.x, 0.4, rs.portalA.z);
         if (pp) {
           var pr = Math.max(11, pp.s * 1.38);
@@ -739,6 +796,10 @@
         fg.addColorStop(1, 'rgba(255, 224, 110, ' + (screenFlash * 0.42).toFixed(2) + ')');
         ctx.fillStyle = fg; ctx.fillRect(0, 0, w, h);
         ctx.restore();
+      }
+
+      if (medalShower) {
+        medalShower.stepAndDraw(ctx, dt, w, h);
       }
 
       // 7) OP・幕間・グランドエンディング演出（専用立ち絵シアター）＆ずかんモード

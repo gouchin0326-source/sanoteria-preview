@@ -12,7 +12,7 @@ const FILES = [
   'index.html', 'app.js', 'budget.json',
   'core/face_pinball.js', 'core/audio_fx.js', 'core/save_story.js',
   'game/worlds.js', 'game/pinball_physics.js',
-  'gl/char_portraits.js', 'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/fx_overlay.js',
+  'gl/char_portraits.js', 'gl/rabbit_mascot.js', 'gl/pinball_shader.js', 'gl/pinball_renderer.js', 'gl/cabinet_art.js', 'gl/fx_overlay.js',
   'assets/koro_3d_atlas.webp', 'assets/koro_a.webp', 'assets/koro_b.webp', 'assets/pin.webp', 'assets/luno.webp',
   'assets/tobari.webp', 'assets/komari.webp', 'assets/yakumo.webp'
 ];
@@ -24,7 +24,7 @@ function build() {
     totalBytes += buf.length;
     return { path: rel, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
   });
-  return { app: 'neon-pinball-tsukimori', band: 'B', title: 'TSUKIMORI PINBALL (Band B: PC-Baked 12-Pose 3D Koro, 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial)', totalBytes, files };
+  return { app: 'neon-pinball-tsukimori', band: 'B', title: 'TSUKIMORI GRAND WING (Band B: Hanemono x Medal Pinball, 3 Ornate Cabinets, PC-Baked 8-Frame 3D Koro)', totalBytes, files };
 }
 
 const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'budget.json'), 'utf8'));

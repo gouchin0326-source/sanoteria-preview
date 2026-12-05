@@ -543,4 +543,65 @@ test('Fixed full-table camera & deep pinball loop: flippers/center bumper visibl
   assert.strictEqual(pb.state.savePost.shield, 3, 'M-O-N clear must recharge Center Bumper shield to 3/3');
 });
 
+// 19) 羽根モノ × メダルピンボール完全ループ検証（チャッカー→大羽根開放→役物SP/V回転体→V入賞→3R/7R/16Rルーレット→ボーナス完走＆3種精巧筐体）
+test('Hanemono x Medal-Pinball loop: Chacker -> Golden Wings -> Yakumono SP/V-Disk -> Roulette (3R/7R/16R) -> Bonus Medal Fountain & 3 Cabinet Themes', () => {
+  const Cab = require('./gl/cabinet_art.js');
+  assert.strictEqual(Cab.THEMES.length, 3, 'all 3 ornate cabinet themes (clockwork/arcade/fantasy) must be available');
+  const pb = PhysicsMod.createPinball();
+  pb.resetGame();
+  const hm = pb.state.hanemono;
+  assert.strictEqual(hm.enabled, true, 'Hanemono flagship mode must be enabled by default');
+  assert.strictEqual(hm.chackers.length, 3, 'must have L1, R1, and T2 chackers');
+  assert.strictEqual(hm.dropTargets.length, 3, 'must have 3-bank gold drop targets');
+  assert.strictEqual(pb.cycleCabinetTheme(), 1);
+  assert.strictEqual(pb.cycleCabinetTheme(), 2);
+  assert.strictEqual(pb.cycleCabinetTheme(), 0);
+
+  // 1) 2回開放チャッカー入賞 → 大羽根オープン＋メダル獲得！
+  const b = pb.state.balls[0];
+  b.inLane = false; b.x = hm.chackers[2].x; b.z = hm.chackers[2].z; b.vx = 0; b.vz = -5;
+  let sawChacker = false, sawWing = false;
+  for (let i = 0; i < 15; i++) {
+    const evs = pb.step(0.03, { left: true });
+    if (evs.some((e) => e.type === 'chacker' && e.opens === 2)) sawChacker = true;
+    if (evs.some((e) => e.type === 'wing_open')) sawWing = true;
+  }
+  assert.strictEqual(sawChacker, true, 'T2 chacker must fire 2-open chacker event');
+  assert.strictEqual(sawWing, true, 'chacker must open mechanical golden wings');
+  assert(hm.wings.angle > 0.5, `wings must open wide, got ${hm.wings.angle}`);
+  assert(hm.medals >= 60, `T2 chacker must award medals, got ${hm.medals}`);
+
+  // 2) 開放中の役物突入（SPルート）→ 5穴回転体V-REACH → V入賞 → ラウンド抽選ルーレット → ボーナスラウンド消化！
+  pb.enterYakumono(b, true, []);
+  assert.strictEqual(hm.yakumono.phase, 'sp_chute', 'SP entry must enter sp_chute phase');
+  // Advance through sp_chute into vdisk
+  for (let i = 0; i < 45; i++) pb.step(0.03, { left: true });
+  assert.strictEqual(hm.yakumono.phase, 'vdisk', 'sp_chute must transition to rotating 5-pocket V-Disk');
+  assert.strictEqual(hm.yakumono.vReach, true, 'V-Disk must trigger V-REACH suspense');
+  // Force V-IN deterministically to verify roulette -> bonus round -> medal payout
+  hm.yakumono.vWin = true;
+  let sawVIn = false, sawLock = false;
+  for (let i = 0; i < 160; i++) {
+    const evs = pb.step(0.03, { left: true });
+    if (evs.some((e) => e.type === 'v_in')) sawVIn = true;
+    if (evs.some((e) => e.type === 'roulette_lock')) sawLock = true;
+  }
+  assert.strictEqual(sawVIn, true, 'V-pocket drop must trigger V IN event');
+  assert.strictEqual(sawLock, true, 'Round lottery roulette must lock cleanly');
+  assert.strictEqual(hm.bonus.active, true, 'Roulette lock must start Bonus Round mode');
+  assert([3, 7, 16].includes(hm.bonus.maxRounds), `Bonus rounds must be 3/7/16, got ${hm.bonus.maxRounds}`);
+
+  // 3) ボーナス中の役物イン → ラウンドクリア＆メダル大放出！
+  const beforeMedals = hm.medals;
+  pb.enterYakumono(b, true, []);
+  let sawRoundClear = false;
+  for (let i = 0; i < 30; i++) {
+    const evs = pb.step(0.03, { left: true });
+    if (evs.some((e) => e.type === 'round_clear')) sawRoundClear = true;
+  }
+  assert.strictEqual(sawRoundClear, true, 'Bonus yakumono shot must trigger round_clear');
+  assert(hm.medals >= beforeMedals + 160, 'Round clear must pay out big medals');
+  assert.strictEqual(pb.state.balls.length, 1, '1-ball discipline must be maintained throughout Hanemono loop');
+});
+
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

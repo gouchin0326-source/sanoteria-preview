@@ -65,6 +65,61 @@
       { id: 2, label: 'N', x:  2.4, z: -23.6, r: 1.15, lit: false, cd: 0, flash: 0 }
     ];
 
+    // 羽根モノ × メダルピンボール中核ステート（1玉勝負・チャッカー→大羽根開放→役物SP/ノーマル→回転体V入賞→3R/7R/16Rルーレット→メダル大噴火！）
+    var hanemono = {
+      enabled: true,
+      cabinetTheme: 0, // 0:月時計・真鍮 / 1:王道ゴールド筐体 / 2:からくり魔法陣
+      medals: 0,
+      jackpotPool: 1500,
+      vHits: 0,
+      spBoost: false,
+      chackers: [
+        { id: 'L1', x: -8.2, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
+        { id: 'R1', x:  6.4, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
+        { id: 'T2', x: PLAY_CX, z: -23.4, r: 1.48, opens: 2, cd: 0, flash: 0 }
+      ],
+      dropTargets: [
+        { id: 0, x: -11.4, z: -8.8, r: 1.05, down: false, flash: 0 },
+        { id: 1, x: -11.4, z: -5.4, r: 1.05, down: false, flash: 0 },
+        { id: 2, x: -11.4, z: -2.0, r: 1.05, down: false, flash: 0 }
+      ],
+      wings: {
+        angle: 0,        // 0=閉, 1=全開
+        openTimer: 0,
+        openQueue: 0,
+        pauseTimer: 0
+      },
+      yakumono: {
+        phase: 'idle',   // 'idle' | 'normal_bridge' | 'sp_chute' | 'vdisk' | 'bonus_score'
+        t: 0,
+        dur: 0,
+        bridgeAngle: 0,
+        diskAngle: 0,
+        ballId: null,
+        ballPos: null,
+        vReach: false,
+        vWin: false,
+        hbTick: 0
+      },
+      roulette: {
+        active: false,
+        locked: false,
+        angle: 0,
+        vel: 0,
+        timer: 0,
+        lockTimer: 0,
+        lastSlice: -1,
+        result: 7
+      },
+      bonus: {
+        active: false,
+        round: 0,
+        maxRounds: 0,
+        medalsEarned: 0,
+        roundTimer: 0
+      }
+    };
+
     var flippers = {
       left:  { px: -5.3, pz: 15.2, len: 3.45, r: 0.40, rest: 0.46, active: -0.58, ang: 0.46, angVel: 0, pressed: false },
       right: { px:  3.5, pz: 15.2, len: 3.45, r: 0.40, rest: Math.PI - 0.46, active: Math.PI + 0.58, ang: Math.PI - 0.46, angVel: 0, pressed: false },
@@ -160,11 +215,109 @@
       wind: wind,
       gate: gate,
       cast: cast,
-      bricks: bricks
+      bricks: bricks,
+      hanemono: hanemono
     };
 
     var ballUid = 1;
     var ABILITY_LIST = ['giant', 'magnet', 'starlight'];
+
+    function awardMedals(amount, x, z, events, big) {
+      var n = Math.max(1, Math.round(amount));
+      hanemono.medals += n;
+      hanemono.jackpotPool = Math.min(99999, hanemono.jackpotPool + Math.max(5, Math.round(n * 0.25)));
+      addScore(n * 20);
+      if (events) events.push({ type: 'medal_burst', medals: n, total: hanemono.medals, x: x, z: z, big: !!big });
+      return n;
+    }
+
+    function triggerWings(opens, events, x, z) {
+      var add = Math.max(1, Math.min(3, opens || 1));
+      hanemono.wings.openQueue = Math.min(4, hanemono.wings.openQueue + add);
+      if (hanemono.wings.openTimer <= 0 && hanemono.wings.pauseTimer <= 0) {
+        hanemono.wings.openQueue = Math.max(0, hanemono.wings.openQueue - 1);
+        hanemono.wings.openTimer = 2.65;
+        if (events) events.push({ type: 'wing_open', opens: add, x: x || PLAY_CX, z: z || -14.0 });
+      }
+      // チャッカー入賞で安心センターバンパーも回復！
+      savePost.shield = savePost.maxShield;
+      savePost.regenCd = 0;
+      savePost.flash = 0.8;
+    }
+
+    function enterYakumono(ball, forceSp, events) {
+      if (!hanemono.enabled || hanemono.yakumono.phase !== 'idle' || hanemono.roulette.active) return false;
+      var yk = hanemono.yakumono;
+      yk.ballId = ball.id;
+      ball.vx = 0; ball.vz = 0;
+      ball.x = PLAY_CX; ball.z = -13.6;
+      ball.yakumonoHold = true;
+      savePost.shield = savePost.maxShield;
+      savePost.regenCd = 0;
+
+      // 大当たりラウンド消化中は即ラウンドクリア＆メダル大噴火！
+      if (hanemono.bonus.active) {
+        yk.phase = 'bonus_score';
+        yk.t = 0;
+        yk.dur = 0.55;
+        yk.ballPos = { x: PLAY_CX, z: -12.6 };
+        yk.vReach = false;
+        rabbit.mood = 'fever'; rabbit.moodTimer = 1.4; rabbit.hop = 1.0;
+        if (events) events.push({ type: 'yakumono_in', sp: true, bonus: true, x: PLAY_CX, z: -13.6 });
+        return true;
+      }
+
+      var isSp = !!(forceSp || hanemono.spBoost || Math.random() < 0.34);
+      hanemono.spBoost = false;
+      yk.phase = isSp ? 'sp_chute' : 'normal_bridge';
+      yk.t = 0;
+      yk.dur = isSp ? 0.92 : 1.05;
+      yk.ballPos = { x: isSp ? 2.8 : PLAY_CX, z: -13.6 };
+      yk.vReach = false;
+      yk.vWin = false;
+      yk.hbTick = 0;
+      rabbit.mood = isSp ? 'fever' : 'proud';
+      rabbit.moodTimer = 1.8;
+      rabbit.hop = 1.0;
+      state.camShake = Math.max(state.camShake, isSp ? 0.32 : 0.18);
+      if (events) events.push({ type: isSp ? 'sp_route' : 'yakumono_in', sp: isSp, x: PLAY_CX, z: -13.6 });
+      return true;
+    }
+
+    function startRoulette(events) {
+      var rl = hanemono.roulette;
+      rl.active = true;
+      rl.locked = false;
+      rl.timer = 0;
+      rl.lockTimer = 0;
+      rl.vel = 15.5 + Math.random() * 5.0;
+      rl.lastSlice = -1;
+      // 3R(42%) / 7R(38%) / 16R BIG(20%) のドキドキ抽選！
+      var r = Math.random();
+      rl.result = r < 0.22 ? 16 : (r < 0.60 ? 7 : 3);
+      var targetSlice = rl.result === 16 ? 0 : (rl.result === 7 ? 2 : 1);
+      // 上部矢印 (-PI/2) の真下に targetSlice が止まるように最終角度を計算
+      var step = (Math.PI * 2) / 6;
+      var stopAng = -Math.PI * 0.5 - targetSlice * step;
+      rl.targetAngle = stopAng + Math.PI * 2 * 5;
+      rl.startAngle = rl.angle % (Math.PI * 2);
+      if (rl.targetAngle < rl.startAngle + Math.PI * 6) rl.targetAngle += Math.PI * 2 * 3;
+      hanemono.vHits++;
+      state.jackpotCount++;
+      state.shockwave = 1.0;
+      state.camShake = 0.85;
+      rabbit.mood = 'fever'; rabbit.moodTimer = 3.0; rabbit.hop = 1.0;
+      awardMedals(120, PLAY_CX, -7.2, events, true);
+      if (events) events.push({ type: 'v_in', vHits: hanemono.vHits, targetRounds: rl.result, x: PLAY_CX, z: -7.2 });
+    }
+
+    function setCabinetTheme(idx) {
+      hanemono.cabinetTheme = ((idx || 0) % 3 + 3) % 3;
+      return hanemono.cabinetTheme;
+    }
+    function cycleCabinetTheme() {
+      return setCabinetTheme(hanemono.cabinetTheme + 1);
+    }
 
     function chargeUlt(amt, events) {
       if ((state.ultDanceTimer || 0) > 0 || (state.ultGuardTimer || 0) > 0 || state.idleSec >= 4.0) return;
@@ -353,6 +506,14 @@
       rabbit.x = PLAY_CX; rabbit.z = 11.8; rabbit.mood = 'happy'; rabbit.moodTimer = 0; rabbit.hop = 0;
       rabbit.rank = 0; rabbit.ability = 'none'; rabbit.abilityTimer = 0; rabbit.abilityCycle = 0;
       mochi.active = false; mochi.spawnTimer = 4.0;
+      hanemono.medals = 0; hanemono.jackpotPool = 1500; hanemono.vHits = 0; hanemono.spBoost = false;
+      for (var hc = 0; hc < hanemono.chackers.length; hc++) { hanemono.chackers[hc].cd = 0; hanemono.chackers[hc].flash = 0; }
+      for (var hd = 0; hd < hanemono.dropTargets.length; hd++) { hanemono.dropTargets[hd].down = false; hanemono.dropTargets[hd].flash = 0; }
+      hanemono.wings.angle = 0; hanemono.wings.openTimer = 0; hanemono.wings.openQueue = 0; hanemono.wings.pauseTimer = 0;
+      hanemono.yakumono.phase = 'idle'; hanemono.yakumono.t = 0; hanemono.yakumono.ballId = null; hanemono.yakumono.ballPos = null;
+      hanemono.yakumono.vReach = false; hanemono.yakumono.vWin = false;
+      hanemono.roulette.active = false; hanemono.roulette.locked = false; hanemono.roulette.timer = 0;
+      hanemono.bonus.active = false; hanemono.bonus.round = 0; hanemono.bonus.maxRounds = 0; hanemono.bonus.medalsEarned = 0;
       spawnBallInLane();
     }
 
@@ -589,6 +750,187 @@
       // フリッパー間の「安心センターバンパー」：シールドが残っている限り常に発動！（放置時はテスト7保証のためOFF）
       savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0) && (state.ultGuardTimer || 0) <= 0 && state.idleSec < 4.5;
 
+      // 羽根モノ機械機構ステップ（チャッカー・大羽根開閉・シーソー・5穴回転体V抽選・3R/7R/16Rルーレット・ラウンド消化！）
+      if (hanemono.enabled) {
+        var yk = hanemono.yakumono;
+        var wg = hanemono.wings;
+        var rl = hanemono.roulette;
+        var bn = hanemono.bonus;
+        for (var cti = 0; cti < hanemono.chackers.length; cti++) {
+          hanemono.chackers[cti].cd = Math.max(0, hanemono.chackers[cti].cd - rawDt);
+          hanemono.chackers[cti].flash = Math.max(0, hanemono.chackers[cti].flash - rawDt * 3.2);
+        }
+        for (var dti = 0; dti < hanemono.dropTargets.length; dti++) {
+          hanemono.dropTargets[dti].flash = Math.max(0, hanemono.dropTargets[dti].flash - rawDt * 3.5);
+        }
+        yk.bridgeAngle += rawDt * 2.85;
+        yk.diskAngle += rawDt * (yk.vReach ? 1.55 : (bn.active ? 3.2 : 2.15));
+
+        // 大羽根の開閉サイクル（ボーナス中は常時フルオープン！）
+        if (bn.active) {
+          wg.openTimer = 1.0;
+          wg.angle = Math.min(1, wg.angle + rawDt * 7.5);
+        } else if (wg.openTimer > 0) {
+          wg.openTimer = Math.max(0, wg.openTimer - rawDt);
+          wg.angle = Math.min(1, wg.angle + rawDt * 8.5);
+          if (wg.openTimer <= 0 && wg.openQueue > 0) wg.pauseTimer = 0.42;
+        } else if (wg.pauseTimer > 0) {
+          wg.pauseTimer = Math.max(0, wg.pauseTimer - rawDt);
+          wg.angle = Math.max(0, wg.angle - rawDt * 6.5);
+          if (wg.pauseTimer <= 0 && wg.openQueue > 0) {
+            wg.openQueue--;
+            wg.openTimer = 2.65;
+            events.push({ type: 'wing_open', opens: 1, x: PLAY_CX, z: -14.0 });
+          }
+        } else {
+          wg.angle = Math.max(0, wg.angle - rawDt * 6.5);
+        }
+
+        // 役物内部のリアルタイム物理演出（SPルート / ノーマルシーソー / 5穴回転体V-REACH / ボーナス得点）
+        if (yk.phase !== 'idle') {
+          var heldBall = null;
+          for (var hb = 0; hb < state.balls.length; hb++) {
+            if (state.balls[hb].id === yk.ballId) { heldBall = state.balls[hb]; break; }
+          }
+          if (!heldBall) {
+            yk.phase = 'idle'; yk.ballPos = null; yk.vReach = false;
+          } else {
+            yk.t += rawDt;
+            var p = clamp(yk.t / Math.max(0.05, yk.dur), 0, 1);
+            if (yk.phase === 'sp_chute') {
+              // 黄金のSPシュートを駆け下りて回転体Vゾーン直前へ！
+              var sx = 3.1 * (1 - p) * (1 - p) + 2 * 3.7 * (1 - p) * p + 1.8 * p * p;
+              var sz = -13.6 * (1 - p) * (1 - p) + 2 * (-10.8) * (1 - p) * p + (-7.6) * p * p;
+              yk.ballPos = { x: sx, z: sz };
+              heldBall.x = sx; heldBall.z = sz;
+              if (p >= 1) {
+                yk.phase = 'vdisk'; yk.t = 0; yk.dur = 1.25; yk.vReach = true; yk.hbTick = 0;
+                yk.vWin = Math.random() < 0.70; // SPルートは超高確率70%でV入賞!!
+                events.push({ type: 'v_reach', sp: true, x: PLAY_CX, z: -7.2 });
+              }
+            } else if (yk.phase === 'normal_bridge') {
+              // ノーマルルート：揺れる真鍮シーソーを渡るドキドキ！
+              var sway = Math.sin(yk.bridgeAngle) * 2.25;
+              var nx = PLAY_CX + sway * p;
+              var nz = -13.6 + p * 3.8;
+              yk.ballPos = { x: nx, z: nz };
+              heldBall.x = nx; heldBall.z = nz;
+              if (p >= 1) {
+                if (Math.random() < 0.68) {
+                  yk.phase = 'vdisk'; yk.t = 0; yk.dur = 1.22; yk.vReach = true; yk.hbTick = 0;
+                  yk.vWin = Math.random() < 0.38; // ノーマル突破でも38%でV入賞の夢！
+                  events.push({ type: 'v_reach', sp: false, x: PLAY_CX, z: -7.2 });
+                } else {
+                  // シーソー横ハズレ → 玉を失わず盤面へスムーズ復帰！
+                  yk.phase = 'idle'; yk.ballPos = null; yk.vReach = false;
+                  heldBall.yakumonoHold = false;
+                  heldBall.x = PLAY_CX + (sway >= 0 ? 3.2 : -3.2); heldBall.z = -2.2;
+                  heldBall.vx = (sway >= 0 ? 7.5 : -7.5); heldBall.vz = 14.0;
+                  awardMedals(30, heldBall.x, heldBall.z, events, false);
+                  events.push({ type: 'v_miss', x: heldBall.x, z: heldBall.z });
+                }
+              }
+            } else if (yk.phase === 'vdisk') {
+              // 5穴回転体の上を転がる最高潮のドキドキ！
+              yk.hbTick += rawDt;
+              if (yk.hbTick >= 0.25) {
+                yk.hbTick -= 0.25;
+                events.push({ type: 'heartbeat', x: PLAY_CX, z: -7.2 });
+              }
+              var targetPocket = yk.vWin ? 0 : (1 + (Math.floor(state.time * 7) % 4));
+              var pocketAng = yk.diskAngle + (targetPocket * Math.PI * 2) / 5;
+              var orbitAng = pocketAng - (1 - p) * (1 - p) * Math.PI * 2.4;
+              var orbitR = 3.1 * (1 - p * 0.36);
+              var vx = PLAY_CX + Math.cos(orbitAng) * orbitR;
+              var vz = -6.8 + Math.sin(orbitAng) * orbitR;
+              yk.ballPos = { x: vx, z: vz };
+              heldBall.x = vx; heldBall.z = vz;
+              if (p >= 1) {
+                yk.vReach = false;
+                if (yk.vWin) {
+                  yk.phase = 'idle'; yk.ballPos = null;
+                  heldBall.yakumonoHold = false;
+                  heldBall.x = PLAY_CX; heldBall.z = -2.0;
+                  heldBall.vx = (Math.random() - 0.5) * 9.0; heldBall.vz = 15.0;
+                  startRoulette(events);
+                } else {
+                  yk.phase = 'idle'; yk.ballPos = null;
+                  heldBall.yakumonoHold = false;
+                  heldBall.x = PLAY_CX + (Math.random() < 0.5 ? -2.4 : 2.4); heldBall.z = -2.0;
+                  heldBall.vx = (Math.random() - 0.5) * 10.0; heldBall.vz = 15.5;
+                  awardMedals(50, PLAY_CX, -6.8, events, false);
+                  events.push({ type: 'v_miss', x: PLAY_CX, z: -6.8 });
+                }
+              }
+            } else if (yk.phase === 'bonus_score') {
+              // 大当たりラウンド消化：Vポケット一直線 → ラウンドクリア＆メダル大噴火！
+              var bx = PLAY_CX;
+              var bz = -13.0 + p * 6.4;
+              yk.ballPos = { x: bx, z: bz };
+              heldBall.x = bx; heldBall.z = bz;
+              if (p >= 1) {
+                yk.phase = 'idle'; yk.ballPos = null;
+                heldBall.yakumonoHold = false;
+                heldBall.x = PLAY_CX; heldBall.z = -1.8;
+                heldBall.vx = (Math.random() - 0.5) * 12.0; heldBall.vz = 16.5;
+                var roundPay = bn.maxRounds >= 16 ? 260 : (bn.maxRounds >= 7 ? 200 : 160);
+                bn.medalsEarned += roundPay;
+                awardMedals(roundPay, PLAY_CX, -6.8, events, true);
+                state.shockwave = 0.75; state.camShake = 0.55;
+                events.push({ type: 'round_clear', round: bn.round, maxRounds: bn.maxRounds, pay: roundPay, x: PLAY_CX, z: -6.8 });
+                if (bn.round >= bn.maxRounds) {
+                  // 最終ラウンド完走 → GRAND MOON JACKPOT!!
+                  var jpShare = bn.maxRounds >= 16 ? hanemono.jackpotPool : Math.round(hanemono.jackpotPool * (bn.maxRounds >= 7 ? 0.45 : 0.25));
+                  bn.medalsEarned += jpShare;
+                  awardMedals(jpShare, PLAY_CX, -6.8, events, true);
+                  if (bn.maxRounds >= 16) hanemono.jackpotPool = 1500;
+                  else hanemono.jackpotPool = Math.max(1500, hanemono.jackpotPool - Math.round(jpShare * 0.4));
+                  events.push({ type: 'grand_jp', jp: jpShare, totalEarned: bn.medalsEarned, maxRounds: bn.maxRounds, x: PLAY_CX, z: -7.0 });
+                  bn.active = false; bn.round = 0; bn.maxRounds = 0;
+                  state.feverTimer = 0;
+                } else {
+                  bn.round++;
+                }
+              }
+            }
+          }
+        }
+
+        // ラウンド抽選ルーレット盤の回転＆確定演出
+        if (rl.active) {
+          rl.timer += rawDt;
+          if (!rl.locked) {
+            var spinDur = 2.25;
+            var rp = clamp(rl.timer / spinDur, 0, 1);
+            var ease = 1 - Math.pow(1 - rp, 3);
+            rl.angle = rl.startAngle + (rl.targetAngle - rl.startAngle) * ease;
+            var curSlice = Math.floor(((rl.angle % (Math.PI * 2)) + Math.PI * 2) / ((Math.PI * 2) / 6)) % 6;
+            if (curSlice !== rl.lastSlice) {
+              rl.lastSlice = curSlice;
+              events.push({ type: 'roulette_tick', slice: curSlice });
+            }
+            if (rp >= 1) {
+              rl.locked = true;
+              rl.lockTimer = 1.05;
+              state.shockwave = 1.0; state.camShake = 0.9;
+              events.push({ type: 'roulette_lock', rounds: rl.result, x: PLAY_CX, z: -7.2 });
+            }
+          } else {
+            rl.lockTimer -= rawDt;
+            if (rl.lockTimer <= 0) {
+              rl.active = false;
+              rl.locked = false;
+              bn.active = true;
+              bn.round = 1;
+              bn.maxRounds = rl.result;
+              bn.medalsEarned = 120;
+              state.feverTimer = 45.0; // ラウンド消化中の華やか電飾
+              savePost.shield = savePost.maxShield; savePost.regenCd = 0;
+            }
+          }
+        }
+      }
+
       // 3連フリッパー入力
       var prevL = flippers.left.pressed;
       var prevR = flippers.right.pressed;
@@ -713,6 +1055,7 @@
 
         for (var i = 0; i < state.balls.length; i++) {
           var b = state.balls[i];
+          if (b.yakumonoHold || (hanemono.enabled && hanemono.roulette.active)) continue;
           if (b.railCd > 0) b.railCd = Math.max(0, b.railCd - subDt);
           if (b.vortexHold > 0) {
             b.vortexHold -= subDt;
@@ -731,7 +1074,14 @@
               state.vortexLocks++;
               if (state.vortexLocks % 2 === 0 || state.feverGauge >= 0.80) {
                 state.feverGauge = 0;
-                spawnMultiballs(2, events);
+                if (hanemono.enabled) {
+                  // 玉を増やしすぎず1玉勝負の醍醐味へ：羽根2回開放＋SPルート確定＋メダル100枚大放出！
+                  hanemono.spBoost = true;
+                  triggerWings(2, events, vortex.x, vortex.z);
+                  awardMedals(100, vortex.x, vortex.z, events, true);
+                } else {
+                  spawnMultiballs(2, events);
+                }
               }
             }
             continue;
@@ -1063,6 +1413,52 @@
             events.push({ type: 'rollover_clear', mult: state.multiplier, pts: addScore(4000), x: PLAY_CX, z: -23.8 });
           }
 
+          // 羽根モノギミック判定（1/2チャッカー・3連ドロップ・右上SPランプ・開放中の大羽根キャッチ！）
+          if (hanemono.enabled && state.idleSec < 4.5 && hanemono.yakumono.phase === 'idle') {
+            // 1) スタートチャッカー（1回/2回 羽根開放!!）
+            for (var ci = 0; ci < hanemono.chackers.length; ci++) {
+              var ch = hanemono.chackers[ci];
+              if (ch.cd <= 0 && Math.hypot(b.x - ch.x, b.z - ch.z) < ch.r + BALL_R * 0.45) {
+                ch.cd = 0.85;
+                ch.flash = 1.0;
+                state.combo++; state.comboTimer = 3.2;
+                awardMedals(ch.opens >= 2 ? 60 : 30, ch.x, ch.z, events, ch.opens >= 2);
+                events.push({ type: 'chacker', id: ch.id, opens: ch.opens, x: ch.x, z: ch.z });
+                triggerWings(ch.opens, events, ch.x, ch.z);
+              }
+            }
+            // 2) 左壁 3連ゴールド・ドロップターゲット（全倒しで羽根2回開放＋SPルート確定＋150メダル！）
+            var allDropDown = true;
+            for (var di = 0; di < hanemono.dropTargets.length; di++) {
+              var dtg = hanemono.dropTargets[di];
+              if (!dtg.down && Math.hypot(b.x - dtg.x, b.z - dtg.z) < dtg.r + BALL_R) {
+                dtg.down = true;
+                dtg.flash = 1.0;
+                b.vx = Math.max(12.0, Math.abs(b.vx) * 0.9);
+                awardMedals(25, dtg.x, dtg.z, events, false);
+              }
+              if (!dtg.down) allDropDown = false;
+            }
+            if (allDropDown) {
+              for (var dr = 0; dr < hanemono.dropTargets.length; dr++) {
+                hanemono.dropTargets[dr].down = false;
+                hanemono.dropTargets[dr].flash = 1.0;
+              }
+              hanemono.spBoost = true;
+              triggerWings(2, events, -11.4, -5.4);
+              awardMedals(150, -11.4, -5.4, events, true);
+              events.push({ type: 'drop_bank_clear', x: -11.4, z: -5.4 });
+            }
+            // 3) 右上クロームSPランプ入口（SPルート直通確定!!）
+            if (Math.hypot(b.x - 8.6, b.z - (-18.2)) < 1.55 && b.vz < -2.0 && (hanemono.wings.angle > 0.15 || hanemono.spBoost || hanemono.bonus.active)) {
+              if (enterYakumono(b, true, events)) continue;
+            }
+            // 4) 開いた黄金の大羽根が玉をキャッチして役物内部へ運び込む!!
+            if (hanemono.wings.angle > 0.22 && Math.abs(b.x - PLAY_CX) < 5.2 && b.z > -16.8 && b.z < -11.4) {
+              if (enterYakumono(b, false, events)) continue;
+            }
+          }
+
           // 右上・星のミステリー穴（ワープ＆ミステリーボーナス＋センターバンパー回復！）
           if (Math.hypot(b.x - portalA.x, b.z - portalA.z) < portalA.r) {
             portalA.flash = 1.0; vortex.flash = 1.0;
@@ -1194,7 +1590,7 @@
         var maxZ = -32.0;
         for (var i = 0; i < state.balls.length; i++) {
           var b = state.balls[i];
-          ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
+          if (!b.yakumonoHold) ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
           if (!b.inLane && b.z > maxZ) maxZ = b.z;
         }
         focusZ = maxZ > -31.0 ? clamp(maxZ, -22.0, 12.0) : 6.0;
@@ -1212,6 +1608,7 @@
         spinner: spinner,
         savePost: savePost,
         rollovers: rollovers,
+        hanemono: hanemono,
         multiplier: state.multiplier,
         flippers: flippers,
         rabbit: rabbit,
@@ -1251,6 +1648,10 @@
       step: step,
       launchPlunger: launchPlunger,
       nudge: nudge,
+      setCabinetTheme: setCabinetTheme,
+      cycleCabinetTheme: cycleCabinetTheme,
+      triggerWings: triggerWings,
+      enterYakumono: enterYakumono,
       getRenderState: getRenderState
     };
   }

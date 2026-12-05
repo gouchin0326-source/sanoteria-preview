@@ -1,18 +1,18 @@
 {
   "app": "neon-pinball-tsukimori",
   "band": "B",
-  "title": "TSUKIMORI PINBALL (Band B: PC-Baked 12-Pose 3D Koro, 24-World 6-Mode 3D Moon Pinball, Story/VS/Trial)",
-  "totalBytes": 845054,
+  "title": "TSUKIMORI GRAND WING (Band B: Hanemono x Medal Pinball, 3 Ornate Cabinets, PC-Baked 8-Frame 3D Koro)",
+  "totalBytes": 867383,
   "files": [
     {
       "path": "index.html",
-      "bytes": 13822,
-      "sha256": "0045c5d51c7ce15221c31351d1bd44fe5538ed0ef4d1f4272550d1523ad31d1c"
+      "bytes": 13987,
+      "sha256": "f4e3242d168c1c152bfc48ae3c4b1c068f2bd5de328a68ccd23792e408476e61"
     },
     {
       "path": "app.js",
-      "bytes": 32034,
-      "sha256": "bb9ce6b5d5f286e677ff0cbba5416854b633823d5ab41b89a9a1d237edb1979c"
+      "bytes": 35517,
+      "sha256": "294e626650a79c7a0599fbbc032b695b1f92850697a1065fb65b27f1a26c0d29"
     },
     {
       "path": "budget.json",
@@ -26,8 +26,8 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 8103,
-      "sha256": "364c909b52b8aa5bafb85dd915029323a2028692e7967618a427365d1e113426"
+      "bytes": 9930,
+      "sha256": "bc55d654f9e8410e00367384108acc1b7d97ab04ba4bd243ee43a29ae5c701d6"
     },
     {
       "path": "core/save_story.js",
@@ -41,8 +41,8 @@
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 57535,
-      "sha256": "ebd9cccbeb7025dc5f6f0742236437d6fe10906379aff523867dccfd3da0c6db"
+      "bytes": 77015,
+      "sha256": "18ecac21e1154c270b2737227eb6f64b7dd39bf4c056aecfe0c298837889fe93"
     },
     {
       "path": "gl/char_portraits.js",
@@ -65,14 +65,19 @@
       "sha256": "25b0512b55850b81fe0b993cc8be5a96656043e3cc41673eac6778d18fa6f0c2"
     },
     {
+      "path": "gl/cabinet_art.js",
+      "bytes": 29254,
+      "sha256": "c2c052da3ebc077ec02af1a4ffece0c35ccc92b5236aec8a1cc2a5cc3820844c"
+    },
+    {
       "path": "gl/fx_overlay.js",
-      "bytes": 39241,
-      "sha256": "361f04ca4e5e3cf7c9c92b42bfb2c5f0e03b83d1936548c343a7141636827a01"
+      "bytes": 43193,
+      "sha256": "4c1d6697a76332093f3cbd10316ca76e5351aa80eb6e7e046800178b8fdcae2d"
     },
     {
       "path": "assets/koro_3d_atlas.webp",
-      "bytes": 219946,
-      "sha256": "bb1676f9a0f6a2b65a62f8591eeb50c904f0d552f773dad46e964a808d051238"
+      "bytes": 184114,
+      "sha256": "a4bfa149330c54c26e8b323aeca5e083f80f93b5378534f2c14a354ded00d08f"
     },
     {
       "path": "assets/koro_a.webp",

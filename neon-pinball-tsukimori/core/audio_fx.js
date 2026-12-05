@@ -156,6 +156,49 @@
         tone(523.25, 0.11, 'triangle', 0.075, 1046.5);
         tone(783.99, 0.16, 'sine', 0.060, 1567.98, 0.04);
       },
+      playChacker: function (opens) {
+        var ns = (opens >= 2) ? [659.25, 880, 1174.66, 1567.98] : [659.25, 987.77, 1318.51];
+        for (var i = 0; i < ns.length; i++) tone(ns[i], 0.13, 'triangle', 0.075, ns[i] * 1.03, i * 0.048);
+      },
+      playWingOpen: function () {
+        playHat(0.045);
+        tone(160, 0.06, 'square', 0.065, 92);
+        tone(587.33, 0.18, 'triangle', 0.068, 880, 0.03);
+      },
+      playYakumonoIn: function (sp) {
+        if (sp) {
+          [523.25, 783.99, 1046.5, 1567.98].forEach(function (f, i) {
+            tone(f, 0.22, 'sawtooth', 0.055, f * 1.05, i * 0.045);
+          });
+        } else {
+          tone(440, 0.14, 'triangle', 0.065, 880);
+          tone(659.25, 0.16, 'sine', 0.055, 987.77, 0.05);
+        }
+      },
+      playHeartbeat: function () {
+        tone(92, 0.08, 'sine', 0.085, 52);
+        tone(110, 0.07, 'sine', 0.065, 58, 0.09);
+      },
+      playVIn: function () {
+        // 羽根モノ『V入賞!!』超爽快アーケードファンファーレ！
+        var fanfare = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51, 1567.98];
+        for (var i = 0; i < fanfare.length; i++) {
+          tone(fanfare[i], 0.34, i % 2 ? 'sawtooth' : 'triangle', 0.068, fanfare[i] * 1.01, i * 0.068);
+        }
+      },
+      playRouletteTick: function () {
+        playHat(0.025);
+        tone(1120, 0.035, 'square', 0.045, 760);
+      },
+      playMedalShower: function (big) {
+        // ゲーセンのメダルジャラジャラ金属音カスケード！
+        var count = big ? 8 : 3;
+        for (var i = 0; i < count; i++) {
+          var f = 1760 + (i % 4) * 280 + Math.random() * 140;
+          tone(f, 0.085, 'sine', 0.045, f * 1.18, i * 0.055);
+          tone(f * 1.5, 0.055, 'triangle', 0.028, f * 1.62, i * 0.055 + 0.015);
+        }
+      },
       playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 700); },
       playBumper: function (combo) {
         var f = PENTA[Math.min(PENTA.length - 1, Math.max(0, (combo || 1) - 1))];
