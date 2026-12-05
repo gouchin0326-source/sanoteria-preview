@@ -342,7 +342,7 @@
     // 2) 外周電飾（チャンスタイム中は流れ星チェイス！）
     drawChasingBulbs(ctx, projFn, nowT, theme, questActive, chanceActive);
 
-    // 3) ★二層真鍮クロスランプ（左奥→上空横断→右の流れ星レールへ直結！）
+    // 3) ★二層真鍮クロスランプ（落ち影＋クローム二重ワイヤーレール）
     var crossPts = projPts(projFn, [
       [-9.0, 0.45, -17.6], [-6.4, 2.2, -23.5], [-0.5, 3.4, -27.2],
       [5.4, 2.2, -23.5], [8.2, 0.75, -17.8]
@@ -350,23 +350,22 @@
     if (crossPts.length >= 4) {
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // 盤面への落ち影
+      ctx.save(); ctx.translate(4, 10);
       poly(ctx, crossPts, false);
-      ctx.strokeStyle = tb.crossRamp.flash > 0 ? 'rgba(128, 248, 255, 0.88)' : 'rgba(110, 232, 255, 0.38)';
-      ctx.lineWidth = Math.max(5.5, crossPts[0].s * 0.85);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.lineWidth = Math.max(7, crossPts[0].s * 1.05); ctx.stroke();
+      ctx.restore();
+      // 外側発光＆金属チューブ
       poly(ctx, crossPts, false);
-      ctx.strokeStyle = '#e8fbff';
-      ctx.lineWidth = Math.max(1.8, crossPts[0].s * 0.22);
-      ctx.stroke();
-      var crEnt = crossPts[0];
-      ctx.fillStyle = '#7af4ff';
-      ctx.font = '900 ' + Math.max(8, Math.round(crEnt.s * 0.70)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('✦ランプ', crEnt.x, crEnt.y + crEnt.s * 1.15);
+      ctx.strokeStyle = tb.crossRamp.flash > 0 ? 'rgba(128, 248, 255, 0.92)' : 'rgba(92, 224, 255, 0.45)';
+      ctx.lineWidth = Math.max(6, crossPts[0].s * 0.92); ctx.stroke();
+      poly(ctx, crossPts, false);
+      ctx.strokeStyle = '#dffaff'; ctx.lineWidth = Math.max(2.0, crossPts[0].s * 0.25); ctx.stroke();
       ctx.restore();
     }
 
-    // 4) 右上クローム「流れ星レール」
+    // 4) 右上クローム「流れ星レール」（落ち影＋真鍮レール）
     var rampPts = projPts(projFn, [
       [8.4, 0.4, -14.0], [9.2, 0.7, -18.5], [8.2, 0.9, -22.2],
       [5.8, 0.9, -23.8], [3.1, 0.75, -18.5], [2.4, 0.55, -13.5]
@@ -374,39 +373,43 @@
     if (rampPts.length >= 4) {
       ctx.save();
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.save(); ctx.translate(3, 7);
       poly(ctx, rampPts, false);
-      ctx.strokeStyle = (questActive || chanceActive) ? 'rgba(255, 232, 92, 0.70)' : 'rgba(255, 212, 102, 0.44)';
-      ctx.lineWidth = Math.max(5, rampPts[0].s * 0.85); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.lineWidth = Math.max(6, rampPts[0].s * 0.95); ctx.stroke();
+      ctx.restore();
       poly(ctx, rampPts, false);
-      ctx.strokeStyle = '#fff5cc'; ctx.lineWidth = Math.max(1.8, rampPts[0].s * 0.24); ctx.stroke();
-      var spEnt = rampPts[1];
-      ctx.fillStyle = '#ffe875';
-      ctx.font = '900 ' + Math.max(8, Math.round(spEnt.s * 0.72)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('★流れ星', spEnt.x, spEnt.y - spEnt.s * 0.55);
+      ctx.strokeStyle = (questActive || chanceActive) ? 'rgba(255, 232, 92, 0.78)' : 'rgba(240, 194, 78, 0.52)';
+      ctx.lineWidth = Math.max(5.5, rampPts[0].s * 0.85); ctx.stroke();
+      poly(ctx, rampPts, false);
+      ctx.strokeStyle = '#fff6cc'; ctx.lineWidth = Math.max(1.8, rampPts[0].s * 0.24); ctx.stroke();
       ctx.restore();
     }
 
-    // 5) ★左レーン物理スピナー（星車輪）
+    // 5) ★左レーン物理スピナー（真鍮の回転ブレード＋金属ブラケット）
     var spn = tb.spinner;
     var spnP = projFn(spn.x, 0.5, spn.z);
     if (spnP) {
-      var sw = Math.max(14, spnP.s * 1.85);
-      var sh = Math.max(4, Math.abs(Math.cos(spn.angle || 0)) * sw * 0.55 + 3);
+      var sw = Math.max(16, spnP.s * 2.0);
+      var sh = Math.max(4.5, Math.abs(Math.cos(spn.angle || 0)) * sw * 0.56 + 3.5);
       ctx.save();
       ctx.translate(spnP.x, spnP.y);
-      ctx.fillStyle = spn.flash > 0 ? '#ffffff' : '#ffe066';
-      ctx.strokeStyle = '#66f4ff';
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.roundRect(-sw * 0.5 + 2, -sh * 0.5 + 4, sw, sh, 3); ctx.fill();
+      var spG = ctx.createLinearGradient(0, -sh * 0.5, 0, sh * 0.5);
+      spG.addColorStop(0, spn.flash > 0 ? '#ffffff' : '#fff4b8');
+      spG.addColorStop(0.5, '#e8b038');
+      spG.addColorStop(1, '#7a4f0a');
+      ctx.fillStyle = spG;
+      ctx.strokeStyle = '#ffe999'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.roundRect(-sw * 0.5, -sh * 0.5, sw, sh, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(160, 242, 255, 0.85)';
-      ctx.font = '800 ' + Math.max(8, Math.round(spnP.s * 0.56)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('星車輪', 0, sw * 0.72);
+      // 左右の真鍮支柱リベット
+      ctx.fillStyle = '#ffe278';
+      ctx.beginPath(); ctx.arc(-sw * 0.56, 0, 2.8, 0, Math.PI * 2); ctx.arc(sw * 0.56, 0, 2.8, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // 6) ★月光の磁石ロック（盤面最上部）
+    // 6) ★月光の磁石ロック（立体コイル＆エネルギーリング）
     var mag = tb.magnet;
     var magP = projFn(mag.x, 0.35, mag.z);
     if (magP) {
@@ -414,51 +417,69 @@
       var mPulse = 0.5 + 0.5 * Math.sin(nowT * (mag.holdTimer > 0 ? 24 : 5));
       ctx.save();
       if (mag.armed || mag.holdTimer > 0) {
-        ctx.beginPath(); ctx.arc(magP.x, magP.y, mr * (1.2 + mPulse * 0.35), 0, Math.PI * 2);
-        ctx.strokeStyle = mag.holdTimer > 0 ? 'rgba(255, 240, 100, 0.9)' : 'rgba(110, 242, 255, 0.55)';
+        ctx.beginPath(); ctx.arc(magP.x, magP.y, mr * (1.22 + mPulse * 0.32), 0, Math.PI * 2);
+        ctx.strokeStyle = mag.holdTimer > 0 ? 'rgba(255, 240, 100, 0.92)' : 'rgba(110, 242, 255, 0.55)';
         ctx.lineWidth = mag.holdTimer > 0 ? 3.2 : 1.8; ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(magP.x, magP.y, mr * 0.85, 0, Math.PI * 2);
-      ctx.fillStyle = mag.holdTimer > 0 ? '#ffe566' : (mag.armed ? '#143264' : '#0b1630');
-      ctx.fill();
-      ctx.strokeStyle = mag.armed ? '#7af4ff' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; ctx.stroke();
+      var mgG = ctx.createRadialGradient(magP.x - mr * 0.25, magP.y - mr * 0.25, 1, magP.x, magP.y, mr * 0.9);
+      mgG.addColorStop(0, mag.holdTimer > 0 ? '#fffbe0' : (mag.armed ? '#8cf8ff' : '#2a3d60'));
+      mgG.addColorStop(0.55, mag.holdTimer > 0 ? '#f0b828' : (mag.armed ? '#1a4c8a' : '#0f1c36'));
+      mgG.addColorStop(1, '#081020');
+      ctx.beginPath(); ctx.arc(magP.x, magP.y, mr * 0.88, 0, Math.PI * 2);
+      ctx.fillStyle = mgG; ctx.fill();
+      ctx.strokeStyle = mag.armed ? '#ffe288' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = mag.holdTimer > 0 ? '#331c00' : (mag.armed ? '#d8f8ff' : 'rgba(255,255,255,0.35)');
-      ctx.font = '900 ' + Math.max(8, Math.round(mr * 0.65)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.fillText(mag.holdTimer > 0 ? 'HOLD' : '磁石', magP.x, magP.y + 0.5);
+      ctx.fillStyle = mag.holdTimer > 0 ? '#3a1c00' : (mag.armed ? '#ffffff' : 'rgba(255,255,255,0.35)');
+      ctx.font = '900 ' + Math.max(8, Math.round(mr * 0.62)) + 'px system-ui, sans-serif';
+      ctx.fillText('✦', magP.x, magP.y + 0.5);
       ctx.restore();
     }
 
-    // 7) 左壁 3連ゴールドターゲット
+    // 7) 左壁 3連ゴールドターゲット（立体ベベル）
     for (var dt = 0; dt < tb.dropTargets.length; dt++) {
       var trg = tb.dropTargets[dt], tp = projFn(trg.x, 0.35, trg.z);
       if (!tp) continue;
-      var tw = Math.max(6, tp.s * 0.65), th = Math.max(12, tp.s * 1.45);
-      ctx.fillStyle = trg.down ? 'rgba(40, 62, 95, 0.55)' : (trg.flash > 0 ? '#ffffff' : theme.gold);
-      ctx.strokeStyle = trg.down ? 'rgba(130, 190, 255, 0.4)' : '#fff6c2'; ctx.lineWidth = 1.6;
+      var tw = Math.max(6.5, tp.s * 0.68), th = Math.max(13, tp.s * 1.48);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.roundRect(tp.x - tw * 0.5 + 2, tp.y - th * 0.5 + 3, tw, th, 3); ctx.fill();
+      ctx.fillStyle = trg.down ? 'rgba(30, 48, 78, 0.55)' : (trg.flash > 0 ? '#ffffff' : theme.gold);
+      ctx.strokeStyle = trg.down ? 'rgba(130, 190, 255, 0.35)' : '#fff6c2'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.roundRect(tp.x - tw * 0.5, tp.y - th * 0.5, tw, th, 3); ctx.fill(); ctx.stroke();
     }
 
-    // 8) 星の鍵穴（★1 / ★2）
+    // 8) 星の鍵穴（★1 / ★2：立体金属ベゼル＆落ち影・余計な日本語ラベルなし）
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (var ci = 0; ci < tb.keyholes.length; ci++) {
       var kh = tb.keyholes[ci], cp = projFn(kh.x, 0.32, kh.z);
       if (!cp) continue;
       var cr = Math.max(10, cp.s * kh.r * 0.92);
-      ctx.beginPath(); ctx.arc(cp.x, cp.y, cr * 1.22, 0, Math.PI * 2);
-      ctx.fillStyle = kh.flash > 0 ? 'rgba(255, 245, 160, 0.95)' : (kh.opens >= 2 ? 'rgba(255, 112, 184, 0.35)' : 'rgba(255, 212, 82, 0.28)');
-      ctx.fill();
-      ctx.beginPath(); ctx.arc(cp.x, cp.y, cr, 0, Math.PI * 2);
-      ctx.fillStyle = kh.flash > 0 ? '#fff6a0' : (kh.opens >= 2 ? '#4d0e28' : '#102448'); ctx.fill();
-      ctx.strokeStyle = kh.opens >= 2 ? '#ff7ab8' : theme.gold; ctx.lineWidth = kh.flash > 0 ? 3.2 : 2.1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cp.x + 2, cp.y + 4, cr * 1.15, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fill();
+      var bezel = ctx.createLinearGradient(cp.x, cp.y - cr, cp.x, cp.y + cr);
+      bezel.addColorStop(0, '#fff2b0'); bezel.addColorStop(0.5, kh.opens >= 2 ? '#e65896' : '#d69d34'); bezel.addColorStop(1, '#4a2a06');
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, cr * 1.16, 0, Math.PI * 2);
+      ctx.fillStyle = kh.flash > 0 ? '#ffffff' : bezel; ctx.fill();
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, cr * 0.92, 0, Math.PI * 2);
+      ctx.fillStyle = kh.flash > 0 ? '#fff6a0' : (kh.opens >= 2 ? '#3d0a20' : '#0b1b3a'); ctx.fill();
       ctx.fillStyle = kh.flash > 0 ? '#1d1000' : (kh.opens >= 2 ? '#ffd2e6' : '#ffe885');
-      ctx.font = '900 ' + Math.round(cr * 0.95) + 'px system-ui, sans-serif';
+      ctx.font = '900 ' + Math.round(cr * 0.92) + 'px system-ui, sans-serif';
       ctx.fillText('★' + kh.opens, cp.x, cp.y + 0.5);
-      ctx.fillStyle = 'rgba(255, 240, 175, 0.85)';
-      ctx.font = '800 ' + Math.max(8, Math.round(cp.s * 0.58)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.fillText(kh.opens >= 2 ? '2回開放' : '星の鍵穴', cp.x, cp.y + cr * 1.62);
     }
     ctx.restore();
+
+    // 8b) 玉がプランジャーレーン待機中なら右下に分かりやすい発射プロンプトを表示
+    if (rs.ballInLane) {
+      var plP = projFn(10.62, 0.5, 16.5);
+      if (plP) {
+        var ppPulse = 0.55 + 0.45 * Math.sin(nowT * 7.0);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255, 238, 130, ' + ppPulse.toFixed(2) + ')';
+        ctx.font = '900 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.fillText('▲ TAPで発射', Math.min(w - 48, plP.x), plP.y - 26);
+        ctx.restore();
+      }
+    }
 
     // 9) 月の工房（クリスタルドーム＋物理シーソー＋回転する星の歯車＆5本仕切りピン＋バネ減衰の月の扉）
     var ws = tb.workshop;

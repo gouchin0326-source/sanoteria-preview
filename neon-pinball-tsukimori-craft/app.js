@@ -142,7 +142,9 @@
     pinball.resetGame();
     setScreenMode('play');
     syncHUD();
-    showBanner('1号台：月時計の工房', '鍵穴・星車輪・クロスランプ → 月の扉 → 祭壇点灯でお宝GET！', 1.5, false);
+    hideBanner();
+    // 1球目を即座に気持ちよく自動発射して「すぐ始まる！」体験にする
+    pendingLaunch = true;
   }
 
   function stopFaceCam() {
@@ -233,15 +235,23 @@
     if (banner.classList.contains('clickable') && pinball.state.gameOver) startPlay();
   });
 
-  // ポインター＆キーボード入力
+  // ポインター＆キーボード入力（玉がレーン待機中はどこをタップしても発射！）
   function onPointerDown(e) {
     if (screenMode !== 'play' || e.target.closest('button,.settings-modal,.banner.clickable')) return;
     ensureAudio();
     var rect = glCanvas.getBoundingClientRect();
     var rx = (e.clientX - rect.left) / Math.max(1, rect.width);
     var ry = (e.clientY - rect.top) / Math.max(1, rect.height);
-    var isPlunger = pinball.state.balls.some(function (b) { return b.inLane; }) && rx > 0.78 && ry > 0.55;
-    activePointers.set(e.pointerId, { side: rx < 0.5 ? 'left' : 'right', plunger: isPlunger });
+    var inLane = pinball.state.balls.some(function (b) { return b.inLane; });
+    if (inLane) {
+      if (rx > 0.72 && ry > 0.50) {
+        activePointers.set(e.pointerId, { side: 'right', plunger: true });
+      } else {
+        pendingLaunch = true;
+      }
+      return;
+    }
+    activePointers.set(e.pointerId, { side: rx < 0.5 ? 'left' : 'right', plunger: false });
   }
   function onPointerUp(e) { activePointers.delete(e.pointerId); }
   window.addEventListener('pointerdown', onPointerDown);

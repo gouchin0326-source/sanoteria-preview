@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "A+",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (Band A+: 0 KB Images, Real Physics Gimmicks, Chance Time & Treasure Shelf)",
-  "totalBytes": 195892,
+  "totalBytes": 198293,
   "imageBytes": 0,
   "files": [
     {
@@ -12,8 +12,8 @@
     },
     {
       "path": "app.js",
-      "bytes": 19522,
-      "sha256": "9d07d43cb3bdbf2c848728ee66afa3bc56523363149a11532438161c6f3fa964"
+      "bytes": 19754,
+      "sha256": "6f45c9bafe37a8e0ad61e1da9058cae275c111d16f682a0d25fffe7998feca03"
     },
     {
       "path": "budget.json",
@@ -47,8 +47,8 @@
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 22580,
-      "sha256": "4e3e5d00bd76aad807414899e7910b85f92fe2185c80ae1a0aab5a8b552f3972"
+      "bytes": 23597,
+      "sha256": "e55891dcd4aa2bca75f93c1ca7c2ffce624a1d1980ff63d448700b1a66fe2052"
     },
     {
       "path": "gl/pinball_renderer.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "gl/table_art_clockwork.js",
-      "bytes": 32301,
-      "sha256": "305bbd3b17427891ccbcc1f148cac114357b37469c45dcc920d2919e785113d0"
+      "bytes": 33453,
+      "sha256": "3de45e8a54dfd6bb9821b1f133c51f54dddfed098864da5dbfd66f50a5993f9c"
     },
     {
       "path": "gl/fx_overlay.js",
