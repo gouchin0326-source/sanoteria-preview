@@ -19,6 +19,9 @@
       vsWins: 0,
       perfectFlips: 0,
       endingSeen: false,
+      totalShards: 0,
+      altarHits: 0,
+      items: {},
       settings: {
         sound: true,
         nodFlip: true,
@@ -38,13 +41,16 @@
     function load() {
       var st = getStorage();
       var base = defaultSave();
-      if (!st) return Object.assign(base, mem, { settings: Object.assign(base.settings, mem.settings || {}) });
+      if (!st) return Object.assign(base, mem, { items: Object.assign({}, mem.items || {}), settings: Object.assign(base.settings, mem.settings || {}) });
       try {
         var raw = st.getItem(SAVE_KEY);
         if (!raw) return base;
         var parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return base;
-        mem = Object.assign(base, parsed, { settings: Object.assign(base.settings, parsed.settings || {}) });
+        mem = Object.assign(base, parsed, {
+          items: Object.assign({}, parsed.items || {}),
+          settings: Object.assign(base.settings, parsed.settings || {})
+        });
         return mem;
       } catch (_) {
         return base;
@@ -52,7 +58,10 @@
     }
     function save(data) {
       var base = defaultSave();
-      mem = Object.assign(base, data || {}, { settings: Object.assign(base.settings, (data && data.settings) || {}) });
+      mem = Object.assign(base, data || {}, {
+        items: Object.assign({}, (data && data.items) || {}),
+        settings: Object.assign(base.settings, (data && data.settings) || {})
+      });
       var st = getStorage();
       if (st) {
         try { st.setItem(SAVE_KEY, JSON.stringify(mem)); } catch (_) {}
@@ -69,7 +78,7 @@
     }
     function hasContinue(data) {
       var d = data || load();
-      return !!(d.storyStage > 0 || d.clearedCount > 0 || d.highScore > 0);
+      return !!(d.storyStage > 0 || d.clearedCount > 0 || d.highScore > 0 || (d.totalShards || 0) > 0);
     }
     return { load: load, save: save, clear: clear, hasContinue: hasContinue, defaultSave: defaultSave };
   }
@@ -488,15 +497,67 @@
     { id: 'yakumo', desc: '満月を失う悲しみを恐れて日食を起こした月王。3つに割れた冠の奥に光る核が弱点！', quotes: ['欠けてもなお光を繋ぐというのか……見せてみよ。', '24の月輪が揃うとき、夜空の時計は再び動き出す。'] }
   ];
 
+  // ===== レアアイテム図鑑（コモン / レア / スーパーレア / 月の秘宝） =====
+  var TREASURE_ITEMS = [
+    { id: 'rabbit_bell',    name: '月うさぎの鈴',     rarity: 'common', label: 'コモン',       col: '#9fe2ff', icon: '🔔' },
+    { id: 'stardust_jar',   name: '星くずの小瓶',     rarity: 'common', label: 'コモン',       col: '#9fe2ff', icon: '✦' },
+    { id: 'brass_gear',     name: '真鍮の歯車',       rarity: 'common', label: 'コモン',       col: '#9fe2ff', icon: '⚙' },
+    { id: 'crescent_mark',  name: '三日月のしおり',   rarity: 'common', label: 'コモン',       col: '#9fe2ff', icon: '☽' },
+    { id: 'meteor_feather', name: '流れ星の羽根',     rarity: 'rare',   label: 'レア',         col: '#7affc8', icon: '🪶' },
+    { id: 'silver_watch',   name: '銀色の懐中時計',   rarity: 'rare',   label: 'レア',         col: '#7affc8', icon: '⏱' },
+    { id: 'firefly_lamp',   name: 'ホタルのランタン', rarity: 'rare',   label: 'レア',         col: '#7affc8', icon: '🏮' },
+    { id: 'moon_compass',   name: '月光のコンパス',   rarity: 'rare',   label: 'レア',         col: '#7affc8', icon: '🧭' },
+    { id: 'star_orrery',    name: '星詠みの天球儀',   rarity: 'sr',     label: 'スーパーレア', col: '#ffd866', icon: '🪐' },
+    { id: 'ice_crystal',    name: '氷風の結晶',       rarity: 'sr',     label: 'スーパーレア', col: '#ffd866', icon: '❄' },
+    { id: 'gold_quill',     name: '黄金の羽根ペン',   rarity: 'sr',     label: 'スーパーレア', col: '#ffd866', icon: '✒' },
+    { id: 'master_goggles', name: '師匠のゴーグル',   rarity: 'relic',  label: '月の秘宝',     col: '#ff82c8', icon: '🥽' }
+  ];
+
+  function getItemById(id) {
+    for (var i = 0; i < TREASURE_ITEMS.length; i++) if (TREASURE_ITEMS[i].id === id) return TREASURE_ITEMS[i];
+    return TREASURE_ITEMS[0];
+  }
+
+  function registerItems(saveData, itemList) {
+    if (!saveData) return [];
+    if (!saveData.items || typeof saveData.items !== 'object') saveData.items = {};
+    var newlyAdded = [];
+    var arr = itemList || [];
+    for (var i = 0; i < arr.length; i++) {
+      var id = typeof arr[i] === 'string' ? arr[i] : (arr[i] && arr[i].id);
+      if (!id) continue;
+      var prev = saveData.items[id] || 0;
+      saveData.items[id] = prev + 1;
+      if (prev === 0) newlyAdded.push(id);
+    }
+    return newlyAdded;
+  }
+
+  function getCollectionStats(saveData) {
+    var ownedMap = (saveData && saveData.items) || {};
+    var owned = 0;
+    var relicCount = 0;
+    for (var i = 0; i < TREASURE_ITEMS.length; i++) {
+      var it = TREASURE_ITEMS[i];
+      if ((ownedMap[it.id] || 0) > 0) {
+        owned++;
+        if (it.rarity === 'relic') relicCount++;
+      }
+    }
+    var total = TREASURE_ITEMS.length;
+    return { owned: owned, total: total, rate: Math.round((owned / Math.max(1, total)) * 100), relicCount: relicCount };
+  }
+
   function getBadges(saveData) {
     var d = saveData || defaultSave();
+    var col = getCollectionStats(d);
     return [
       { id: 'first',   label: '初クリア',   ok: (d.clearedCount || 0) >= 1 },
       { id: 'vs',      label: 'VS初勝利',   ok: (d.vsWins || 0) >= 1 },
       { id: 'crit',    label: 'ジャスト5回', ok: (d.perfectFlips || 0) >= 5 },
       { id: 'trial',   label: 'TRIAL 5000', ok: (d.trialBest || 0) >= 5000 },
-      { id: 'worlds',  label: '12世界踏破', ok: (d.clearedCount || 0) >= 12 },
-      { id: 'ending',  label: '満月完全制覇', ok: !!d.endingSeen }
+      { id: 'worlds',  label: 'お宝4種収集', ok: col.owned >= 4 || (d.clearedCount || 0) >= 12 },
+      { id: 'ending',  label: '月の秘宝獲得', ok: col.relicCount >= 1 || !!d.endingSeen }
     ];
   }
 
@@ -507,6 +568,8 @@
     var sp = SPEAKERS[item.id] || SPEAKERS.koro;
     var talkTimer = zukanState.talkTimer || 0;
     var talking = talkTimer > 0;
+    var colStats = getCollectionStats(saveData);
+    var ownedMap = (saveData && saveData.items) || {};
 
     ctx.save();
     // 100%不透明な専用ギャラリー背景
@@ -520,13 +583,13 @@
       ctx.fillStyle = 'rgba(200, 240, 255, ' + (0.25 + 0.55 * Math.abs(Math.sin(time * 2 + si))).toFixed(2) + ')';
       ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
     }
-    var sc = Math.max(0.95, Math.min(1.45, Math.min(w, h) / 360));
-    var cy = h * 0.36;
-    var spG = ctx.createRadialGradient(w * 0.5, cy, 12, w * 0.5, cy, 150 * sc);
+    var sc = Math.max(0.9, Math.min(1.38, Math.min(w, h) / 370));
+    var cy = h * 0.31;
+    var spG = ctx.createRadialGradient(w * 0.5, cy, 12, w * 0.5, cy, 145 * sc);
     spG.addColorStop(0, sp.col + '42'); spG.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spG; ctx.beginPath(); ctx.arc(w * 0.5, cy, 150 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = spG; ctx.beginPath(); ctx.arc(w * 0.5, cy, 145 * sc, 0, Math.PI * 2); ctx.fill();
 
-    // キャラを大きく中央描画（3Dコロはタップで「8コマとことこ歩き・背面・ズサーッ・お返し・360°スピン」切替！）
+    // キャラを大きく中央描画
     var koroPoseSeq = ['walk', 0, 14, 2, 3, 'spin'];
     var koroPoseLabels = ['8コマとことこ歩き!', '正面', '背面・三日月尻尾', 'ズサーッ!', 'お返し!!', '360°必殺スピン'];
     var curStyle = (PortraitsMod && PortraitsMod.getKoroStyle) ? PortraitsMod.getKoroStyle() : '3d';
@@ -541,32 +604,68 @@
     var zHint = isKoro3D
       ? ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで切替 (' + koroPoseLabels[(zukanState.quoteIdx || 0) % koroPoseLabels.length] + ')')
       : ('月図鑑  ' + (idx + 1) + ' / ' + ZUKAN_CAST.length + '   ·   タップで喋る！');
-    ctx.fillText(zHint, w * 0.5, Math.max(36, h * 0.08));
+    ctx.fillText(zHint, w * 0.5, Math.max(32, h * 0.065));
 
-    // プロフィール＆セリフカード
-    var boxW = Math.min(w - 28, 460), boxH = 176;
-    var boxX = (w - boxW) * 0.5, boxY = h - boxH - Math.max(82, h * 0.13);
+    // プロフィール＆セリフ＋お宝コレクション収集率カード
+    var boxW = Math.min(w - 28, 460), boxH = 228;
+    var boxX = (w - boxW) * 0.5, boxY = h - boxH - Math.max(78, h * 0.115);
     roundRect(ctx, boxX, boxY, boxW, boxH, 18);
     ctx.fillStyle = 'rgba(8, 16, 40, 0.94)'; ctx.fill();
     ctx.strokeStyle = sp.col; ctx.lineWidth = 1.6; ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = sp.col;
-    ctx.font = '900 17px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-    ctx.fillText(sp.name + '  —  ' + sp.badge, w * 0.5, boxY + 28);
+    ctx.font = '900 16px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    ctx.fillText(sp.name + '  —  ' + sp.badge, w * 0.5, boxY + 24);
 
     var textShow = talking ? ('「' + item.quotes[(zukanState.quoteIdx || 0) % item.quotes.length] + '」') : item.desc;
     ctx.fillStyle = talking ? '#ffe999' : '#e6f6ff';
-    ctx.font = '700 13px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    ctx.font = '700 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
     var lines = wrapLines(ctx, textShow, boxW - 32);
-    for (var li = 0; li < lines.length; li++) ctx.fillText(lines[li], w * 0.5, boxY + 54 + li * 20);
+    for (var li = 0; li < Math.min(2, lines.length); li++) ctx.fillText(lines[li], w * 0.5, boxY + 46 + li * 18);
+
+    // お宝コレクション収集率バー＆12種ドット
+    var colY = boxY + 86;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffe588';
+    ctx.font = '900 11px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    ctx.fillText('✦ 月のお宝コレクション  ' + colStats.owned + ' / ' + colStats.total + ' (' + colStats.rate + '%)', boxX + 14, colY);
+    var slotW = (boxW - 28 - 11 * 4) / 12;
+    for (var ti = 0; ti < TREASURE_ITEMS.length; ti++) {
+      var tr = TREASURE_ITEMS[ti];
+      var hasIt = (ownedMap[tr.id] || 0) > 0;
+      var tx = boxX + 14 + ti * (slotW + 4);
+      var ty = colY + 8;
+      roundRect(ctx, tx, ty, slotW, 24, 6);
+      ctx.fillStyle = hasIt ? (tr.col + '36') : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.strokeStyle = hasIt ? tr.col : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = hasIt ? 1.4 : 0.9;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = hasIt ? '#ffffff' : 'rgba(255,255,255,0.28)';
+      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.fillText(hasIt ? tr.icon : '?', tx + slotW * 0.5, ty + 16);
+    }
+    // 最新の所持アイテム名またはヒント
+    var latestName = '宝箱を開けてレアなお宝を集めよう！';
+    for (var ln = TREASURE_ITEMS.length - 1; ln >= 0; ln--) {
+      if ((ownedMap[TREASURE_ITEMS[ln].id] || 0) > 0) {
+        latestName = '獲得済み最高ランク：' + TREASURE_ITEMS[ln].icon + ' ' + TREASURE_ITEMS[ln].name + ' [' + TREASURE_ITEMS[ln].label + ']';
+        break;
+      }
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#bfe8ff';
+    ctx.font = '700 10.5px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+    ctx.fillText(latestName, w * 0.5, colY + 46);
 
     // 実績バッジ6種
     var badges = getBadges(saveData);
     var bw = (boxW - 36) / 3;
     for (var bi = 0; bi < badges.length; bi++) {
       var bx = boxX + 12 + (bi % 3) * (bw + 6);
-      var by = boxY + 106 + Math.floor(bi / 3) * 30;
+      var by = boxY + 158 + Math.floor(bi / 3) * 30;
       roundRect(ctx, bx, by, bw, 24, 8);
       ctx.fillStyle = badges[bi].ok ? 'rgba(255, 224, 110, 0.22)' : 'rgba(255, 255, 255, 0.06)';
       ctx.fill();
@@ -584,6 +683,10 @@
     SPEAKERS: SPEAKERS,
     SCENES: SCENES,
     ZUKAN_CAST: ZUKAN_CAST,
+    TREASURE_ITEMS: TREASURE_ITEMS,
+    getItemById: getItemById,
+    registerItems: registerItems,
+    getCollectionStats: getCollectionStats,
     getBadges: getBadges,
     getSceneForStage: getSceneForStage,
     createSaveStore: createSaveStore,

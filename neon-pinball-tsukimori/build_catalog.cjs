@@ -24,7 +24,7 @@ function build() {
     totalBytes += buf.length;
     return { path: rel, bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
   });
-  return { app: 'neon-pinball-tsukimori', band: 'B', title: 'TSUKIMORI GRAND WING (Band B: Hanemono x Medal Pinball, 3 Ornate Cabinets, PC-Baked 8-Frame 3D Koro)', totalBytes, files };
+  return { app: 'neon-pinball-tsukimori', band: 'B', title: 'TSUKIMORI MOON GATE (Band B: Physics Workshop Pinball, 3-Tier Treasure Shelf, Chance Time & Rare Item Zukan)', totalBytes, files };
 }
 
 const budget = JSON.parse(fs.readFileSync(path.join(ROOT, 'budget.json'), 'utf8'));

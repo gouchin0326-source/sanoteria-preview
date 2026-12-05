@@ -65,15 +65,76 @@
       { id: 2, label: 'N', x:  2.4, z: -23.6, r: 1.15, lit: false, cd: 0, flash: 0 }
     ];
 
-    // 羽根モノ × メダルピンボール中核ステート（1玉勝負・チャッカー→大羽根開放→役物SP/ノーマル→回転体V入賞→3R/7R/16Rルーレット→メダル大噴火！）
-    var hanemono = {
+    // 決定論テスト対応RNG（setSeed未指定時は通常のMath.randomを使用）
+    var rngState = null;
+    function setSeed(seed) {
+      if (seed === null || seed === undefined) { rngState = null; return; }
+      rngState = (seed >>> 0) || 1;
+    }
+    function rand() {
+      if (rngState === null) return Math.random();
+      rngState = (rngState + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(rngState ^ (rngState >>> 15), 1 | rngState);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+
+    // レアアイテム表（core/save_story.js とID同期）
+    var ITEM_POOLS = {
+      common: [
+        { id: 'rabbit_bell', name: '月うさぎの鈴', rarity: 'common', label: 'コモン', icon: '🔔' },
+        { id: 'stardust_jar', name: '星くずの小瓶', rarity: 'common', label: 'コモン', icon: '✦' },
+        { id: 'brass_gear', name: '真鍮の歯車', rarity: 'common', label: 'コモン', icon: '⚙' },
+        { id: 'crescent_mark', name: '三日月のしおり', rarity: 'common', label: 'コモン', icon: '☽' }
+      ],
+      rare: [
+        { id: 'meteor_feather', name: '流れ星の羽根', rarity: 'rare', label: 'レア', icon: '🪶' },
+        { id: 'silver_watch', name: '銀色の懐中時計', rarity: 'rare', label: 'レア', icon: '⏱' },
+        { id: 'firefly_lamp', name: 'ホタルのランタン', rarity: 'rare', label: 'レア', icon: '🏮' },
+        { id: 'moon_compass', name: '月光のコンパス', rarity: 'rare', label: 'レア', icon: '🧭' }
+      ],
+      sr: [
+        { id: 'star_orrery', name: '星詠みの天球儀', rarity: 'sr', label: 'スーパーレア', icon: '🪐' },
+        { id: 'ice_crystal', name: '氷風の結晶', rarity: 'sr', label: 'スーパーレア', icon: '❄' },
+        { id: 'gold_quill', name: '黄金の羽根ペン', rarity: 'sr', label: 'スーパーレア', icon: '✒' }
+      ],
+      relic: [
+        { id: 'master_goggles', name: '師匠のゴーグル', rarity: 'relic', label: '月の秘宝', icon: '🥽' }
+      ]
+    };
+
+    function pickFrom(pool) {
+      return pool[Math.floor(rand() * pool.length) % pool.length];
+    }
+
+    function rollTreasureItems(grade) {
+      var list = [];
+      if (grade === 'gold') {
+        // 金の宝箱：3個（スーパーレア以上確定＋月の秘宝チャンス！）
+        list.push(rand() < 0.38 ? pickFrom(ITEM_POOLS.relic) : pickFrom(ITEM_POOLS.sr));
+        list.push(pickFrom(ITEM_POOLS.sr));
+        list.push(pickFrom(ITEM_POOLS.rare));
+      } else if (grade === 'silver') {
+        // 銀の宝箱：2個（レア確定＋スーパーレアチャンス）
+        list.push(rand() < 0.28 ? pickFrom(ITEM_POOLS.sr) : pickFrom(ITEM_POOLS.rare));
+        list.push(pickFrom(ITEM_POOLS.common));
+      } else {
+        // 銅の宝箱：1個（コモン中心・まれにレア）
+        list.push(rand() < 0.25 ? pickFrom(ITEM_POOLS.rare) : pickFrom(ITEM_POOLS.common));
+      }
+      return list;
+    }
+
+    // 月の扉ギミック中核ステート（星の鍵穴→バネ減衰の月の扉→物理シーソー＆回転する星の歯車→月の祭壇→3段宝箱棚＆チャンスタイム！）
+    var moonGate = {
       enabled: true,
-      cabinetTheme: 0, // 0:月時計・真鍮 / 1:王道ゴールド筐体 / 2:からくり魔法陣
-      medals: 0,
-      jackpotPool: 1500,
-      vHits: 0,
-      spBoost: false,
-      chackers: [
+      cabinetTheme: 0, // 0:月時計・真鍮 / 1:星祭りの金時計 / 2:からくり魔法陣
+      shards: 0,
+      relicPool: 1500,
+      altarHits: 0,
+      starRailBoost: false,
+      nearMissBoost: 0, // 惜しかったときの次回扉開放延長秒数
+      keyholes: [
         { id: 'L1', x: -8.2, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
         { id: 'R1', x:  6.4, z: -15.4, r: 1.38, opens: 1, cd: 0, flash: 0 },
         { id: 'T2', x: PLAY_CX, z: -23.4, r: 1.48, opens: 2, cd: 0, flash: 0 }
@@ -83,40 +144,71 @@
         { id: 1, x: -11.4, z: -5.4, r: 1.05, down: false, flash: 0 },
         { id: 2, x: -11.4, z: -2.0, r: 1.05, down: false, flash: 0 }
       ],
-      wings: {
-        angle: 0,        // 0=閉, 1=全開
+      doors: {
+        angle: 0,        // 0=閉, 1=全開（バネ減衰で物理駆動）
+        angleVel: 0,
+        targetAngle: 0,
         openTimer: 0,
         openQueue: 0,
         pauseTimer: 0
       },
-      yakumono: {
-        phase: 'idle',   // 'idle' | 'normal_bridge' | 'sp_chute' | 'vdisk' | 'bonus_score'
+      workshop: {
+        phase: 'idle',   // 'idle' | 'seesaw' | 'star_rail' | 'gear' | 'quest_step'
         t: 0,
-        dur: 0,
-        bridgeAngle: 0,
-        diskAngle: 0,
+        settleT: 0,
+        seesawAngle: 0,
+        seesawAngVel: 0,
+        gearAngle: 0,
+        gearVel: 1.85,
         ballId: null,
+        wx: PLAY_CX,
+        wz: -13.6,
+        wvx: 0,
+        wvz: 0,
         ballPos: null,
-        vReach: false,
-        vWin: false,
+        altarNear: false,
+        altarDist: 99,
+        fromStarRail: false,
         hbTick: 0
       },
-      roulette: {
+      treasureShelf: {
         active: false,
-        locked: false,
-        angle: 0,
-        vel: 0,
+        phase: 'idle',   // 'idle' | 'rolling' | 'hold' | 'upgrade' | 'reveal'
+        bx: 0,           // 棚上の玉X（-5.2..+5.2：銅[-5.2,-1.7] / 銀[-1.7,1.7] / 金[1.7,5.2]）
+        bvx: 0,
+        by: 0,
+        grade: 'bronze', // 'bronze' | 'silver' | 'gold'
+        upgradedFrom: null,
         timer: 0,
-        lockTimer: 0,
-        lastSlice: -1,
-        result: 7
+        holdTimer: 0,
+        upgradeTimer: 0,
+        revealTimer: 0,
+        rimWobble: false,
+        rimWobbleTime: 0,
+        lastZone: -1,
+        items: [],
+        shardBonus: 0
       },
-      bonus: {
+      quest: {
         active: false,
-        round: 0,
-        maxRounds: 0,
-        medalsEarned: 0,
-        roundTimer: 0
+        step: 0,
+        maxSteps: 0,
+        shardsEarned: 0,
+        grade: 'bronze'
+      },
+      chanceTime: {
+        active: false,
+        timer: 0,
+        maxTimer: 6.5,
+        zoom: 0,
+        targetZoom: 0,
+        focusX: PLAY_CX,
+        focusZ: -6.8,
+        spotlight: 0,
+        cutInSpeaker: null,
+        cutInText: '',
+        cutInTimer: 0,
+        hbTick: 0
       }
     };
 
@@ -216,107 +308,152 @@
       gate: gate,
       cast: cast,
       bricks: bricks,
-      hanemono: hanemono
+      moonGate: moonGate
     };
 
     var ballUid = 1;
     var ABILITY_LIST = ['giant', 'magnet', 'starlight'];
 
-    function awardMedals(amount, x, z, events, big) {
+    function triggerChanceCutIn(speaker, text, dur) {
+      var ct = moonGate.chanceTime;
+      ct.cutInSpeaker = speaker;
+      ct.cutInText = text;
+      ct.cutInTimer = dur || 1.65;
+    }
+
+    function activateChanceTime(fx, fz, speaker, text, events, duration) {
+      var ct = moonGate.chanceTime;
+      var wasActive = ct.active;
+      ct.active = true;
+      ct.maxTimer = duration || 6.5;
+      ct.timer = Math.max(ct.timer, ct.maxTimer);
+      ct.targetZoom = 0.88;
+      ct.focusX = fx;
+      ct.focusZ = fz;
+      ct.spotlight = 1.0;
+      state.slowMo = Math.max(state.slowMo, 0.72);
+      triggerChanceCutIn(speaker || 'koro', text || 'いけっ…！', 1.85);
+      if (!wasActive && events) {
+        events.push({ type: 'chance_start', x: fx, z: fz, speaker: ct.cutInSpeaker, text: ct.cutInText });
+      }
+    }
+
+    function awardShards(amount, x, z, events, big) {
       var n = Math.max(1, Math.round(amount));
-      hanemono.medals += n;
-      hanemono.jackpotPool = Math.min(99999, hanemono.jackpotPool + Math.max(5, Math.round(n * 0.25)));
+      moonGate.shards += n;
+      moonGate.relicPool = Math.min(99999, moonGate.relicPool + Math.max(5, Math.round(n * 0.25)));
       addScore(n * 20);
-      if (events) events.push({ type: 'medal_burst', medals: n, total: hanemono.medals, x: x, z: z, big: !!big });
+      if (events) events.push({ type: 'shard_burst', shards: n, total: moonGate.shards, x: x, z: z, big: !!big });
       return n;
     }
 
-    function triggerWings(opens, events, x, z) {
+    function triggerDoors(opens, events, x, z) {
       var add = Math.max(1, Math.min(3, opens || 1));
-      hanemono.wings.openQueue = Math.min(4, hanemono.wings.openQueue + add);
-      if (hanemono.wings.openTimer <= 0 && hanemono.wings.pauseTimer <= 0) {
-        hanemono.wings.openQueue = Math.max(0, hanemono.wings.openQueue - 1);
-        hanemono.wings.openTimer = 2.65;
-        if (events) events.push({ type: 'wing_open', opens: add, x: x || PLAY_CX, z: z || -14.0 });
+      var extraSec = moonGate.nearMissBoost || 0;
+      moonGate.nearMissBoost = 0;
+      moonGate.doors.openQueue = Math.min(4, moonGate.doors.openQueue + add);
+      if (moonGate.doors.openTimer <= 0 && moonGate.doors.pauseTimer <= 0) {
+        moonGate.doors.openQueue = Math.max(0, moonGate.doors.openQueue - 1);
+        moonGate.doors.openTimer = 2.75 + extraSec;
+        moonGate.doors.angleVel += 4.2; // バネ初速キック
+        if (events) events.push({ type: 'door_open', opens: add, boosted: extraSec > 0, x: x || PLAY_CX, z: z || -14.0 });
       }
-      // チャッカー入賞で安心センターバンパーも回復！
+      // 星の鍵穴ヒットで安心センターバンパーも回復！
       savePost.shield = savePost.maxShield;
       savePost.regenCd = 0;
       savePost.flash = 0.8;
     }
 
-    function enterYakumono(ball, forceSp, events) {
-      if (!hanemono.enabled || hanemono.yakumono.phase !== 'idle' || hanemono.roulette.active) return false;
-      var yk = hanemono.yakumono;
-      yk.ballId = ball.id;
+    function enterWorkshop(ball, forceStarRail, events) {
+      if (!moonGate.enabled || moonGate.workshop.phase !== 'idle' || moonGate.treasureShelf.active) return false;
+      var ws = moonGate.workshop;
+      ws.ballId = ball.id;
+      var enterVx = clamp(ball.vx || 0, -9.0, 9.0);
       ball.vx = 0; ball.vz = 0;
-      ball.x = PLAY_CX; ball.z = -13.6;
-      ball.yakumonoHold = true;
+      ball.workshopHold = true;
       savePost.shield = savePost.maxShield;
       savePost.regenCd = 0;
 
-      // 大当たりラウンド消化中は即ラウンドクリア＆メダル大噴火！
-      if (hanemono.bonus.active) {
-        yk.phase = 'bonus_score';
-        yk.t = 0;
-        yk.dur = 0.55;
-        yk.ballPos = { x: PLAY_CX, z: -12.6 };
-        yk.vReach = false;
+      // ムーンクエスト中はそのまま祭壇へ直通してSTEP達成！
+      if (moonGate.quest.active) {
+        ws.phase = 'quest_step';
+        ws.t = 0;
+        ws.wx = PLAY_CX;
+        ws.wz = -13.2;
+        ws.wvx = 0;
+        ws.wvz = 11.5;
+        ws.ballPos = { x: ws.wx, z: ws.wz };
+        ws.altarNear = false;
         rabbit.mood = 'fever'; rabbit.moodTimer = 1.4; rabbit.hop = 1.0;
-        if (events) events.push({ type: 'yakumono_in', sp: true, bonus: true, x: PLAY_CX, z: -13.6 });
+        if (events) events.push({ type: 'workshop_in', starRail: true, quest: true, x: PLAY_CX, z: -13.6 });
         return true;
       }
 
-      var isSp = !!(forceSp || hanemono.spBoost || Math.random() < 0.34);
-      hanemono.spBoost = false;
-      yk.phase = isSp ? 'sp_chute' : 'normal_bridge';
-      yk.t = 0;
-      yk.dur = isSp ? 0.92 : 1.05;
-      yk.ballPos = { x: isSp ? 2.8 : PLAY_CX, z: -13.6 };
-      yk.vReach = false;
-      yk.vWin = false;
-      yk.hbTick = 0;
-      rabbit.mood = isSp ? 'fever' : 'proud';
+      var isStarRail = !!(forceStarRail || moonGate.starRailBoost);
+      moonGate.starRailBoost = false;
+      ws.fromStarRail = isStarRail;
+      ws.phase = isStarRail ? 'star_rail' : 'seesaw';
+      ws.t = 0;
+      ws.settleT = 0;
+      ws.altarNear = false;
+      ws.altarDist = 99;
+      ws.hbTick = 0;
+      if (isStarRail) {
+        ws.wx = 3.1;
+        ws.wz = -13.6;
+        ws.wvx = 1.4;
+        ws.wvz = 7.2;
+      } else {
+        // 玉の進入位置と横速度をそのままシーソー物理に引き継ぐ！
+        ws.wx = clamp(ball.x, PLAY_CX - 2.1, PLAY_CX + 2.1);
+        ws.wz = -13.4;
+        ws.wvx = enterVx * 0.42;
+        ws.wvz = 4.6;
+      }
+      ws.ballPos = { x: ws.wx, z: ws.wz };
+      rabbit.mood = isStarRail ? 'fever' : 'proud';
       rabbit.moodTimer = 1.8;
       rabbit.hop = 1.0;
-      state.camShake = Math.max(state.camShake, isSp ? 0.32 : 0.18);
-      if (events) events.push({ type: isSp ? 'sp_route' : 'yakumono_in', sp: isSp, x: PLAY_CX, z: -13.6 });
+      state.camShake = Math.max(state.camShake, isStarRail ? 0.30 : 0.16);
+      if (events) events.push({ type: isStarRail ? 'star_rail_in' : 'workshop_in', starRail: isStarRail, x: PLAY_CX, z: -13.6 });
       return true;
     }
 
-    function startRoulette(events) {
-      var rl = hanemono.roulette;
-      rl.active = true;
-      rl.locked = false;
-      rl.timer = 0;
-      rl.lockTimer = 0;
-      rl.vel = 15.5 + Math.random() * 5.0;
-      rl.lastSlice = -1;
-      // 3R(42%) / 7R(38%) / 16R BIG(20%) のドキドキ抽選！
-      var r = Math.random();
-      rl.result = r < 0.22 ? 16 : (r < 0.60 ? 7 : 3);
-      var targetSlice = rl.result === 16 ? 0 : (rl.result === 7 ? 2 : 1);
-      // 上部矢印 (-PI/2) の真下に targetSlice が止まるように最終角度を計算
-      var step = (Math.PI * 2) / 6;
-      var stopAng = -Math.PI * 0.5 - targetSlice * step;
-      rl.targetAngle = stopAng + Math.PI * 2 * 5;
-      rl.startAngle = rl.angle % (Math.PI * 2);
-      if (rl.targetAngle < rl.startAngle + Math.PI * 6) rl.targetAngle += Math.PI * 2 * 3;
-      hanemono.vHits++;
+    function startTreasureShelf(events, launchVx) {
+      var ts = moonGate.treasureShelf;
+      ts.active = true;
+      ts.phase = 'rolling';
+      ts.bx = -4.6;
+      // 物理的な初速で3段棚（銅・銀・金）の上を転がり、縁の摩擦と山越えで結果が決まる！
+      ts.bvx = typeof launchVx === 'number' ? launchVx : (11.2 + rand() * 5.8);
+      ts.by = 0;
+      ts.grade = 'bronze';
+      ts.upgradedFrom = null;
+      ts.timer = 0;
+      ts.holdTimer = 0;
+      ts.upgradeTimer = 0;
+      ts.revealTimer = 0;
+      ts.rimWobble = false;
+      ts.rimWobbleTime = 0;
+      ts.lastZone = 0;
+      ts.items = [];
+      ts.shardBonus = 0;
+      moonGate.altarHits++;
       state.jackpotCount++;
       state.shockwave = 1.0;
-      state.camShake = 0.85;
+      state.camShake = 0.82;
       rabbit.mood = 'fever'; rabbit.moodTimer = 3.0; rabbit.hop = 1.0;
-      awardMedals(120, PLAY_CX, -7.2, events, true);
-      if (events) events.push({ type: 'v_in', vHits: hanemono.vHits, targetRounds: rl.result, x: PLAY_CX, z: -7.2 });
+      awardShards(120, PLAY_CX, -7.2, events, true);
+      activateChanceTime(PLAY_CX, -7.2, 'pin', '祭壇が灯った！宝箱の棚へ！', events, 8.0);
+      if (events) events.push({ type: 'altar_lit', altarHits: moonGate.altarHits, x: PLAY_CX, z: -7.2 });
     }
 
     function setCabinetTheme(idx) {
-      hanemono.cabinetTheme = ((idx || 0) % 3 + 3) % 3;
-      return hanemono.cabinetTheme;
+      moonGate.cabinetTheme = ((idx || 0) % 3 + 3) % 3;
+      return moonGate.cabinetTheme;
     }
     function cycleCabinetTheme() {
-      return setCabinetTheme(hanemono.cabinetTheme + 1);
+      return setCabinetTheme(moonGate.cabinetTheme + 1);
     }
 
     function chargeUlt(amt, events) {
@@ -506,14 +643,22 @@
       rabbit.x = PLAY_CX; rabbit.z = 11.8; rabbit.mood = 'happy'; rabbit.moodTimer = 0; rabbit.hop = 0;
       rabbit.rank = 0; rabbit.ability = 'none'; rabbit.abilityTimer = 0; rabbit.abilityCycle = 0;
       mochi.active = false; mochi.spawnTimer = 4.0;
-      hanemono.medals = 0; hanemono.jackpotPool = 1500; hanemono.vHits = 0; hanemono.spBoost = false;
-      for (var hc = 0; hc < hanemono.chackers.length; hc++) { hanemono.chackers[hc].cd = 0; hanemono.chackers[hc].flash = 0; }
-      for (var hd = 0; hd < hanemono.dropTargets.length; hd++) { hanemono.dropTargets[hd].down = false; hanemono.dropTargets[hd].flash = 0; }
-      hanemono.wings.angle = 0; hanemono.wings.openTimer = 0; hanemono.wings.openQueue = 0; hanemono.wings.pauseTimer = 0;
-      hanemono.yakumono.phase = 'idle'; hanemono.yakumono.t = 0; hanemono.yakumono.ballId = null; hanemono.yakumono.ballPos = null;
-      hanemono.yakumono.vReach = false; hanemono.yakumono.vWin = false;
-      hanemono.roulette.active = false; hanemono.roulette.locked = false; hanemono.roulette.timer = 0;
-      hanemono.bonus.active = false; hanemono.bonus.round = 0; hanemono.bonus.maxRounds = 0; hanemono.bonus.medalsEarned = 0;
+      moonGate.shards = 0; moonGate.relicPool = 1500; moonGate.altarHits = 0; moonGate.starRailBoost = false; moonGate.nearMissBoost = 0;
+      for (var hc = 0; hc < moonGate.keyholes.length; hc++) { moonGate.keyholes[hc].cd = 0; moonGate.keyholes[hc].flash = 0; }
+      for (var hd = 0; hd < moonGate.dropTargets.length; hd++) { moonGate.dropTargets[hd].down = false; moonGate.dropTargets[hd].flash = 0; }
+      moonGate.doors.angle = 0; moonGate.doors.angleVel = 0; moonGate.doors.targetAngle = 0;
+      moonGate.doors.openTimer = 0; moonGate.doors.openQueue = 0; moonGate.doors.pauseTimer = 0;
+      moonGate.workshop.phase = 'idle'; moonGate.workshop.t = 0; moonGate.workshop.settleT = 0;
+      moonGate.workshop.seesawAngle = 0; moonGate.workshop.seesawAngVel = 0;
+      moonGate.workshop.ballId = null; moonGate.workshop.ballPos = null;
+      moonGate.workshop.altarNear = false; moonGate.workshop.altarDist = 99;
+      moonGate.treasureShelf.active = false; moonGate.treasureShelf.phase = 'idle';
+      moonGate.treasureShelf.timer = 0; moonGate.treasureShelf.rimWobble = false; moonGate.treasureShelf.rimWobbleTime = 0;
+      moonGate.treasureShelf.items = []; moonGate.treasureShelf.upgradedFrom = null;
+      moonGate.quest.active = false; moonGate.quest.step = 0; moonGate.quest.maxSteps = 0; moonGate.quest.shardsEarned = 0;
+      moonGate.chanceTime.active = false; moonGate.chanceTime.timer = 0;
+      moonGate.chanceTime.zoom = 0; moonGate.chanceTime.targetZoom = 0; moonGate.chanceTime.spotlight = 0;
+      moonGate.chanceTime.cutInSpeaker = null; moonGate.chanceTime.cutInText = ''; moonGate.chanceTime.cutInTimer = 0;
       spawnBallInLane();
     }
 
@@ -750,182 +895,536 @@
       // フリッパー間の「安心センターバンパー」：シールドが残っている限り常に発動！（放置時はテスト7保証のためOFF）
       savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0) && (state.ultGuardTimer || 0) <= 0 && state.idleSec < 4.5;
 
-      // 羽根モノ機械機構ステップ（チャッカー・大羽根開閉・シーソー・5穴回転体V抽選・3R/7R/16Rルーレット・ラウンド消化！）
-      if (hanemono.enabled) {
-        var yk = hanemono.yakumono;
-        var wg = hanemono.wings;
-        var rl = hanemono.roulette;
-        var bn = hanemono.bonus;
-        for (var cti = 0; cti < hanemono.chackers.length; cti++) {
-          hanemono.chackers[cti].cd = Math.max(0, hanemono.chackers[cti].cd - rawDt);
-          hanemono.chackers[cti].flash = Math.max(0, hanemono.chackers[cti].flash - rawDt * 3.2);
-        }
-        for (var dti = 0; dti < hanemono.dropTargets.length; dti++) {
-          hanemono.dropTargets[dti].flash = Math.max(0, hanemono.dropTargets[dti].flash - rawDt * 3.5);
-        }
-        yk.bridgeAngle += rawDt * 2.85;
-        yk.diskAngle += rawDt * (yk.vReach ? 1.55 : (bn.active ? 3.2 : 2.15));
+      // 月の扉ギミック物理ステップ（バネ減衰扉・物理シーソー・回転する星の歯車・月の祭壇・3段宝箱棚＆縁揺れ・チャンスタイム）
+      if (moonGate.enabled) {
+        var ws = moonGate.workshop;
+        var dr = moonGate.doors;
+        var ts = moonGate.treasureShelf;
+        var qs = moonGate.quest;
+        var ct = moonGate.chanceTime;
 
-        // 大羽根の開閉サイクル（ボーナス中は常時フルオープン！）
-        if (bn.active) {
-          wg.openTimer = 1.0;
-          wg.angle = Math.min(1, wg.angle + rawDt * 7.5);
-        } else if (wg.openTimer > 0) {
-          wg.openTimer = Math.max(0, wg.openTimer - rawDt);
-          wg.angle = Math.min(1, wg.angle + rawDt * 8.5);
-          if (wg.openTimer <= 0 && wg.openQueue > 0) wg.pauseTimer = 0.42;
-        } else if (wg.pauseTimer > 0) {
-          wg.pauseTimer = Math.max(0, wg.pauseTimer - rawDt);
-          wg.angle = Math.max(0, wg.angle - rawDt * 6.5);
-          if (wg.pauseTimer <= 0 && wg.openQueue > 0) {
-            wg.openQueue--;
-            wg.openTimer = 2.65;
-            events.push({ type: 'wing_open', opens: 1, x: PLAY_CX, z: -14.0 });
+        for (var cti = 0; cti < moonGate.keyholes.length; cti++) {
+          moonGate.keyholes[cti].cd = Math.max(0, moonGate.keyholes[cti].cd - rawDt);
+          moonGate.keyholes[cti].flash = Math.max(0, moonGate.keyholes[cti].flash - rawDt * 3.2);
+        }
+        for (var dti = 0; dti < moonGate.dropTargets.length; dti++) {
+          moonGate.dropTargets[dti].flash = Math.max(0, moonGate.dropTargets[dti].flash - rawDt * 3.5);
+        }
+
+        // チャンスタイムタイマー・一時ズーム・スポットライト・カットイン更新（終了時は必ずzoom→0で固定カメラ復帰）
+        if (ct.cutInTimer > 0) {
+          ct.cutInTimer = Math.max(0, ct.cutInTimer - rawDt);
+          if (ct.cutInTimer <= 0) { ct.cutInSpeaker = null; ct.cutInText = ''; }
+        }
+        var inDramatic = ws.altarNear || ts.active;
+        if (ct.active) {
+          if (!inDramatic) ct.timer = Math.max(0, ct.timer - rawDt);
+          if (!inDramatic && ct.timer <= 0) {
+            ct.active = false;
+            ct.targetZoom = 0;
+            ct.spotlight = 0;
+          } else if (!inDramatic) {
+            ct.targetZoom = 0;
+            ct.spotlight = Math.max(0, ct.spotlight - rawDt * 2.2);
           }
         } else {
-          wg.angle = Math.max(0, wg.angle - rawDt * 6.5);
+          ct.targetZoom = 0;
+          ct.spotlight = Math.max(0, ct.spotlight - rawDt * 3.0);
+        }
+        ct.zoom += (ct.targetZoom - ct.zoom) * Math.min(1, rawDt * (ct.targetZoom > ct.zoom ? 7.5 : 5.5));
+        if (ct.targetZoom === 0 && ct.zoom < 0.004) ct.zoom = 0;
+
+        // 星の歯車の回転（チャンスタイム中はわずかにゆっくりになり緊張感を演出）
+        ws.gearVel = ws.altarNear ? 1.15 : (qs.active ? 2.6 : 1.85);
+        ws.gearAngle += simDt * ws.gearVel;
+
+        // 月の扉：バネ減衰によるリアルな開閉（クエスト中は常時オープン）
+        if (qs.active) {
+          dr.openTimer = 1.0;
+          dr.targetAngle = 1.0;
+        } else if (dr.openTimer > 0) {
+          dr.openTimer = Math.max(0, dr.openTimer - rawDt);
+          dr.targetAngle = 1.0;
+          if (dr.openTimer <= 0 && dr.openQueue > 0) dr.pauseTimer = 0.44;
+        } else if (dr.pauseTimer > 0) {
+          dr.pauseTimer = Math.max(0, dr.pauseTimer - rawDt);
+          dr.targetAngle = 0.0;
+          if (dr.pauseTimer <= 0 && dr.openQueue > 0) {
+            dr.openQueue--;
+            dr.openTimer = 2.75;
+            dr.angleVel += 4.2;
+            events.push({ type: 'door_open', opens: 1, boosted: false, x: PLAY_CX, z: -14.0 });
+          }
+        } else {
+          dr.targetAngle = 0.0;
+        }
+        // バネ減衰積分（オーバーシュートと金属の重み感）
+        var dForce = (dr.targetAngle - dr.angle) * 76.0 - dr.angleVel * 10.5;
+        dr.angleVel += dForce * rawDt;
+        dr.angle = clamp(dr.angle + dr.angleVel * rawDt, 0, 1.12);
+        if (dr.angle <= 0 && dr.angleVel < 0) dr.angleVel = -dr.angleVel * 0.22;
+
+        // シーソーの待機時ゆるやかな復元（玉が乗っていないとき）
+        if (ws.phase !== 'seesaw') {
+          var ssAccIdle = -ws.seesawAngle * 5.2 - ws.seesawAngVel * 2.4;
+          ws.seesawAngVel += ssAccIdle * rawDt;
+          ws.seesawAngle = clamp(ws.seesawAngle + ws.seesawAngVel * rawDt, -0.45, 0.45);
         }
 
-        // 役物内部のリアルタイム物理演出（SPルート / ノーマルシーソー / 5穴回転体V-REACH / ボーナス得点）
-        if (yk.phase !== 'idle') {
+        // 月の工房内部：本物の2D物理ミニ空間シミュレーション
+        if (ws.phase !== 'idle') {
           var heldBall = null;
           for (var hb = 0; hb < state.balls.length; hb++) {
-            if (state.balls[hb].id === yk.ballId) { heldBall = state.balls[hb]; break; }
+            if (state.balls[hb].id === ws.ballId) { heldBall = state.balls[hb]; break; }
           }
           if (!heldBall) {
-            yk.phase = 'idle'; yk.ballPos = null; yk.vReach = false;
+            ws.phase = 'idle'; ws.ballPos = null; ws.altarNear = false;
           } else {
-            yk.t += rawDt;
-            var p = clamp(yk.t / Math.max(0.05, yk.dur), 0, 1);
-            if (yk.phase === 'sp_chute') {
-              // 黄金のSPシュートを駆け下りて回転体Vゾーン直前へ！
-              var sx = 3.1 * (1 - p) * (1 - p) + 2 * 3.7 * (1 - p) * p + 1.8 * p * p;
-              var sz = -13.6 * (1 - p) * (1 - p) + 2 * (-10.8) * (1 - p) * p + (-7.6) * p * p;
-              yk.ballPos = { x: sx, z: sz };
-              heldBall.x = sx; heldBall.z = sz;
-              if (p >= 1) {
-                yk.phase = 'vdisk'; yk.t = 0; yk.dur = 1.25; yk.vReach = true; yk.hbTick = 0;
-                yk.vWin = Math.random() < 0.70; // SPルートは超高確率70%でV入賞!!
-                events.push({ type: 'v_reach', sp: true, x: PLAY_CX, z: -7.2 });
+            ws.t += simDt;
+            var wSteps = 4;
+            var wDt = simDt / wSteps;
+
+            if (ws.phase === 'star_rail') {
+              // 流れ星レール：右の曲線レールに沿って重力加速し、歯車上部へ飛び出す
+              for (var sr = 0; sr < wSteps; sr++) {
+                var targetX = 3.1 - Math.max(0, (ws.wz + 13.6) / 3.8) * 1.45;
+                ws.wvx += (targetX - ws.wx) * 18.0 * wDt;
+                ws.wvx *= Math.exp(-3.5 * wDt);
+                ws.wvz += 15.0 * wDt;
+                ws.wx += ws.wvx * wDt;
+                ws.wz += ws.wvz * wDt;
               }
-            } else if (yk.phase === 'normal_bridge') {
-              // ノーマルルート：揺れる真鍮シーソーを渡るドキドキ！
-              var sway = Math.sin(yk.bridgeAngle) * 2.25;
-              var nx = PLAY_CX + sway * p;
-              var nz = -13.6 + p * 3.8;
-              yk.ballPos = { x: nx, z: nz };
-              heldBall.x = nx; heldBall.z = nz;
-              if (p >= 1) {
-                if (Math.random() < 0.68) {
-                  yk.phase = 'vdisk'; yk.t = 0; yk.dur = 1.22; yk.vReach = true; yk.hbTick = 0;
-                  yk.vWin = Math.random() < 0.38; // ノーマル突破でも38%でV入賞の夢！
-                  events.push({ type: 'v_reach', sp: false, x: PLAY_CX, z: -7.2 });
+              ws.ballPos = { x: ws.wx, z: ws.wz };
+              heldBall.x = ws.wx; heldBall.z = ws.wz;
+              if (ws.wz >= -9.65) {
+                // 流れ星レール出口：祭壇へ向かいやすい絶妙な進入角で星の歯車へ投入！
+                ws.phase = 'gear';
+                ws.t = 0;
+                ws.settleT = 0;
+                ws.wx = PLAY_CX + 1.45;
+                ws.wz = -9.25;
+                ws.wvx = -2.2;
+                ws.wvz = 4.4;
+                events.push({ type: 'gear_enter', starRail: true, x: ws.wx, z: ws.wz });
+              }
+            } else if (ws.phase === 'seesaw') {
+              // 真鍮シーソー物理：玉の重みでシーソーが実際に傾き、中央落とし口か左右端へ転がる！
+              var pivotX = PLAY_CX;
+              var pivotZ = -11.3;
+              var halfW = 2.85;
+              var droppedToGear = false;
+              var spilledSide = 0;
+
+              for (var ss = 0; ss < wSteps; ss++) {
+                ws.wvz += 16.5 * wDt;
+                ws.wx += ws.wvx * wDt;
+                ws.wz += ws.wvz * wDt;
+
+                var relX = ws.wx - pivotX;
+                var boardZ = pivotZ + Math.tan(ws.seesawAngle) * relX;
+                // 中央落とし口（|relX| < 0.72 のスリットは通過しやすい）以外は板と衝突
+                var onBoardX = Math.abs(relX) <= halfW;
+                var overCenterGap = Math.abs(relX) < 0.68 && Math.abs(ws.seesawAngle) < 0.14 && ws.t > 0.32;
+                if (onBoardX && !overCenterGap && ws.wz >= boardZ - 0.56 && ws.wz <= boardZ + 0.65) {
+                  ws.wz = boardZ - 0.56;
+                  // 玉の重みトルク＋着地衝撃でシーソーがリアルに傾く！
+                  if (ws.wvz > 1.2) ws.seesawAngVel += relX * ws.wvz * 0.12;
+                  var torque = relX * 5.4 - ws.seesawAngle * 4.2 - ws.seesawAngVel * 1.6;
+                  ws.seesawAngVel += torque * wDt;
+                  // 斜面に沿った重力加速＋わずかな反発
+                  ws.wvx += Math.sin(ws.seesawAngle) * 19.5 * wDt;
+                  ws.wvx *= Math.exp(-0.55 * wDt);
+                  if (ws.wvz > 0) ws.wvz = -ws.wvz * 0.14;
                 } else {
-                  // シーソー横ハズレ → 玉を失わず盤面へスムーズ復帰！
-                  yk.phase = 'idle'; yk.ballPos = null; yk.vReach = false;
-                  heldBall.yakumonoHold = false;
-                  heldBall.x = PLAY_CX + (sway >= 0 ? 3.2 : -3.2); heldBall.z = -2.2;
-                  heldBall.vx = (sway >= 0 ? 7.5 : -7.5); heldBall.vz = 14.0;
-                  awardMedals(30, heldBall.x, heldBall.z, events, false);
-                  events.push({ type: 'v_miss', x: heldBall.x, z: heldBall.z });
+                  var idleTorque = -ws.seesawAngle * 5.8 - ws.seesawAngVel * 2.0;
+                  ws.seesawAngVel += idleTorque * wDt;
+                }
+                ws.seesawAngle = clamp(ws.seesawAngle + ws.seesawAngVel * wDt, -0.44, 0.44);
+
+                // 外側ドームガイド壁
+                if (ws.wx < PLAY_CX - 3.6) { ws.wx = PLAY_CX - 3.6; ws.wvx = Math.abs(ws.wvx) * 0.5; }
+                if (ws.wx > PLAY_CX + 3.6) { ws.wx = PLAY_CX + 3.6; ws.wvx = -Math.abs(ws.wvx) * 0.5; }
+
+                if (ws.wz > -10.15) {
+                  if (Math.abs(ws.wx - PLAY_CX) < 1.55) { droppedToGear = true; break; }
+                  else { spilledSide = ws.wx >= PLAY_CX ? 1 : -1; break; }
+                }
+                if (Math.abs(relX) > halfW + 0.25 && ws.wz > pivotZ - 0.2) {
+                  spilledSide = relX >= 0 ? 1 : -1;
+                  break;
                 }
               }
-            } else if (yk.phase === 'vdisk') {
-              // 5穴回転体の上を転がる最高潮のドキドキ！
-              yk.hbTick += rawDt;
-              if (yk.hbTick >= 0.25) {
-                yk.hbTick -= 0.25;
-                events.push({ type: 'heartbeat', x: PLAY_CX, z: -7.2 });
+
+              ws.ballPos = { x: ws.wx, z: ws.wz };
+              heldBall.x = ws.wx; heldBall.z = ws.wz;
+
+              if (droppedToGear) {
+                ws.phase = 'gear';
+                ws.t = 0;
+                ws.settleT = 0;
+                ws.wz = -9.45;
+                ws.wvz = clamp(ws.wvz, 3.2, 6.5);
+                events.push({ type: 'gear_enter', starRail: false, x: ws.wx, z: ws.wz });
+              } else if (spilledSide !== 0 || ws.t > 3.2) {
+                // シーソー端から盤面へ復帰 → ナイストライ！＋次回扉延長
+                ws.phase = 'idle'; ws.ballPos = null; ws.altarNear = false;
+                heldBall.workshopHold = false;
+                heldBall.x = PLAY_CX + (spilledSide || 1) * 3.3; heldBall.z = -2.2;
+                heldBall.vx = (spilledSide || 1) * 7.2; heldBall.vz = 13.8;
+                moonGate.nearMissBoost = Math.min(1.6, (moonGate.nearMissBoost || 0) + 0.65);
+                awardShards(35, heldBall.x, heldBall.z, events, false);
+                events.push({ type: 'near_miss', closeness: 0.45, shards: 35, boostSec: 0.65, x: heldBall.x, z: heldBall.z });
               }
-              var targetPocket = yk.vWin ? 0 : (1 + (Math.floor(state.time * 7) % 4));
-              var pocketAng = yk.diskAngle + (targetPocket * Math.PI * 2) / 5;
-              var orbitAng = pocketAng - (1 - p) * (1 - p) * Math.PI * 2.4;
-              var orbitR = 3.1 * (1 - p * 0.36);
-              var vx = PLAY_CX + Math.cos(orbitAng) * orbitR;
-              var vz = -6.8 + Math.sin(orbitAng) * orbitR;
-              yk.ballPos = { x: vx, z: vz };
-              heldBall.x = vx; heldBall.z = vz;
-              if (p >= 1) {
-                yk.vReach = false;
-                if (yk.vWin) {
-                  yk.phase = 'idle'; yk.ballPos = null;
-                  heldBall.yakumonoHold = false;
+            } else if (ws.phase === 'gear') {
+              // 回転する星の歯車（5ポケット＋5本の回転仕切りピンとの本物の物理衝突！）
+              var gCx = PLAY_CX;
+              var gCz = -6.8;
+              var bowlR = 3.25;
+              var pocketRingR = 2.02;
+              var pinR = 0.34;
+              var ballWr = 0.48;
+              var settledPocket = -1;
+
+              for (var gs = 0; gs < wSteps; gs++) {
+                // ボウル内部の傾斜（中心側へゆるやかに引きつつ下方向重力も働く）
+                var dxC = ws.wx - gCx;
+                var dzC = ws.wz - gCz;
+                var distC = Math.hypot(dxC, dzC) || 1e-4;
+                ws.wvz += 7.2 * wDt;
+                // 外周ボウル傾斜で玉がポケットリング半径へ集まる
+                var radialPull = (distC - pocketRingR) * 6.8;
+                ws.wvx -= (dxC / distC) * radialPull * wDt;
+                ws.wvz -= (dzC / distC) * radialPull * wDt;
+                // 回転する盤面とのわずかな引きずり摩擦
+                var tanVx = -dzC * ws.gearVel * 0.42;
+                var tanVz =  dxC * ws.gearVel * 0.42;
+                ws.wvx += (tanVx - ws.wvx) * 1.15 * wDt;
+                ws.wvz += (tanVz - ws.wvz) * 1.15 * wDt;
+
+                ws.wx += ws.wvx * wDt;
+                ws.wz += ws.wvz * wDt;
+
+                // 外周壁衝突
+                dxC = ws.wx - gCx; dzC = ws.wz - gCz;
+                distC = Math.hypot(dxC, dzC) || 1e-4;
+                if (distC > bowlR - ballWr) {
+                  var bnx = dxC / distC, bnz = dzC / distC;
+                  ws.wx = gCx + bnx * (bowlR - ballWr);
+                  ws.wz = gCz + bnz * (bowlR - ballWr);
+                  var bvn = ws.wvx * bnx + ws.wvz * bnz;
+                  if (bvn > 0) {
+                    ws.wvx -= 1.58 * bvn * bnx;
+                    ws.wvz -= 1.58 * bvn * bnz;
+                  }
+                }
+                // 中央ハブ衝突
+                if (distC < 0.72 + ballWr) {
+                  var hnx = dxC / distC, hnz = dzC / distC;
+                  ws.wx = gCx + hnx * (0.72 + ballWr);
+                  ws.wz = gCz + hnz * (0.72 + ballWr);
+                  var hvn = ws.wvx * hnx + ws.wvz * hnz;
+                  if (hvn < 0) {
+                    ws.wvx -= 1.62 * hvn * hnx;
+                    ws.wvz -= 1.62 * hvn * hnz;
+                  }
+                }
+
+                // 5本の回転する仕切りピンとの本物の弾性衝突！
+                for (var pk = 0; pk < 5; pk++) {
+                  var pinAng = ws.gearAngle + (pk + 0.5) * (Math.PI * 2 / 5);
+                  var px = gCx + Math.cos(pinAng) * pocketRingR;
+                  var pz = gCz + Math.sin(pinAng) * pocketRingR;
+                  var pdx = ws.wx - px, pdz = ws.wz - pz;
+                  var pd = Math.hypot(pdx, pdz);
+                  var minPd = pinR + ballWr;
+                  if (pd < minPd && pd > 1e-5) {
+                    var pnx = pdx / pd, pnz = pdz / pd;
+                    ws.wx = px + pnx * minPd;
+                    ws.wz = pz + pnz * minPd;
+                    var pinVx = -Math.sin(pinAng) * pocketRingR * ws.gearVel;
+                    var pinVz =  Math.cos(pinAng) * pocketRingR * ws.gearVel;
+                    var rvn = (ws.wvx - pinVx) * pnx + (ws.wvz - pinVz) * pnz;
+                    if (rvn < 0) {
+                      ws.wvx -= 1.68 * rvn * pnx;
+                      ws.wvz -= 1.68 * rvn * pnz;
+                    }
+                  }
+                }
+
+                // ポケットへの物理的引き込み（ポケットのくぼみ＋歯車回転への追従）
+                var bestPk = -1, bestDist = 99;
+                for (var kp = 0; kp < 5; kp++) {
+                  var kAng = ws.gearAngle + kp * (Math.PI * 2 / 5);
+                  var kx = gCx + Math.cos(kAng) * pocketRingR;
+                  var kz = gCz + Math.sin(kAng) * pocketRingR;
+                  var kd = Math.hypot(ws.wx - kx, ws.wz - kz);
+                  if (kd < bestDist) { bestDist = kd; bestPk = kp; }
+                  if (kd < 0.92 && kd > 1e-4) {
+                    var pull = (0.92 - kd) * 16.5 * wDt;
+                    ws.wvx += ((kx - ws.wx) / kd) * pull;
+                    ws.wvz += ((kz - ws.wz) / kd) * pull;
+                    var pkVx = -Math.sin(kAng) * pocketRingR * ws.gearVel;
+                    var pkVz =  Math.cos(kAng) * pocketRingR * ws.gearVel;
+                    ws.wvx += (pkVx - ws.wvx) * 4.5 * wDt;
+                    ws.wvz += (pkVz - ws.wvz) * 4.5 * wDt;
+                  }
+                }
+                if (bestDist < 0.58 && ws.t > 0.65) {
+                  ws.settleT += wDt;
+                  if (ws.settleT >= 0.24) { settledPocket = bestPk; break; }
+                } else {
+                  ws.settleT = Math.max(0, ws.settleT - wDt * 2.0);
+                }
+              }
+
+              // 月の祭壇（index 0）との距離をチェック → ギリギリ判定でチャンスタイム発動！
+              var altarX = gCx + Math.cos(ws.gearAngle) * pocketRingR;
+              var altarZ = gCz + Math.sin(ws.gearAngle) * pocketRingR;
+              ws.altarDist = Math.hypot(ws.wx - altarX, ws.wz - altarZ);
+              var isNearAltar = ws.altarDist < 2.15 && ws.t > 0.18;
+              if (isNearAltar) {
+                if (!ws.altarNear) {
+                  ws.altarNear = true;
+                  var lines = [
+                    { sp: 'koro', txt: 'いけっ…！祭壇まであとちょっと！' },
+                    { sp: 'pin',  txt: 'そこっ！光ってる穴に入って！' },
+                    { sp: 'luno', txt: 'ふん、ギリギリだな……落ちろっ！' }
+                  ];
+                  var pick = lines[Math.floor(rand() * lines.length) % lines.length];
+                  activateChanceTime(altarX, altarZ, pick.sp, pick.txt, events, 5.5);
+                } else {
+                  ct.focusX = (altarX + ws.wx) * 0.5;
+                  ct.focusZ = (altarZ + ws.wz) * 0.5;
+                  ct.targetZoom = 0.85;
+                  state.slowMo = Math.max(state.slowMo, 0.58);
+                }
+                // 近いほど心音が加速する！
+                var hbInt = clamp(0.11 + ws.altarDist * 0.085, 0.12, 0.30);
+                ws.hbTick += rawDt;
+                if (ws.hbTick >= hbInt) {
+                  ws.hbTick = 0;
+                  events.push({ type: 'heartbeat', fast: ws.altarDist < 1.15, x: altarX, z: altarZ });
+                }
+              } else {
+                ws.altarNear = false;
+              }
+
+              ws.ballPos = { x: ws.wx, z: ws.wz };
+              heldBall.x = ws.wx; heldBall.z = ws.wz;
+
+              // タイムアウト安全弁（最寄りポケットに自然着地）
+              if (settledPocket < 0 && ws.t > 4.2) {
+                var minD2 = 99;
+                for (var fp = 0; fp < 5; fp++) {
+                  var fAng = ws.gearAngle + fp * (Math.PI * 2 / 5);
+                  var fd = Math.hypot(ws.wx - (gCx + Math.cos(fAng) * pocketRingR), ws.wz - (gCz + Math.sin(fAng) * pocketRingR));
+                  if (fd < minD2) { minD2 = fd; settledPocket = fp; }
+                }
+              }
+
+              if (settledPocket >= 0) {
+                ws.altarNear = false;
+                ws.phase = 'idle'; ws.ballPos = null;
+                heldBall.workshopHold = false;
+                if (settledPocket === 0) {
+                  // 物理で月の祭壇に入った!! 宝箱の3段棚へ！
                   heldBall.x = PLAY_CX; heldBall.z = -2.0;
-                  heldBall.vx = (Math.random() - 0.5) * 9.0; heldBall.vz = 15.0;
-                  startRoulette(events);
+                  heldBall.vx = (rand() - 0.5) * 8.0; heldBall.vz = 14.5;
+                  startTreasureShelf(events);
                 } else {
-                  yk.phase = 'idle'; yk.ballPos = null;
-                  heldBall.yakumonoHold = false;
-                  heldBall.x = PLAY_CX + (Math.random() < 0.5 ? -2.4 : 2.4); heldBall.z = -2.0;
-                  heldBall.vx = (Math.random() - 0.5) * 10.0; heldBall.vz = 15.5;
-                  awardMedals(50, PLAY_CX, -6.8, events, false);
-                  events.push({ type: 'v_miss', x: PLAY_CX, z: -6.8 });
+                  // 外れたときのフォロー：祭壇に近かったほど豪華な「ナイストライ！」＋次回扉延長！
+                  var adjacent = (settledPocket === 1 || settledPocket === 4);
+                  var bonusShards = adjacent ? 80 : 45;
+                  var boostSec = adjacent ? 1.15 : 0.60;
+                  moonGate.nearMissBoost = Math.min(1.8, (moonGate.nearMissBoost || 0) + boostSec);
+                  heldBall.x = PLAY_CX + (settledPocket <= 2 ? 2.5 : -2.5); heldBall.z = -2.0;
+                  heldBall.vx = (settledPocket <= 2 ? 7.5 : -7.5); heldBall.vz = 15.0;
+                  awardShards(bonusShards, PLAY_CX, -6.8, events, adjacent);
+                  triggerChanceCutIn(adjacent ? 'koro' : 'pin', adjacent ? 'うわっ惜しい！次は扉が長く開くよ！' : 'ナイストライ！星のかけらGET！', 1.45);
+                  ct.targetZoom = 0;
+                  ct.timer = Math.min(ct.timer, 0.25);
+                  events.push({ type: 'near_miss', closeness: adjacent ? 0.9 : 0.5, shards: bonusShards, boostSec: boostSec, x: PLAY_CX, z: -6.8 });
                 }
               }
-            } else if (yk.phase === 'bonus_score') {
-              // 大当たりラウンド消化：Vポケット一直線 → ラウンドクリア＆メダル大噴火！
-              var bx = PLAY_CX;
-              var bz = -13.0 + p * 6.4;
-              yk.ballPos = { x: bx, z: bz };
-              heldBall.x = bx; heldBall.z = bz;
-              if (p >= 1) {
-                yk.phase = 'idle'; yk.ballPos = null;
-                heldBall.yakumonoHold = false;
+            } else if (ws.phase === 'quest_step') {
+              // ムーンクエストSTEP達成：祭壇へまっすぐ落ちて星のかけら大噴火！
+              ws.wz += 12.5 * rawDt;
+              ws.ballPos = { x: PLAY_CX, z: ws.wz };
+              heldBall.x = PLAY_CX; heldBall.z = ws.wz;
+              if (ws.wz >= -6.8) {
+                ws.phase = 'idle'; ws.ballPos = null;
+                heldBall.workshopHold = false;
                 heldBall.x = PLAY_CX; heldBall.z = -1.8;
-                heldBall.vx = (Math.random() - 0.5) * 12.0; heldBall.vz = 16.5;
-                var roundPay = bn.maxRounds >= 16 ? 260 : (bn.maxRounds >= 7 ? 200 : 160);
-                bn.medalsEarned += roundPay;
-                awardMedals(roundPay, PLAY_CX, -6.8, events, true);
+                heldBall.vx = (rand() - 0.5) * 11.0; heldBall.vz = 16.0;
+                var stepPay = qs.grade === 'gold' ? 280 : (qs.grade === 'silver' ? 210 : 160);
+                qs.shardsEarned += stepPay;
+                awardShards(stepPay, PLAY_CX, -6.8, events, true);
                 state.shockwave = 0.75; state.camShake = 0.55;
-                events.push({ type: 'round_clear', round: bn.round, maxRounds: bn.maxRounds, pay: roundPay, x: PLAY_CX, z: -6.8 });
-                if (bn.round >= bn.maxRounds) {
-                  // 最終ラウンド完走 → GRAND MOON JACKPOT!!
-                  var jpShare = bn.maxRounds >= 16 ? hanemono.jackpotPool : Math.round(hanemono.jackpotPool * (bn.maxRounds >= 7 ? 0.45 : 0.25));
-                  bn.medalsEarned += jpShare;
-                  awardMedals(jpShare, PLAY_CX, -6.8, events, true);
-                  if (bn.maxRounds >= 16) hanemono.jackpotPool = 1500;
-                  else hanemono.jackpotPool = Math.max(1500, hanemono.jackpotPool - Math.round(jpShare * 0.4));
-                  events.push({ type: 'grand_jp', jp: jpShare, totalEarned: bn.medalsEarned, maxRounds: bn.maxRounds, x: PLAY_CX, z: -7.0 });
-                  bn.active = false; bn.round = 0; bn.maxRounds = 0;
+                events.push({ type: 'quest_step_clear', step: qs.step, maxSteps: qs.maxSteps, pay: stepPay, x: PLAY_CX, z: -6.8 });
+                if (qs.step >= qs.maxSteps) {
+                  var relicShare = qs.grade === 'gold' ? moonGate.relicPool : Math.round(moonGate.relicPool * (qs.grade === 'silver' ? 0.5 : 0.3));
+                  qs.shardsEarned += relicShare;
+                  awardShards(relicShare, PLAY_CX, -6.8, events, true);
+                  if (qs.grade === 'gold') moonGate.relicPool = 1500;
+                  else moonGate.relicPool = Math.max(1500, moonGate.relicPool - Math.round(relicShare * 0.4));
+                  events.push({ type: 'quest_complete', relicShards: relicShare, totalEarned: qs.shardsEarned, grade: qs.grade, x: PLAY_CX, z: -7.0 });
+                  qs.active = false; qs.step = 0; qs.maxSteps = 0;
                   state.feverTimer = 0;
                 } else {
-                  bn.round++;
+                  qs.step++;
                 }
               }
             }
           }
         }
 
-        // ラウンド抽選ルーレット盤の回転＆確定演出
-        if (rl.active) {
-          rl.timer += rawDt;
-          if (!rl.locked) {
-            var spinDur = 2.25;
-            var rp = clamp(rl.timer / spinDur, 0, 1);
-            var ease = 1 - Math.pow(1 - rp, 3);
-            rl.angle = rl.startAngle + (rl.targetAngle - rl.startAngle) * ease;
-            var curSlice = Math.floor(((rl.angle % (Math.PI * 2)) + Math.PI * 2) / ((Math.PI * 2) / 6)) % 6;
-            if (curSlice !== rl.lastSlice) {
-              rl.lastSlice = curSlice;
-              events.push({ type: 'roulette_tick', slice: curSlice });
+        // 宝箱の3段棚（銅[-5.2,-1.7] / 銀[-1.7,1.7] / 金[1.7,5.2]）：物理コロコロ＋金の縁揺れ＋結果の溜め＋昇格演出＋宝箱開封！
+        if (ts.active) {
+          ts.timer += rawDt;
+          if (ts.phase === 'rolling') {
+            var sSteps = 4;
+            var sDt = simDt / sSteps;
+            var rimPositions = [-1.7, 1.7];
+            for (var ss2 = 0; ss2 < sSteps; ss2++) {
+              // 2本の真鍮仕切り縁の山越えポテンシャル（縁の頂上付近で玉がゆらゆら揺れる！）
+              var rimForce = 0;
+              var rimHeight = 0;
+              for (var rp = 0; rp < rimPositions.length; rp++) {
+                var dRim = ts.bx - rimPositions[rp];
+                var gVal = Math.exp(-(dRim * dRim) / (2 * 0.36 * 0.36));
+                rimHeight += gVal * 0.95;
+                // 山の頂上から両側へ転がり落ちる力
+                rimForce += (dRim / (0.36 * 0.36)) * gVal * 2.15;
+              }
+              ts.bvx += rimForce * sDt;
+              // 棚床の転がり摩擦
+              ts.bvx *= Math.exp(-1.12 * sDt);
+              ts.bx += ts.bvx * sDt;
+              ts.by = rimHeight;
+
+              // 左右の真鍮ストッパー壁でバウンド
+              if (ts.bx < -4.9) { ts.bx = -4.9; ts.bvx = Math.abs(ts.bvx) * 0.62; events.push({ type: 'shelf_tick', x: PLAY_CX + ts.bx, z: -7.2 }); }
+              if (ts.bx >  4.9) { ts.bx =  4.9; ts.bvx = -Math.abs(ts.bvx) * 0.62; events.push({ type: 'shelf_tick', x: PLAY_CX + ts.bx, z: -7.2 }); }
             }
-            if (rp >= 1) {
-              rl.locked = true;
-              rl.lockTimer = 1.05;
+
+            var curZone = ts.bx < -1.7 ? 0 : (ts.bx < 1.7 ? 1 : 2);
+            if (curZone !== ts.lastZone) {
+              ts.lastZone = curZone;
+              events.push({ type: 'shelf_tick', zone: curZone, x: PLAY_CX + ts.bx, z: -7.2 });
+            }
+
+            // きわどい場面：金の棚の縁（x ≈ 1.7）または銀の縁（x ≈ -1.7）付近で減速して揺れている！
+            var distGoldRim = Math.abs(ts.bx - 1.7);
+            var distSilverRim = Math.abs(ts.bx - (-1.7));
+            var nearRim = (distGoldRim < 0.95 || distSilverRim < 0.78) && Math.abs(ts.bvx) < 5.2;
+            if (nearRim) {
+              if (!ts.rimWobble) {
+                ts.rimWobble = true;
+                var isGoldEdge = distGoldRim <= distSilverRim;
+                activateChanceTime(
+                  PLAY_CX + ts.bx * 0.65, -7.2,
+                  isGoldEdge ? 'koro' : 'luno',
+                  isGoldEdge ? 'あとちょっと！金の宝箱までいけっ…！' : 'そこっ！銀の棚へ越えてくれ！',
+                  events, 6.0
+                );
+                events.push({ type: 'shelf_rim_wobble', goldEdge: isGoldEdge, bx: ts.bx, x: PLAY_CX + ts.bx, z: -7.2 });
+              }
+              ts.rimWobbleTime += rawDt;
+              state.slowMo = Math.max(state.slowMo, 0.68);
+              ct.focusX = PLAY_CX + ts.bx * 0.65;
+              ct.focusZ = -7.2;
+              ct.targetZoom = 0.95;
+              ct.hbTick += rawDt;
+              if (ct.hbTick >= 0.16) {
+                ct.hbTick = 0;
+                events.push({ type: 'heartbeat', fast: true, x: PLAY_CX + ts.bx, z: -7.2 });
+              }
+            }
+
+            // 停止判定（速度が十分小さく、仕切り頂上でなければ確定）
+            var onPeak = Math.abs(ts.bx - 1.7) < 0.12 || Math.abs(ts.bx + 1.7) < 0.12;
+            if (onPeak && Math.abs(ts.bvx) < 0.25) {
+              ts.bvx += (ts.bx >= 1.7 || (ts.bx < 0 && ts.bx >= -1.7)) ? 0.85 : -0.85;
+            }
+            if ((Math.abs(ts.bvx) < 0.22 && !onPeak && ts.timer > 0.6) || ts.timer > 5.2) {
+              ts.bvx = 0;
+              ts.grade = ts.bx >= 1.7 ? 'gold' : (ts.bx >= -1.7 ? 'silver' : 'bronze');
+              ts.phase = 'hold';
+              ts.holdTimer = 0.58; // 0.4〜0.8秒の「結果の溜め」！
+              state.slowMo = 0;
+              triggerChanceCutIn('pin', '止まった……！宝箱が開くよっ！', 0.75);
+              events.push({ type: 'shelf_settled', grade: ts.grade, rimWobble: ts.rimWobble, bx: ts.bx, x: PLAY_CX, z: -7.2 });
+            }
+          } else if (ts.phase === 'hold') {
+            ts.holdTimer -= rawDt;
+            if (ts.holdTimer <= 0) {
+              // 一定条件で銅→銀 または 銀→金 の昇格演出！
+              var upgradeChance = ts.rimWobble ? 0.45 : 0.22;
+              if (ts.grade !== 'gold' && rand() < upgradeChance) {
+                ts.upgradedFrom = ts.grade;
+                ts.grade = ts.grade === 'bronze' ? 'silver' : 'gold';
+                ts.phase = 'upgrade';
+                ts.upgradeTimer = 0.78;
+                state.shockwave = 0.9; state.camShake = 0.7;
+                triggerChanceCutIn('koro', 'わあっ!! 宝箱の光が昇格したよ!!', 1.2);
+                events.push({ type: 'chest_upgrade', from: ts.upgradedFrom, to: ts.grade, x: PLAY_CX, z: -7.2 });
+              } else {
+                // 宝箱開封！レアアイテムGET！
+                ts.items = rollTreasureItems(ts.grade);
+                ts.shardBonus = ts.grade === 'gold' ? 320 : (ts.grade === 'silver' ? 180 : 100);
+                awardShards(ts.shardBonus, PLAY_CX, -7.2, events, true);
+                ts.phase = 'reveal';
+                ts.revealTimer = 1.65;
+                state.shockwave = 1.0; state.camShake = 0.85;
+                triggerChanceCutIn('koro', ts.items[0].name + 'をGETしたよ!!', 1.6);
+                events.push({
+                  type: 'chest_open',
+                  grade: ts.grade,
+                  upgradedFrom: ts.upgradedFrom,
+                  items: ts.items,
+                  shards: ts.shardBonus,
+                  x: PLAY_CX,
+                  z: -7.2
+                });
+              }
+            }
+          } else if (ts.phase === 'upgrade') {
+            ts.upgradeTimer -= rawDt;
+            if (ts.upgradeTimer <= 0) {
+              ts.items = rollTreasureItems(ts.grade);
+              ts.shardBonus = ts.grade === 'gold' ? 360 : 200;
+              awardShards(ts.shardBonus, PLAY_CX, -7.2, events, true);
+              ts.phase = 'reveal';
+              ts.revealTimer = 1.65;
               state.shockwave = 1.0; state.camShake = 0.9;
-              events.push({ type: 'roulette_lock', rounds: rl.result, x: PLAY_CX, z: -7.2 });
+              triggerChanceCutIn('koro', '昇格GET!! ' + ts.items[0].name + '!!', 1.65);
+              events.push({
+                type: 'chest_open',
+                grade: ts.grade,
+                upgradedFrom: ts.upgradedFrom,
+                items: ts.items,
+                shards: ts.shardBonus,
+                x: PLAY_CX,
+                z: -7.2
+              });
             }
-          } else {
-            rl.lockTimer -= rawDt;
-            if (rl.lockTimer <= 0) {
-              rl.active = false;
-              rl.locked = false;
-              bn.active = true;
-              bn.round = 1;
-              bn.maxRounds = rl.result;
-              bn.medalsEarned = 120;
-              state.feverTimer = 45.0; // ラウンド消化中の華やか電飾
+          } else if (ts.phase === 'reveal') {
+            ts.revealTimer -= rawDt;
+            if (ts.revealTimer <= 0) {
+              ts.active = false;
+              ts.phase = 'idle';
+              // ムーンクエスト開始（銅=1 / 銀=2 / 金=3 STEP）＋ズーム復帰！
+              qs.active = true;
+              qs.step = 1;
+              qs.grade = ts.grade;
+              qs.maxSteps = ts.grade === 'gold' ? 3 : (ts.grade === 'silver' ? 2 : 1);
+              qs.shardsEarned = ts.shardBonus;
+              state.feverTimer = 30.0;
               savePost.shield = savePost.maxShield; savePost.regenCd = 0;
+              ct.active = false;
+              ct.timer = 0;
+              ct.targetZoom = 0;
+              ct.spotlight = 0;
             }
           }
         }
@@ -1055,14 +1554,14 @@
 
         for (var i = 0; i < state.balls.length; i++) {
           var b = state.balls[i];
-          if (b.yakumonoHold || (hanemono.enabled && hanemono.roulette.active)) continue;
+          if (b.workshopHold || (moonGate.enabled && moonGate.treasureShelf.active)) continue;
           if (b.railCd > 0) b.railCd = Math.max(0, b.railCd - subDt);
           if (b.vortexHold > 0) {
             b.vortexHold -= subDt;
             b.x += (vortex.x - b.x) * Math.min(1, subDt * 18.0);
             b.z += (vortex.z - b.z) * Math.min(1, subDt * 18.0);
             if (b.vortexHold <= 0) {
-              var outAng = (Math.random() - 0.5) * 0.95;
+              var outAng = (rand() - 0.5) * 0.95;
               b.vx = Math.sin(outAng) * 28.0; b.vz = Math.cos(outAng) * 28.0;
               state.shockwave = 0.95; state.camShake = 0.78; vortex.flash = 1.0;
               state.hitStop = 0.042;
@@ -1074,11 +1573,11 @@
               state.vortexLocks++;
               if (state.vortexLocks % 2 === 0 || state.feverGauge >= 0.80) {
                 state.feverGauge = 0;
-                if (hanemono.enabled) {
-                  // 玉を増やしすぎず1玉勝負の醍醐味へ：羽根2回開放＋SPルート確定＋メダル100枚大放出！
-                  hanemono.spBoost = true;
-                  triggerWings(2, events, vortex.x, vortex.z);
-                  awardMedals(100, vortex.x, vortex.z, events, true);
+                if (moonGate.enabled) {
+                  // 1玉勝負の醍醐味：月の扉2回開放＋流れ星レール確定＋星のかけら100個！
+                  moonGate.starRailBoost = true;
+                  triggerDoors(2, events, vortex.x, vortex.z);
+                  awardShards(100, vortex.x, vortex.z, events, true);
                 } else {
                   spawnMultiballs(2, events);
                 }
@@ -1413,49 +1912,62 @@
             events.push({ type: 'rollover_clear', mult: state.multiplier, pts: addScore(4000), x: PLAY_CX, z: -23.8 });
           }
 
-          // 羽根モノギミック判定（1/2チャッカー・3連ドロップ・右上SPランプ・開放中の大羽根キャッチ！）
-          if (hanemono.enabled && state.idleSec < 4.5 && hanemono.yakumono.phase === 'idle') {
-            // 1) スタートチャッカー（1回/2回 羽根開放!!）
-            for (var ci = 0; ci < hanemono.chackers.length; ci++) {
-              var ch = hanemono.chackers[ci];
-              if (ch.cd <= 0 && Math.hypot(b.x - ch.x, b.z - ch.z) < ch.r + BALL_R * 0.45) {
-                ch.cd = 0.85;
-                ch.flash = 1.0;
+          // 月の扉ギミック判定（星の鍵穴・3連ターゲット・流れ星レール入口・本物の線分衝突を持つ月の扉！）
+          if (moonGate.enabled && state.idleSec < 4.5 && moonGate.workshop.phase === 'idle') {
+            // 1) 星の鍵穴（★1 / ★2 で月の扉が開く！）
+            for (var ci = 0; ci < moonGate.keyholes.length; ci++) {
+              var kh = moonGate.keyholes[ci];
+              if (kh.cd <= 0 && Math.hypot(b.x - kh.x, b.z - kh.z) < kh.r + BALL_R * 0.45) {
+                kh.cd = 0.85;
+                kh.flash = 1.0;
                 state.combo++; state.comboTimer = 3.2;
-                awardMedals(ch.opens >= 2 ? 60 : 30, ch.x, ch.z, events, ch.opens >= 2);
-                events.push({ type: 'chacker', id: ch.id, opens: ch.opens, x: ch.x, z: ch.z });
-                triggerWings(ch.opens, events, ch.x, ch.z);
+                awardShards(kh.opens >= 2 ? 60 : 30, kh.x, kh.z, events, kh.opens >= 2);
+                events.push({ type: 'keyhole', id: kh.id, opens: kh.opens, x: kh.x, z: kh.z });
+                triggerDoors(kh.opens, events, kh.x, kh.z);
               }
             }
-            // 2) 左壁 3連ゴールド・ドロップターゲット（全倒しで羽根2回開放＋SPルート確定＋150メダル！）
+            // 2) 左壁 3連ゴールドターゲット（全倒しで月の扉2回開放＋流れ星レール確定＋星のかけら150！）
             var allDropDown = true;
-            for (var di = 0; di < hanemono.dropTargets.length; di++) {
-              var dtg = hanemono.dropTargets[di];
+            for (var di = 0; di < moonGate.dropTargets.length; di++) {
+              var dtg = moonGate.dropTargets[di];
               if (!dtg.down && Math.hypot(b.x - dtg.x, b.z - dtg.z) < dtg.r + BALL_R) {
                 dtg.down = true;
                 dtg.flash = 1.0;
                 b.vx = Math.max(12.0, Math.abs(b.vx) * 0.9);
-                awardMedals(25, dtg.x, dtg.z, events, false);
+                awardShards(25, dtg.x, dtg.z, events, false);
               }
               if (!dtg.down) allDropDown = false;
             }
             if (allDropDown) {
-              for (var dr = 0; dr < hanemono.dropTargets.length; dr++) {
-                hanemono.dropTargets[dr].down = false;
-                hanemono.dropTargets[dr].flash = 1.0;
+              for (var dr2 = 0; dr2 < moonGate.dropTargets.length; dr2++) {
+                moonGate.dropTargets[dr2].down = false;
+                moonGate.dropTargets[dr2].flash = 1.0;
               }
-              hanemono.spBoost = true;
-              triggerWings(2, events, -11.4, -5.4);
-              awardMedals(150, -11.4, -5.4, events, true);
+              moonGate.starRailBoost = true;
+              triggerDoors(2, events, -11.4, -5.4);
+              awardShards(150, -11.4, -5.4, events, true);
               events.push({ type: 'drop_bank_clear', x: -11.4, z: -5.4 });
             }
-            // 3) 右上クロームSPランプ入口（SPルート直通確定!!）
-            if (Math.hypot(b.x - 8.6, b.z - (-18.2)) < 1.55 && b.vz < -2.0 && (hanemono.wings.angle > 0.15 || hanemono.spBoost || hanemono.bonus.active)) {
-              if (enterYakumono(b, true, events)) continue;
+            // 3) 右上クローム「流れ星レール」入口
+            if (Math.hypot(b.x - 8.6, b.z - (-18.2)) < 1.55 && b.vz < -2.0 && (moonGate.doors.angle > 0.15 || moonGate.starRailBoost || moonGate.quest.active)) {
+              if (enterWorkshop(b, true, events)) continue;
             }
-            // 4) 開いた黄金の大羽根が玉をキャッチして役物内部へ運び込む!!
-            if (hanemono.wings.angle > 0.22 && Math.abs(b.x - PLAY_CX) < 5.2 && b.z > -16.8 && b.z < -11.4) {
-              if (enterYakumono(b, false, events)) continue;
+            // 4) 月の扉ブレードの本物の線分衝突判定（閉じているときは玉が反発し、開いているときはV字ガイドで中央へ導く！）
+            var dAng = moonGate.doors.angle || 0;
+            var bladeLen = 4.4;
+            for (var dSide = -1; dSide <= 1; dSide += 2) {
+              var hx = PLAY_CX + dSide * 5.6;
+              var hz = -13.6;
+              var bRot = dSide === -1 ? (-0.18 - dAng * 0.92) : (Math.PI + 0.18 + dAng * 0.92);
+              var ex = hx + Math.cos(bRot) * bladeLen;
+              var ez = hz + Math.sin(bRot) * bladeLen;
+              if (collideSegment(b, hx, hz, ex, ez, 0.78, dAng > 0.35 ? 2.5 : 5.5)) {
+                events.push({ type: 'door_bounce', open: dAng > 0.35, x: b.x, z: b.z });
+              }
+            }
+            // 5) 扉が開いていて、玉が実際に中央の工房入口へ入ったときだけ月の工房へ！
+            if (dAng > 0.28 && Math.abs(b.x - PLAY_CX) < 2.55 && b.z > -15.0 && b.z < -12.0) {
+              if (enterWorkshop(b, false, events)) continue;
             }
           }
 
@@ -1590,7 +2102,7 @@
         var maxZ = -32.0;
         for (var i = 0; i < state.balls.length; i++) {
           var b = state.balls[i];
-          if (!b.yakumonoHold) ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
+          if (!b.workshopHold) ballsOut.push({ x: b.x, z: b.z, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
           if (!b.inLane && b.z > maxZ) maxZ = b.z;
         }
         focusZ = maxZ > -31.0 ? clamp(maxZ, -22.0, 12.0) : 6.0;
@@ -1608,7 +2120,10 @@
         spinner: spinner,
         savePost: savePost,
         rollovers: rollovers,
-        hanemono: hanemono,
+        moonGate: moonGate,
+        chanceZoom: moonGate.chanceTime ? moonGate.chanceTime.zoom : 0,
+        chanceFocusX: moonGate.chanceTime ? moonGate.chanceTime.focusX : PLAY_CX,
+        chanceFocusZ: moonGate.chanceTime ? moonGate.chanceTime.focusZ : -6.8,
         multiplier: state.multiplier,
         flippers: flippers,
         rabbit: rabbit,
@@ -1642,6 +2157,7 @@
 
     return {
       state: state,
+      setSeed: setSeed,
       setWorld: setWorld,
       nextWorld: nextWorld,
       resetGame: resetGame,
@@ -1650,8 +2166,9 @@
       nudge: nudge,
       setCabinetTheme: setCabinetTheme,
       cycleCabinetTheme: cycleCabinetTheme,
-      triggerWings: triggerWings,
-      enterYakumono: enterYakumono,
+      triggerDoors: triggerDoors,
+      enterWorkshop: enterWorkshop,
+      startTreasureShelf: startTreasureShelf,
       getRenderState: getRenderState
     };
   }

@@ -9,7 +9,7 @@
     var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     var w = 640, h = 480, dpr = 1;
     var particles = [], rings = [], arcs = [], pops = [], trails = {};
-    var medalShower = CabinetMod && CabinetMod.createMedalShower ? CabinetMod.createMedalShower() : null;
+    var shardShower = CabinetMod && CabinetMod.createShardShower ? CabinetMod.createShardShower() : null;
     var lastBumperPos = null;
     var screenFlash = 0;
 
@@ -193,59 +193,67 @@
           var kc = rowCols[(ev.row || 0) % 3];
           spawnBurst(sx, sy, 20, kc, 280, 0.45);
           spawnRing(sx, sy, 72, kc, 0.32);
-        } else if (ev.type === 'chacker') {
+        } else if (ev.type === 'keyhole') {
           spawnBurst(sx, sy, 22, '#ffe052', 260, 0.45);
-          spawnRing(sx, sy, 95, ev.opens >= 2 ? '#ff68a8' : '#ffe052', 0.42);
-          spawnPop(sx, sy - 16, ev.opens >= 2 ? '★ 2回開放チャッカー!! ★' : '★ 羽根OPEN! ★', '#ffe875', ev.opens >= 2);
-        } else if (ev.type === 'wing_open') {
-          spawnRing(sx, sy, 130, '#ffe468', 0.48);
+          spawnRing(sx, sy, 95, ev.opens >= 2 ? '#ff7ab8' : '#ffe052', 0.42);
+          spawnPop(sx, sy - 16, ev.opens >= 2 ? '✦ ★2鍵穴！扉2回開放!! ✦' : '✦ 月の扉OPEN! ✦', '#ffe875', ev.opens >= 2);
+        } else if (ev.type === 'door_open') {
+          spawnRing(sx, sy, 130, ev.boosted ? '#7af4ff' : '#ffe468', 0.48);
+        } else if (ev.type === 'door_bounce') {
+          spawnBurst(sx, sy, 10, '#ffe896', 170, 0.28);
         } else if (ev.type === 'drop_bank_clear') {
           spawnBurst(sx, sy, 36, '#ffe052', 320, 0.62);
           spawnRing(sx, sy, 150, '#ffe875', 0.52);
-          spawnPop(w * 0.5, h * 0.34, '★ 3連撃破! SP確定＆羽根2回!! ★', '#ffe875', true);
+          spawnPop(w * 0.5, h * 0.34, '✦ 3連撃破！流れ星レール＆扉2回!! ✦', '#ffe875', true);
           screenFlash = Math.max(screenFlash, 0.72);
-        } else if (ev.type === 'yakumono_in') {
+        } else if (ev.type === 'workshop_in') {
           spawnBurst(sx, sy, 24, '#66f4ff', 260, 0.48);
           spawnRing(sx, sy, 110, '#66f4ff', 0.42);
-          if (!ev.bonus) spawnPop(w * 0.5, h * 0.36, '役物突入!! シーソー突破なるか!?', '#8cf8ff', false);
-        } else if (ev.type === 'sp_route') {
+          if (!ev.quest) spawnPop(w * 0.5, h * 0.36, '月の工房へ！シーソーを渡れ！', '#8cf8ff', false);
+        } else if (ev.type === 'star_rail_in') {
           spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68);
           spawnRing(sx, sy, 185, '#ffe85c', 0.58);
-          spawnPop(w * 0.5, h * 0.32, '★ 激アツ!! SPルート突入!! ★', '#fff078', true);
-          screenFlash = Math.max(screenFlash, 0.85);
-        } else if (ev.type === 'v_reach') {
-          spawnRing(sx, sy, 155, '#ff5c96', 0.52);
-          spawnPop(w * 0.5, h * 0.34, ev.sp ? '★ 激アツ V-CHANCE!! ★' : '★ V-CHANCE!! 入れっ!! ★', '#ffe868', true);
-        } else if (ev.type === 'v_in') {
+          spawnPop(w * 0.5, h * 0.32, '✦ 流れ星レール突入!! ✦', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.78);
+        } else if (ev.type === 'chance_start') {
+          spawnRing(sx, sy, 160, '#ff78b8', 0.52);
+          spawnPop(w * 0.5, h * 0.30, '✦ チャンスタイム!! ✦', '#ffe868', true);
+        } else if (ev.type === 'altar_lit') {
           spawnBurst(sx, sy, 68, '#ffe85c', 440, 0.92);
-          spawnBurst(sx, sy, 44, '#ff58b8', 380, 0.85);
+          spawnBurst(sx, sy, 44, '#70f4ff', 380, 0.85);
           spawnRing(sx, sy, 280, '#ffe85c', 0.82);
-          spawnPop(w * 0.5, h * 0.28, '★ V IN!! 大当たり!! ★', '#fff480', true);
+          spawnPop(w * 0.5, h * 0.22, '✦ 祭壇点灯！ムーンクエスト発動!! ✦', '#fff480', true);
           screenFlash = 1.0;
-          if (medalShower) medalShower.spawn(w * 0.5, h * 0.42, 42, 1.2);
-        } else if (ev.type === 'v_miss') {
-          spawnBurst(sx, sy, 14, '#70c8ff', 180, 0.35);
-          spawnPop(sx, sy - 14, '惜しい!! +MEDAL', '#a8e4ff', false);
-        } else if (ev.type === 'roulette_lock') {
-          spawnBurst(w * 0.5, h * 0.44, 58, '#ffe458', 420, 0.88);
-          spawnRing(w * 0.5, h * 0.44, 260, ev.rounds >= 16 ? '#ff4488' : '#ffe458', 0.78);
-          spawnPop(w * 0.5, h * 0.26, ev.rounds >= 16 ? '👑 16R BIG BONUS確定!! 👑' : ('★ ' + ev.rounds + 'R BONUS確定!! ★'), '#fff078', true);
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.42, 42, 1.2);
+        } else if (ev.type === 'near_miss') {
+          spawnBurst(sx, sy, 18, '#7af4ff', 200, 0.38);
+          spawnPop(sx, sy - 14, 'ナイストライ！ +' + (ev.shards || 35) + '✦ 次回扉延長!', '#a8f0ff', false);
+        } else if (ev.type === 'chest_upgrade') {
+          spawnBurst(w * 0.5, h * 0.40, 52, '#ffe85c', 400, 0.82);
+          spawnRing(w * 0.5, h * 0.40, 240, '#ffe85c', 0.72);
+          spawnPop(w * 0.5, h * 0.22, '✦ 宝箱が昇格!! ✦', '#fff480', true);
+          screenFlash = 0.9;
+        } else if (ev.type === 'chest_open') {
+          spawnBurst(w * 0.5, h * 0.42, 64, '#ffe458', 430, 0.90);
+          spawnRing(w * 0.5, h * 0.42, 260, ev.grade === 'gold' ? '#ffe052' : '#7af4ff', 0.78);
+          var lead = ev.items && ev.items[0] ? (ev.items[0].icon + ' ' + ev.items[0].name + ' GET!') : 'お宝 GET!';
+          spawnPop(w * 0.5, h * 0.22, '✦ ' + lead + ' ✦', '#fff280', true);
           screenFlash = 1.0;
-          if (medalShower) medalShower.spawn(w * 0.5, h * 0.44, ev.rounds >= 16 ? 55 : 28, 1.15);
-        } else if (ev.type === 'round_clear') {
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.44, ev.grade === 'gold' ? 55 : 28, 1.15);
+        } else if (ev.type === 'quest_step_clear') {
           spawnBurst(sx, sy, 42, '#ffe85c', 360, 0.68);
           spawnRing(sx, sy, 190, '#ffe85c', 0.55);
-          spawnPop(w * 0.5, h * 0.32, 'ROUND ' + ev.round + '/' + ev.maxRounds + ' CLEAR! +' + ev.pay + '🪙', '#fff078', true);
-          screenFlash = Math.max(screenFlash, 0.75);
-          if (medalShower) medalShower.spawn(sx, sy, 32, 1.08);
-        } else if (ev.type === 'grand_jp') {
+          spawnPop(w * 0.5, h * 0.32, 'クエスト STEP ' + ev.step + '/' + ev.maxSteps + ' 達成! +' + ev.pay + '✦', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.72);
+          if (shardShower) shardShower.spawn(sx, sy, 32, 1.08);
+        } else if (ev.type === 'quest_complete') {
           spawnBurst(w * 0.5, h * 0.38, 80, '#ffe85c', 480, 1.05);
-          spawnRing(w * 0.5, h * 0.38, 320, '#ff68c4', 0.92);
-          spawnPop(w * 0.5, h * 0.26, '👑 GRAND JACKPOT!! +' + ev.jp + '🪙 👑', '#fff690', true);
+          spawnRing(w * 0.5, h * 0.38, 320, '#7af4ff', 0.92);
+          spawnPop(w * 0.5, h * 0.24, '👑 ムーンクエスト達成!! +' + ev.relicShards + '✦ 👑', '#fff690', true);
           screenFlash = 1.0;
-          if (medalShower) medalShower.spawn(w * 0.5, h * 0.35, 85, 1.35);
-        } else if (ev.type === 'medal_burst') {
-          if (medalShower) medalShower.spawn(sx, sy, ev.big ? 24 : 8, ev.big ? 1.05 : 0.78);
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.35, 80, 1.35);
+        } else if (ev.type === 'shard_burst') {
+          if (shardShower) shardShower.spawn(sx, sy, ev.big ? 24 : 8, ev.big ? 1.05 : 0.78);
         }
       }
     }
@@ -260,14 +268,14 @@
       var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
       var nowT = rs.time || 0;
 
-      // 0) 精巧な羽根モノ・メダル筐体盤面（真鍮歯車・外周電飾・チャッカー・大羽根・クリスタル役物・5穴回転体Vゾーン・SPランプ・ルーレット盤）
+      // 0) 精巧な月の扉・月の工房筐体盤面（真鍮歯車・流れ星電飾・星の鍵穴・月の扉・物理シーソー・回転歯車・3段宝箱棚・チャンスタイム）
       if (CabinetMod && CabinetMod.renderBoard) {
         CabinetMod.renderBoard(ctx, rs, projFn, w, h);
       }
 
-      // 0a) ピンボールの攻略導線（非羽根モノ時のみ旧M・O・N／LOCK／MYSTERYを表示、羽根モノ台は筐体一体表示でスッキリ！）
-      var isHm = !!(rs.hanemono && rs.hanemono.enabled);
-      if (!isHm && rs.rollovers && rs.rollovers.length) {
+      // 0a) 非月の扉モード時のみ旧ガイドを表示
+      var isMg = !!(rs.moonGate && rs.moonGate.enabled);
+      if (!isMg && rs.rollovers && rs.rollovers.length) {
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.textAlign = 'center';
@@ -287,7 +295,7 @@
         }
         ctx.restore();
       }
-      if (!isHm && rs.vortex) {
+      if (!isMg && rs.vortex) {
         var vp = projFn(rs.vortex.x, 0.4, rs.vortex.z);
         if (vp) {
           var vr = Math.max(14, vp.s * 1.65);
@@ -306,7 +314,7 @@
           ctx.restore();
         }
       }
-      if (!isHm && rs.portalA) {
+      if (!isMg && rs.portalA) {
         var pp = projFn(rs.portalA.x, 0.4, rs.portalA.z);
         if (pp) {
           var pr = Math.max(11, pp.s * 1.38);
@@ -798,8 +806,8 @@
         ctx.restore();
       }
 
-      if (medalShower) {
-        medalShower.stepAndDraw(ctx, dt, w, h);
+      if (shardShower) {
+        shardShower.stepAndDraw(ctx, dt, w, h);
       }
 
       // 7) OP・幕間・グランドエンディング演出（専用立ち絵シアター）＆ずかんモード

@@ -93,19 +93,28 @@
       }
     }
 
-    function startBgm() { if (!bgmTimer) { bgmStep = 0; bgmTimer = setInterval(tickBgm, 113); } }
+    var bgmTempoMs = 113;
+    function startBgm() {
+      if (!bgmTimer) { bgmStep = 0; bgmTimer = setInterval(tickBgm, bgmTempoMs); }
+    }
     function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+    function setTempoMs(ms) {
+      if (ms === bgmTempoMs) return;
+      bgmTempoMs = ms;
+      if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = setInterval(tickBgm, bgmTempoMs); }
+    }
 
     return {
       enable: function () { enabled = true; ensure(); startBgm(); },
       disable: function () { enabled = false; stopBgm(); },
       isEnabled: function () { return enabled; },
-      setState: function (fever, gameOver, rootHz, combo, boss) {
-        isFever = !!fever;
+      setState: function (fever, gameOver, rootHz, combo, boss, chanceActive) {
+        isFever = !!(fever || chanceActive);
         isGameOver = !!gameOver;
         if (rootHz) worldRoot = rootHz;
         comboLv = combo || 0;
         isBoss = !!boss;
+        setTempoMs(chanceActive ? 84 : (fever ? 98 : 113));
       },
       playLunoRing: function () {
         tone(659.25, 0.12, 'sine', 0.07, 987.77);
@@ -143,7 +152,6 @@
         tone(hz, p.d, p.t, p.g, hz * 1.08);
       },
       playFlipper: function (charged) {
-        // 本物のアーケードピンボール風ソレノイド打鍵クリック＋低音パンチ！
         playHat(0.032);
         tone(charged ? 260 : 195, charged ? 0.12 : 0.048, charged ? 'sawtooth' : 'square', 0.058, charged ? 680 : 68);
         tone(110, 0.035, 'triangle', 0.065, 48);
@@ -156,17 +164,17 @@
         tone(523.25, 0.11, 'triangle', 0.075, 1046.5);
         tone(783.99, 0.16, 'sine', 0.060, 1567.98, 0.04);
       },
-      playChacker: function (opens) {
+      playKeyhole: function (opens) {
         var ns = (opens >= 2) ? [659.25, 880, 1174.66, 1567.98] : [659.25, 987.77, 1318.51];
         for (var i = 0; i < ns.length; i++) tone(ns[i], 0.13, 'triangle', 0.075, ns[i] * 1.03, i * 0.048);
       },
-      playWingOpen: function () {
+      playDoorOpen: function () {
         playHat(0.045);
         tone(160, 0.06, 'square', 0.065, 92);
         tone(587.33, 0.18, 'triangle', 0.068, 880, 0.03);
       },
-      playYakumonoIn: function (sp) {
-        if (sp) {
+      playWorkshopIn: function (starRail) {
+        if (starRail) {
           [523.25, 783.99, 1046.5, 1567.98].forEach(function (f, i) {
             tone(f, 0.22, 'sawtooth', 0.055, f * 1.05, i * 0.045);
           });
@@ -175,23 +183,35 @@
           tone(659.25, 0.16, 'sine', 0.055, 987.77, 0.05);
         }
       },
-      playHeartbeat: function () {
-        tone(92, 0.08, 'sine', 0.085, 52);
-        tone(110, 0.07, 'sine', 0.065, 58, 0.09);
+      playHeartbeat: function (fast) {
+        var d = fast ? 0.06 : 0.09;
+        tone(fast ? 105 : 88, 0.075, 'sine', 0.09, 52);
+        tone(fast ? 128 : 108, 0.065, 'sine', 0.07, 58, d);
       },
-      playVIn: function () {
-        // 羽根モノ『V入賞!!』超爽快アーケードファンファーレ！
+      playAltarLit: function () {
+        // 月の祭壇点灯ファンファーレ！
         var fanfare = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51, 1567.98];
         for (var i = 0; i < fanfare.length; i++) {
           tone(fanfare[i], 0.34, i % 2 ? 'sawtooth' : 'triangle', 0.068, fanfare[i] * 1.01, i * 0.068);
         }
       },
-      playRouletteTick: function () {
+      playShelfTick: function () {
         playHat(0.025);
-        tone(1120, 0.035, 'square', 0.045, 760);
+        tone(1120, 0.035, 'square', 0.042, 760);
       },
-      playMedalShower: function (big) {
-        // ゲーセンのメダルジャラジャラ金属音カスケード！
+      playChestOpen: function (grade) {
+        var ns = grade === 'gold'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+          : (grade === 'silver' ? [523.25, 659.25, 783.99, 1046.5, 1318.51] : [440, 554.37, 659.25, 880]);
+        for (var i = 0; i < ns.length; i++) tone(ns[i], 0.28, 'triangle', 0.072, ns[i] * 1.02, i * 0.055);
+      },
+      playChestUpgrade: function () {
+        [587.33, 880, 1174.66, 1760].forEach(function (f, i) {
+          tone(f, 0.24, 'sawtooth', 0.058, f * 1.08, i * 0.05);
+        });
+      },
+      playShardShower: function (big) {
+        // 星のかけらキラキラ音カスケード！
         var count = big ? 8 : 3;
         for (var i = 0; i < count; i++) {
           var f = 1760 + (i % 4) * 280 + Math.random() * 140;

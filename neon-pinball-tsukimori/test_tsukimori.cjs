@@ -543,65 +543,197 @@ test('Fixed full-table camera & deep pinball loop: flippers/center bumper visibl
   assert.strictEqual(pb.state.savePost.shield, 3, 'M-O-N clear must recharge Center Bumper shield to 3/3');
 });
 
-// 19) 羽根モノ × メダルピンボール完全ループ検証（チャッカー→大羽根開放→役物SP/V回転体→V入賞→3R/7R/16Rルーレット→ボーナス完走＆3種精巧筐体）
-test('Hanemono x Medal-Pinball loop: Chacker -> Golden Wings -> Yakumono SP/V-Disk -> Roulette (3R/7R/16R) -> Bonus Medal Fountain & 3 Cabinet Themes', () => {
+// 19) 月の扉ギミック完全ループ検証（星の鍵穴→バネ減衰の月の扉→流れ星レール→宝箱3段棚→ムーンクエスト＆3種筐体）
+test('Moon Gate loop: Keyholes -> Spring-damped Moon Doors -> Workshop -> Treasure Shelf -> Moon Quest & 3 Cabinet Themes', () => {
   const Cab = require('./gl/cabinet_art.js');
-  assert.strictEqual(Cab.THEMES.length, 3, 'all 3 ornate cabinet themes (clockwork/arcade/fantasy) must be available');
+  assert.strictEqual(Cab.THEMES.length, 3, 'all 3 ornate cabinet themes must be available');
+  assert.strictEqual(Cab.THEMES[1].label, '星祭りの金時計', 'theme 1 must be renamed away from gambling gold');
   const pb = PhysicsMod.createPinball();
+  pb.setSeed(101);
   pb.resetGame();
-  const hm = pb.state.hanemono;
-  assert.strictEqual(hm.enabled, true, 'Hanemono flagship mode must be enabled by default');
-  assert.strictEqual(hm.chackers.length, 3, 'must have L1, R1, and T2 chackers');
-  assert.strictEqual(hm.dropTargets.length, 3, 'must have 3-bank gold drop targets');
+  const mg = pb.state.moonGate;
+  assert.strictEqual(mg.enabled, true, 'Moon Gate flagship mode must be enabled by default');
+  assert.strictEqual(mg.keyholes.length, 3, 'must have L1, R1, and T2 star keyholes');
+  assert.strictEqual(mg.dropTargets.length, 3, 'must have 3-bank gold drop targets');
   assert.strictEqual(pb.cycleCabinetTheme(), 1);
   assert.strictEqual(pb.cycleCabinetTheme(), 2);
   assert.strictEqual(pb.cycleCabinetTheme(), 0);
 
-  // 1) 2回開放チャッカー入賞 → 大羽根オープン＋メダル獲得！
+  // 1) ★2星の鍵穴 → 月の扉バネ開放＋星のかけら獲得！
   const b = pb.state.balls[0];
-  b.inLane = false; b.x = hm.chackers[2].x; b.z = hm.chackers[2].z; b.vx = 0; b.vz = -5;
-  let sawChacker = false, sawWing = false;
+  b.inLane = false; b.x = mg.keyholes[2].x; b.z = mg.keyholes[2].z; b.vx = 0; b.vz = -5;
+  let sawKeyhole = false, sawDoor = false;
   for (let i = 0; i < 15; i++) {
     const evs = pb.step(0.03, { left: true });
-    if (evs.some((e) => e.type === 'chacker' && e.opens === 2)) sawChacker = true;
-    if (evs.some((e) => e.type === 'wing_open')) sawWing = true;
+    if (evs.some((e) => e.type === 'keyhole' && e.opens === 2)) sawKeyhole = true;
+    if (evs.some((e) => e.type === 'door_open')) sawDoor = true;
   }
-  assert.strictEqual(sawChacker, true, 'T2 chacker must fire 2-open chacker event');
-  assert.strictEqual(sawWing, true, 'chacker must open mechanical golden wings');
-  assert(hm.wings.angle > 0.5, `wings must open wide, got ${hm.wings.angle}`);
-  assert(hm.medals >= 60, `T2 chacker must award medals, got ${hm.medals}`);
+  assert.strictEqual(sawKeyhole, true, 'T2 star keyhole must fire 2-open keyhole event');
+  assert.strictEqual(sawDoor, true, 'keyhole must open spring-damped Moon Doors');
+  assert(mg.doors.angle > 0.5, `Moon Doors must open wide, got ${mg.doors.angle}`);
+  assert(mg.shards >= 60, `T2 keyhole must award shards, got ${mg.shards}`);
 
-  // 2) 開放中の役物突入（SPルート）→ 5穴回転体V-REACH → V入賞 → ラウンド抽選ルーレット → ボーナスラウンド消化！
-  pb.enterYakumono(b, true, []);
-  assert.strictEqual(hm.yakumono.phase, 'sp_chute', 'SP entry must enter sp_chute phase');
-  // Advance through sp_chute into vdisk
-  for (let i = 0; i < 45; i++) pb.step(0.03, { left: true });
-  assert.strictEqual(hm.yakumono.phase, 'vdisk', 'sp_chute must transition to rotating 5-pocket V-Disk');
-  assert.strictEqual(hm.yakumono.vReach, true, 'V-Disk must trigger V-REACH suspense');
-  // Force V-IN deterministically to verify roulette -> bonus round -> medal payout
-  hm.yakumono.vWin = true;
-  let sawVIn = false, sawLock = false;
-  for (let i = 0; i < 160; i++) {
+  // 2) クエスト発動後のSTEPクリア＆1玉規律
+  pb.startTreasureShelf([], 16.5);
+  for (let i = 0; i < 240 && mg.treasureShelf.active; i++) pb.step(0.03, { left: true });
+  assert.strictEqual(mg.quest.active, true, 'Treasure shelf completion must start Moon Quest');
+  const beforeShards = mg.shards;
+  pb.enterWorkshop(b, true, []);
+  let sawStepClear = false;
+  for (let i = 0; i < 40; i++) {
     const evs = pb.step(0.03, { left: true });
-    if (evs.some((e) => e.type === 'v_in')) sawVIn = true;
-    if (evs.some((e) => e.type === 'roulette_lock')) sawLock = true;
+    if (evs.some((e) => e.type === 'quest_step_clear')) sawStepClear = true;
   }
-  assert.strictEqual(sawVIn, true, 'V-pocket drop must trigger V IN event');
-  assert.strictEqual(sawLock, true, 'Round lottery roulette must lock cleanly');
-  assert.strictEqual(hm.bonus.active, true, 'Roulette lock must start Bonus Round mode');
-  assert([3, 7, 16].includes(hm.bonus.maxRounds), `Bonus rounds must be 3/7/16, got ${hm.bonus.maxRounds}`);
+  assert.strictEqual(sawStepClear, true, 'Quest workshop shot must trigger quest_step_clear');
+  assert(mg.shards >= beforeShards + 160, 'Quest step clear must pay out shards');
+  assert.strictEqual(pb.state.balls.length, 1, '1-ball discipline must be maintained');
+});
 
-  // 3) ボーナス中の役物イン → ラウンドクリア＆メダル大放出！
-  const beforeMedals = hm.medals;
-  pb.enterYakumono(b, true, []);
-  let sawRoundClear = false;
-  for (let i = 0; i < 30; i++) {
-    const evs = pb.step(0.03, { left: true });
-    if (evs.some((e) => e.type === 'round_clear')) sawRoundClear = true;
+// 20) 物理ギミック決定論テスト（扉の衝突反発・シーソー重み傾き・回転歯車の祭壇IN＆外れ・金の棚の縁揺れ）
+test('Deterministic physics gimmicks: Door bounce, Seesaw weight tilt, Gear Altar IN vs Near-Miss, Gold Shelf Rim Wobble', () => {
+  // A) 閉じた月の扉は本物の衝突で玉を反発させる
+  const pb1 = PhysicsMod.createPinball();
+  pb1.setSeed(42);
+  pb1.resetGame();
+  const b1 = pb1.state.balls[0];
+  b1.inLane = false; b1.x = -3.8; b1.z = -14.8; b1.vx = 0; b1.vz = 14.0;
+  let sawBounce = false;
+  for (let i = 0; i < 12; i++) {
+    const evs = pb1.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'door_bounce')) sawBounce = true;
   }
-  assert.strictEqual(sawRoundClear, true, 'Bonus yakumono shot must trigger round_clear');
-  assert(hm.medals >= beforeMedals + 160, 'Round clear must pay out big medals');
-  assert.strictEqual(pb.state.balls.length, 1, '1-ball discipline must be maintained throughout Hanemono loop');
+  assert.strictEqual(sawBounce, true, 'Closed Moon Door must physically bounce the ball');
+  assert.strictEqual(pb1.state.moonGate.workshop.phase, 'idle', 'Closed door must block workshop entry');
+
+  // B) シーソーは玉の重み（右寄りに落ちた位置）で実際に右へ傾く
+  const pb2 = PhysicsMod.createPinball();
+  pb2.setSeed(77);
+  pb2.resetGame();
+  const b2 = pb2.state.balls[0];
+  b2.inLane = false; b2.x = 0.8; b2.z = -13.4; b2.vx = 2.0; b2.vz = 4.0;
+  pb2.enterWorkshop(b2, false, []);
+  assert.strictEqual(pb2.state.moonGate.workshop.phase, 'seesaw');
+  let maxTilt = 0;
+  for (let i = 0; i < 35; i++) {
+    pb2.step(0.016, { left: true });
+    if (pb2.state.moonGate.workshop.seesawAngle > maxTilt) maxTilt = pb2.state.moonGate.workshop.seesawAngle;
+  }
+  assert(maxTilt > 0.04, `Seesaw must physically tilt under ball weight, got maxTilt=${maxTilt}`);
+
+  // C) 回転する星の歯車：祭壇ポケット位置へ投入→物理で祭壇点灯(altar_lit)
+  const pbIn = PhysicsMod.createPinball();
+  pbIn.setSeed(7);
+  pbIn.resetGame();
+  const bIn = pbIn.state.balls[0];
+  bIn.inLane = false;
+  pbIn.enterWorkshop(bIn, true, []);
+  const wsIn = pbIn.state.moonGate.workshop;
+  wsIn.phase = 'gear'; wsIn.t = 0.5; wsIn.gearAngle = 0;
+  wsIn.wx = -0.9 + 2.02; wsIn.wz = -6.8; wsIn.wvx = 0; wsIn.wvz = 1.0;
+  let sawAltar = false;
+  for (let i = 0; i < 80; i++) {
+    const evs = pbIn.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'altar_lit')) { sawAltar = true; break; }
+  }
+  assert.strictEqual(sawAltar, true, 'Ball guided into altar pocket must physically trigger altar_lit');
+
+  // D) 回転する星の歯車：反対ポケットへ投入→物理で外れ(near_miss)＋次回扉延長
+  const pbMiss = PhysicsMod.createPinball();
+  pbMiss.setSeed(7);
+  pbMiss.resetGame();
+  const bMiss = pbMiss.state.balls[0];
+  bMiss.inLane = false;
+  pbMiss.enterWorkshop(bMiss, true, []);
+  const wsMiss = pbMiss.state.moonGate.workshop;
+  wsMiss.phase = 'gear'; wsMiss.t = 0.5; wsMiss.gearAngle = 0;
+  const oppAng = (2 * Math.PI * 2) / 5;
+  wsMiss.wx = -0.9 + Math.cos(oppAng) * 2.02;
+  wsMiss.wz = -6.8 + Math.sin(oppAng) * 2.02;
+  wsMiss.wvx = 0; wsMiss.wvz = 0;
+  let sawMiss = false;
+  for (let i = 0; i < 120; i++) {
+    const evs = pbMiss.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'near_miss')) { sawMiss = true; break; }
+  }
+  assert.strictEqual(sawMiss, true, 'Ball in non-altar pocket must trigger near_miss follow-up');
+  assert(pbMiss.state.moonGate.nearMissBoost > 0, 'Near-miss must grant next door-open time boost');
+
+  // E) 宝箱3段棚：金の棚の縁（x≈1.7）で減速しリム・ウォブル(shelf_rim_wobble)を再現
+  const pbRim = PhysicsMod.createPinball();
+  pbRim.setSeed(123);
+  pbRim.resetGame();
+  pbRim.startTreasureShelf([], 9.5);
+  pbRim.state.moonGate.treasureShelf.bx = 1.25;
+  pbRim.state.moonGate.treasureShelf.bvx = 1.65;
+  let sawWobble = false;
+  for (let i = 0; i < 90; i++) {
+    const evs = pbRim.step(0.016, { left: true });
+    if (evs.some((e) => e.type === 'shelf_rim_wobble')) sawWobble = true;
+  }
+  assert.strictEqual(sawWobble, true, 'Ball slowing near gold shelf rim must trigger shelf_rim_wobble');
+});
+
+// 21) 通しテスト：ギリギリ判定 → スロー＋一時ズーム → 結果の溜め → 宝箱開封 → 図鑑登録 → 固定カメラ復帰
+test('End-to-end Chance Time flow: Rim Wobble -> SlowMo + Temporary Zoom -> Result Hold -> Chest Open -> Zukan Save -> Fixed Camera Restore', () => {
+  const StoryMod = require('./core/save_story.js');
+  const { calcCamera } = require('./gl/pinball_renderer.js');
+  const pb = PhysicsMod.createPinball();
+  pb.setSeed(2026);
+  pb.resetGame();
+
+  const baseCam = calcCamera(390, 844, pb.getRenderState(), 0);
+  pb.startTreasureShelf([], 10.2);
+  pb.state.moonGate.treasureShelf.bx = 1.2;
+  pb.state.moonGate.treasureShelf.bvx = 1.8;
+
+  let sawSlow = false, sawZoom = false, sawHold = false, chestEv = null;
+  for (let i = 0; i < 320; i++) {
+    const evs = pb.step(0.025, { left: true });
+    const rs = pb.getRenderState();
+    if (rs.slowMo > 0.2) sawSlow = true;
+    if (rs.chanceZoom > 0.3) sawZoom = true;
+    if (pb.state.moonGate.treasureShelf.phase === 'hold') sawHold = true;
+    const found = evs.find((e) => e.type === 'chest_open');
+    if (found) chestEv = found;
+  }
+  assert.strictEqual(sawSlow, true, 'Chance Time close-call must trigger slowMo');
+  assert.strictEqual(sawZoom, true, 'Chance Time close-call must trigger temporary zoom');
+  assert.strictEqual(sawHold, true, 'Settled shelf must pause for result hold before opening chest');
+  assert(chestEv && chestEv.items && chestEv.items.length >= 1, 'Chest open must award rare items');
+
+  // 図鑑＆セーブデータ登録
+  const store = StoryMod.createSaveStore({
+    _m: {},
+    getItem(k) { return this._m[k] || null; },
+    setItem(k, v) { this._m[k] = v; },
+    removeItem(k) { delete this._m[k]; }
+  });
+  let sd = store.load();
+  const newly = StoryMod.registerItems(sd, chestEv.items);
+  store.save(sd);
+  const reloaded = store.load();
+  const stats = StoryMod.getCollectionStats(reloaded);
+  assert(newly.length >= 1 && stats.owned >= 1, `Items must persist to Zukan collection, got owned=${stats.owned}`);
+
+  // 終了後は必ず一時ズームが0に戻り、元の固定カメラへ完全復帰すること
+  for (let i = 0; i < 80; i++) pb.step(0.03, { left: true });
+  const afterRs = pb.getRenderState();
+  assert.strictEqual(afterRs.chanceZoom, 0, `chanceZoom must return to 0 after Chance Time, got ${afterRs.chanceZoom}`);
+  const afterCam = calcCamera(390, 844, afterRs, 0);
+  assert(Math.abs(afterCam.cy - baseCam.cy) < 1e-4 && Math.abs(afterCam.fov - baseCam.fov) < 1e-4, 'Fixed camera must restore exactly after Chance Time');
+});
+
+// 22) 脱ギャンブル表現チェック（ユーザーに見える文字列に禁止語が0件）
+test('No gambling terms in any user-visible strings across app files', () => {
+  const filesToCheck = ['index.html', 'app.js', 'gl/cabinet_art.js', 'gl/fx_overlay.js', 'game/pinball_physics.js', 'core/save_story.js', 'core/audio_fx.js'];
+  const forbidden = /(羽根モノ|大当たり|V入賞|メダル|激アツ|ルーレット|ラウンド|GRAND JACKPOT|16R|7R|3R|BIG BONUS|V-CHANCE|V IN|チャッカー|役物|大羽根|SPルート|🪙)/;
+  for (const rel of filesToCheck) {
+    const src = fs.readFileSync(path.join(__dirname, rel), 'utf8');
+    // コメント行を除いたコード本体をチェック
+    const noComments = src.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const m = noComments.match(forbidden);
+    assert(!m, `Forbidden gambling term "${m && m[0]}" found in ${rel}`);
+  }
 });
 
 console.log(`\nALL ${passed}/${passed} TESTS PASSED`);

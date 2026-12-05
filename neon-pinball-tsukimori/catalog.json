@@ -1,18 +1,18 @@
 {
   "app": "neon-pinball-tsukimori",
   "band": "B",
-  "title": "TSUKIMORI GRAND WING (Band B: Hanemono x Medal Pinball, 3 Ornate Cabinets, PC-Baked 8-Frame 3D Koro)",
-  "totalBytes": 867383,
+  "title": "TSUKIMORI MOON GATE (Band B: Physics Workshop Pinball, 3-Tier Treasure Shelf, Chance Time & Rare Item Zukan)",
+  "totalBytes": 895540,
   "files": [
     {
       "path": "index.html",
-      "bytes": 13987,
-      "sha256": "f4e3242d168c1c152bfc48ae3c4b1c068f2bd5de328a68ccd23792e408476e61"
+      "bytes": 13981,
+      "sha256": "d8ff29a8b5dbaf46589924bc295d141cd4fefe2d1e3f53f9d1f25dd6bd652843"
     },
     {
       "path": "app.js",
-      "bytes": 35517,
-      "sha256": "294e626650a79c7a0599fbbc032b695b1f92850697a1065fb65b27f1a26c0d29"
+      "bytes": 36904,
+      "sha256": "e4b079c29e54d7296ad8d54c79d85cae37ce4986fbe5aee4fbf1ec6adcc3b881"
     },
     {
       "path": "budget.json",
@@ -26,13 +26,13 @@
     },
     {
       "path": "core/audio_fx.js",
-      "bytes": 9930,
-      "sha256": "bc55d654f9e8410e00367384108acc1b7d97ab04ba4bd243ee43a29ae5c701d6"
+      "bytes": 10724,
+      "sha256": "54b428fd471f3d9d7fa3790ea6809baed5de6c12668c6a026c96b7bc9364db89"
     },
     {
       "path": "core/save_story.js",
-      "bytes": 34408,
-      "sha256": "745fd6b27e62949e912481c77cd4f0429285c1567914d4cbda8003b1ad5e11d9"
+      "bytes": 39664,
+      "sha256": "a4dce72dbf0f543225afb1e0e8cecd6b7246bb21f85f82208f268e790697dca5"
     },
     {
       "path": "game/worlds.js",
@@ -41,8 +41,8 @@
     },
     {
       "path": "game/pinball_physics.js",
-      "bytes": 77015,
-      "sha256": "18ecac21e1154c270b2737227eb6f64b7dd39bf4c056aecfe0c298837889fe93"
+      "bytes": 102134,
+      "sha256": "a0890bd37a8695d69dbea8b56c5cad1d213bcd35491a3d6fc59a0936074e8168"
     },
     {
       "path": "gl/char_portraits.js",
@@ -61,23 +61,23 @@
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 14731,
-      "sha256": "25b0512b55850b81fe0b993cc8be5a96656043e3cc41673eac6778d18fa6f0c2"
+      "bytes": 15247,
+      "sha256": "86ad63aa6d068e35e5419385917e78f9078c94865b33e426f874313900ce84af"
     },
     {
       "path": "gl/cabinet_art.js",
-      "bytes": 29254,
-      "sha256": "c2c052da3ebc077ec02af1a4ffece0c35ccc92b5236aec8a1cc2a5cc3820844c"
+      "bytes": 35951,
+      "sha256": "be093adcfdcd30cb879fa94795fdf7e33780dad767333547317525b5cb31e980"
     },
     {
       "path": "gl/fx_overlay.js",
-      "bytes": 43193,
-      "sha256": "4c1d6697a76332093f3cbd10316ca76e5351aa80eb6e7e046800178b8fdcae2d"
+      "bytes": 43647,
+      "sha256": "4950923fb5c858c528463bf8381a1f16227ca026cd1ec8c57f1be4b0c4060b61"
     },
     {
       "path": "assets/koro_3d_atlas.webp",
-      "bytes": 184114,
-      "sha256": "a4bfa149330c54c26e8b323aeca5e083f80f93b5378534f2c14a354ded00d08f"
+      "bytes": 172054,
+      "sha256": "bad4c0fd3dbebfc20b85f1c94b4d38efc71cf750c581754d6deca7f7c497cb08"
     },
     {
       "path": "assets/koro_a.webp",

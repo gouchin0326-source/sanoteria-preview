@@ -182,21 +182,22 @@
   }
 
   function getCabinetLabel() {
-    var hm = pinball.state.hanemono;
-    var idx = hm ? (hm.cabinetTheme || 0) : 0;
+    var mg = pinball.state.moonGate;
+    var idx = mg ? (mg.cabinetTheme || 0) : 0;
     if (window.TsukimoriCabinetArt && window.TsukimoriCabinetArt.getTheme) {
       return window.TsukimoriCabinetArt.getTheme(idx).label;
     }
-    return ['月時計・真鍮', '王道ゴールド筐体', 'からくり魔法陣'][idx % 3];
+    return ['月時計・真鍮', '星祭りの金時計', 'からくり魔法陣'][idx % 3];
   }
 
   function syncHUD() {
     var st = pinball.state;
-    var hm = st.hanemono;
-    if (hm && hm.enabled && gameMode !== 'trial') {
-      scoreVal.textContent = '🪙 ' + (hm.medals || 0).toLocaleString();
+    var mg = st.moonGate;
+    if (mg && mg.enabled && gameMode !== 'trial') {
+      scoreVal.textContent = '✦ ' + (mg.shards || 0).toLocaleString();
       if (bestVal) {
-        bestVal.textContent = 'JP ' + (hm.jackpotPool || 1500).toLocaleString() + '  ·  V ' + (hm.vHits || 0) + '回';
+        var colInfo = (storyMod && storyMod.getCollectionStats) ? storyMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
+        bestVal.textContent = 'お宝 ' + colInfo.owned + '/' + colInfo.total + '  ·  祭壇 ' + (mg.altarHits || 0) + '回';
       }
     } else {
       scoreVal.textContent = String(st.score).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -217,7 +218,7 @@
       for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < st.ballsLeft ? '' : ' off') + '"></span>';
       ballDots.innerHTML = html;
     }
-    worldTag.textContent = (hm && hm.enabled) ? ('筐体：' + getCabinetLabel() + ' ▸') : (st.world.name + ' ▸');
+    worldTag.textContent = (mg && mg.enabled) ? ('筐体：' + getCabinetLabel() + ' ▸') : (st.world.name + ' ▸');
   }
 
   function startMode(mode, stageOverride) {
@@ -230,7 +231,7 @@
       pinball.setWorld(0);
       setScreenMode('play');
       syncHUD();
-      showBanner('TSUKIMORI GRAND WING', '1・2チャッカー → 羽根OPEN → 回転体V入賞を狙え！', 1.6, false);
+      showBanner('TSUKIMORI MOON GATE', '星の鍵穴 → 月の扉OPEN → 祭壇点灯でお宝GET！', 1.6, false);
     } else if (mode === 'story') {
       var stg = typeof stageOverride === 'number' ? stageOverride : 0;
       pinball.setWorld(stg);
@@ -242,7 +243,7 @@
         cutscene.start(sceneKey, function () {
           setScreenMode('play');
           syncHUD();
-          showBanner('TSUKIMORI GRAND WING', '1・2チャッカー → 羽根OPEN → V入賞を狙え！', 1.4, false);
+          showBanner('TSUKIMORI MOON GATE', '星の鍵穴 → 月の扉OPEN → 祭壇点灯でお宝GET！', 1.4, false);
         });
       } else {
         setScreenMode('play');
@@ -413,12 +414,12 @@
     setScreenMode('title');
   });
 
-  // 1タップで3種の精巧な筐体デザイン（月時計・真鍮／王道ゴールド／からくり魔法陣）をライブ切替！
+  // 1タップで3種の精巧な筐体デザイン（月時計・真鍮／星祭りの金時計／からくり魔法陣）をライブ切替！
   worldTag.addEventListener('click', function (e) {
     e.stopPropagation();
     ensureAudioFromSetting();
-    var hm = pinball.state.hanemono;
-    if (hm && hm.enabled && pinball.cycleCabinetTheme) {
+    var mg = pinball.state.moonGate;
+    if (mg && mg.enabled && pinball.cycleCabinetTheme) {
       pinball.cycleCabinetTheme();
       audio.playWorldShift();
       haptic('bumper');
@@ -578,18 +579,39 @@
       else if (ev.type === 'rollover') { if (audio.playRollover) audio.playRollover(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'rollover_clear') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'post_save') { if (audio.playSafeBounce) audio.playSafeBounce(); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'chacker') { if (audio.playChacker) audio.playChacker(ev.opens); haptic('bumper'); hudDirty = true; }
-      else if (ev.type === 'wing_open') { if (audio.playWingOpen) audio.playWingOpen(); haptic('bumper'); }
-      else if (ev.type === 'drop_bank_clear') { audio.playJackpot(); if (audio.playMedalShower) audio.playMedalShower(true); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'yakumono_in' || ev.type === 'sp_route') { if (audio.playYakumonoIn) audio.playYakumonoIn(ev.sp); haptic(ev.sp ? 'jackpot' : 'bumper'); }
-      else if (ev.type === 'heartbeat') { if (audio.playHeartbeat) audio.playHeartbeat(); haptic('bumper'); }
-      else if (ev.type === 'v_in') { if (audio.playVIn) audio.playVIn(); if (audio.playMedalShower) audio.playMedalShower(true); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'v_miss') { if (audio.playSafeBounce) audio.playSafeBounce(); hudDirty = true; }
-      else if (ev.type === 'roulette_tick') { if (audio.playRouletteTick) audio.playRouletteTick(); }
-      else if (ev.type === 'roulette_lock') { if (audio.playVIn) audio.playVIn(); if (audio.playMedalShower) audio.playMedalShower(ev.rounds >= 16); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'round_clear') { audio.playJackpot(); if (audio.playMedalShower) audio.playMedalShower(true); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'grand_jp') { if (audio.playVIn) audio.playVIn(); if (audio.playMedalShower) audio.playMedalShower(true); haptic('jackpot'); hudDirty = true; }
-      else if (ev.type === 'medal_burst') { if (audio.playMedalShower && !ev.big) audio.playMedalShower(false); hudDirty = true; }
+      else if (ev.type === 'keyhole') { if (audio.playKeyhole) audio.playKeyhole(ev.opens); haptic('bumper'); hudDirty = true; }
+      else if (ev.type === 'door_open') { if (audio.playDoorOpen) audio.playDoorOpen(); haptic('bumper'); }
+      else if (ev.type === 'door_bounce') { audio.playTarget(); haptic('bumper'); }
+      else if (ev.type === 'drop_bank_clear') { audio.playJackpot(); if (audio.playShardShower) audio.playShardShower(true); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'workshop_in' || ev.type === 'star_rail_in') { if (audio.playWorkshopIn) audio.playWorkshopIn(ev.starRail); haptic(ev.starRail ? 'jackpot' : 'bumper'); }
+      else if (ev.type === 'heartbeat') { if (audio.playHeartbeat) audio.playHeartbeat(ev.fast); haptic('bumper'); }
+      else if (ev.type === 'altar_lit') {
+        if (audio.playAltarLit) audio.playAltarLit();
+        if (audio.playShardShower) audio.playShardShower(true);
+        saveData.altarHits = (saveData.altarHits || 0) + 1;
+        persistSave();
+        haptic('jackpot'); hudDirty = true;
+      }
+      else if (ev.type === 'near_miss') { if (audio.playSafeBounce) audio.playSafeBounce(); hudDirty = true; }
+      else if (ev.type === 'shelf_tick') { if (audio.playShelfTick) audio.playShelfTick(); }
+      else if (ev.type === 'shelf_rim_wobble') { if (audio.playHeartbeat) audio.playHeartbeat(true); haptic('bumper'); }
+      else if (ev.type === 'chest_upgrade') { if (audio.playChestUpgrade) audio.playChestUpgrade(); haptic('jackpot'); }
+      else if (ev.type === 'chest_open') {
+        if (audio.playChestOpen) audio.playChestOpen(ev.grade);
+        if (audio.playShardShower) audio.playShardShower(ev.grade === 'gold');
+        if (storyMod && storyMod.registerItems && ev.items) {
+          storyMod.registerItems(saveData, ev.items);
+          persistSave();
+        }
+        haptic('jackpot'); hudDirty = true;
+      }
+      else if (ev.type === 'quest_step_clear') { audio.playJackpot(); if (audio.playShardShower) audio.playShardShower(true); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'quest_complete') { if (audio.playAltarLit) audio.playAltarLit(); if (audio.playShardShower) audio.playShardShower(true); haptic('jackpot'); hudDirty = true; }
+      else if (ev.type === 'shard_burst') {
+        if (audio.playShardShower && !ev.big) audio.playShardShower(false);
+        saveData.totalShards = (saveData.totalShards || 0) + (ev.shards || 0);
+        hudDirty = true;
+      }
       else if (ev.type === 'luno_ring') { if (audio.playLunoRing) audio.playLunoRing(); haptic('bumper'); hudDirty = true; }
       else if (ev.type === 'yakumo_weak') { audio.playJackpot(); haptic('jackpot'); hudDirty = true; }
       else if (ev.type === 'hyper_rail' || ev.type === 'gate_boost' || ev.type === 'sky_ramp') { audio.playLaunch(); haptic('jackpot'); hudDirty = true; }
@@ -642,12 +664,13 @@
           hudDirty = true;
           persistSave();
           var sc = ev.score || 0;
-          var hm = pinball.state.hanemono;
-          var medals = hm ? (hm.medals || 0) : 0;
-          var vHits = hm ? (hm.vHits || 0) : 0;
-          var rank = (medals >= 1500 || sc >= 80000) ? '★★★ RANK S' : ((medals >= 600 || sc >= 30000) ? '★★☆ RANK A' : ((medals >= 200 || sc >= 10000) ? '★☆☆ RANK B' : 'RANK C'));
-          var titleTxt = (hm && hm.enabled) ? ('🪙 ' + medals.toLocaleString() + ' MEDALS') : ('SCORE ' + sc.toLocaleString());
-          var detail = rank + '  ·  V入賞 ' + vHits + '回  ·  SCORE ' + sc.toLocaleString() + '  ·  ↻ タップでもういちど';
+          var mg = pinball.state.moonGate;
+          var shards = mg ? (mg.shards || 0) : 0;
+          var altarHits = mg ? (mg.altarHits || 0) : 0;
+          var colStat = (storyMod && storyMod.getCollectionStats) ? storyMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
+          var rank = (shards >= 1500 || sc >= 80000) ? '★★★ RANK S' : ((shards >= 600 || sc >= 30000) ? '★★☆ RANK A' : ((shards >= 200 || sc >= 10000) ? '★☆☆ RANK B' : 'RANK C'));
+          var titleTxt = (mg && mg.enabled) ? ('✦ ' + shards.toLocaleString() + ' 星のかけら') : ('SCORE ' + sc.toLocaleString());
+          var detail = rank + '  ·  祭壇 ' + altarHits + '回  ·  お宝 ' + colStat.owned + '/' + colStat.total + '  ·  ↻ タップでもういちど';
           showBanner(titleTxt, detail, 0, true);
         }
       }
@@ -727,12 +750,18 @@
       pendingNudgeX = 0;
 
       handleEvents(evs);
-      audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.world.bgmRoot, pinball.state.combo, pinball.state.world.isBoss);
+      var mgLoop = pinball.state.moonGate;
+      var chanceOn = !!(mgLoop && mgLoop.chanceTime && mgLoop.chanceTime.active);
+      if (mgLoop && mgLoop.treasureShelf && mgLoop.treasureShelf.active && bannerTimer > 0) {
+        bannerTimer = 0;
+        hideBanner();
+      }
+      audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.world.bgmRoot, pinball.state.combo, pinball.state.world.isBoss, chanceOn);
     } else {
       // タイトル画面・カットシーン・ずかん中も時間を滑らかに進行！
       pinball.state.time += dt;
       if (zukanState.talkTimer > 0) zukanState.talkTimer = Math.max(0, zukanState.talkTimer - dt);
-      audio.setState(false, true, pinball.state.world.bgmRoot, 0, false);
+      audio.setState(false, true, pinball.state.world.bgmRoot, 0, false, false);
     }
 
     var rs = pinball.getRenderState();

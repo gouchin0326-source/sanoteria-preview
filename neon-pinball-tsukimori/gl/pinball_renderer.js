@@ -13,18 +13,23 @@
     var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.36;
     var time = (rs && rs.time) || 0;
     var gravTilt = (rs && rs.gravTilt) || 0;
+    var czAmt = Math.max(0, Math.min(1, (rs && rs.chanceZoom) || 0));
+    var fx = (rs && typeof rs.chanceFocusX === 'number') ? rs.chanceFocusX : -0.9;
+    var fz = (rs && typeof rs.chanceFocusZ === 'number') ? rs.chanceFocusZ : -6.8;
     // 100%固定カメラ（盤面最上部の月穴 z=-32 〜 下フリッパー z=15.2・中央バンパー z=16.5・下端 z=20.2 まで常に画面内！）
-    var camX = sh * Math.sin(time * 67.0) + gravTilt * 0.55;
-    var camY = 52.0;
-    var camZ = 32.5 + sh * Math.cos(time * 53.0);
-    var tgtZ = -0.4;
-    var fwd = normalize(-camX, -camY, tgtZ - camZ);
+    // 例外：チャンスタイムのきわどい瞬間のみ一時ズームし、終了後は必ず元の固定位置へ復帰する
+    var camX = sh * Math.sin(time * 67.0) + gravTilt * 0.55 + fx * 0.38 * czAmt;
+    var camY = 52.0 - 11.5 * czAmt;
+    var camZ = 32.5 - 6.8 * czAmt + sh * Math.cos(time * 53.0);
+    var tgtX = fx * 0.55 * czAmt;
+    var tgtZ = -0.4 + (fz - (-0.4)) * 0.58 * czAmt;
+    var fwd = normalize(tgtX - camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
     // 縦フィット(上穴〜下端)と横フィット(両壁・プランジャーレーン)の小さい方を採用し、全比率で絶対見切れない！
     var fovV = 1.06;
     var fovH = (0.48 * aspect) / 0.255;
-    var fov = Math.min(fovV, fovH);
+    var fov = Math.min(fovV, fovH) * (1.0 + 0.14 * czAmt);
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 
