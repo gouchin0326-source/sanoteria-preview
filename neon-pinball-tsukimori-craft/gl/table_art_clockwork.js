@@ -356,21 +356,38 @@
       }
     }
 
-    // 3) 上部電光マーキー＋チャンスタイムゲージ
+    // ★v10.0 初回プレイだけの超シンプル操作ガイド（最初のフリップまで下端に控えめ表示）
+    if (!rs.hasFlipped && !rs.ballInLane) {
+      var hAlpha = (0.42 + 0.25 * Math.sin(nowT * 4.5)).toFixed(2);
+      ctx.font = '900 11px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255, 238, 170, ' + hAlpha + ')';
+      ctx.textAlign = 'left'; ctx.fillText('◀ 左タップ：左フリッパー', 14, h - 22);
+      ctx.textAlign = 'right'; ctx.fillText('右フリッパー：右タップ ▶', w - 14, h - 22);
+      ctx.textAlign = 'center';
+    }
+
+    // 3) ★v10.0 上部電光マーキー（ウィザード残り秒数・動的ターゲット誘導・ラストボール表示）
     var mq = projFn(PLAY_CX, 0.8, -29.8);
     if (mq) {
       var mh = Math.max(21, mq.s * 2.1);
       var mc = tb.moonClock || {};
-      var statusText = (mc.midnightTimer > 0)
-        ? ('👑 真夜中のからくり大解放!! 残り ' + Math.ceil(mc.midnightTimer) + 's 👑')
+      var remJ = 0;
+      if (tb.jewels) for (var jci = 0; jci < tb.jewels.length; jci++) if (!tb.jewels[jci].lit) remJ++;
+      var statusText = rs.wizardActive
+        ? ('👑 GRAND ECLIPSE  ' + (rs.wizardTimer || 0).toFixed(1) + 's  ×3無敵!! 👑')
+        : (mc.midnightTimer > 0)
+        ? ('🌑 皆既月食・真夜中の大解放!! 残り ' + Math.ceil(mc.midnightTimer) + 's')
         : questActive
         ? ('✦ ムーンクエスト STEP ' + tb.quest.step + '/' + tb.quest.maxSteps + '  ✦' + tb.quest.shardsEarned + ' ✦')
-        : (tb.treasureShelf && tb.treasureShelf.active) ? '✦ 宝箱の3段棚 チャレンジ中!! ✦'
+        : (tb.treasureShelf && tb.treasureShelf.active) ? '✦ 月時計の秘宝円盤 回転中!! ✦'
         : (ws.phase === 'star_rail') ? '✦ 流れ星レール突入!! ✦'
         : (ws.altarNear) ? '✦ チャンスタイム!! 祭壇へ入れっ!! ✦'
         : (tb.rollovers && tb.rollovers.skillWindow > 0) ? '✦ SKILL SHOT! 光る上レーンを通せ!! ✦'
         : (tb.doors && tb.doors.angle > 0.25) ? '✦ 月の扉OPEN!! 中央の工房へ撃て!! ✦'
-        : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 秘宝✦' + (tb.relicPool || 1500).toLocaleString());
+        : (remJ > 0 && remJ <= 2) ? ('💎 あと' + remJ + '宝石でコンプ!! 左右を狙え!')
+        : rs.lastBallMagic ? '✦ LAST BALL 守護バリア発動中!! ✦'
+        : ((rs.combo || 0) >= 5 ? ('⚡ ' + rs.combo + ' COMBO!! 倍率 ×' + (rs.multiplier || 1) + ' ⚡')
+        : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 秘宝✦' + (tb.relicPool || 1500).toLocaleString()));
       ctx.font = '900 ' + Math.max(9, Math.round(mh * 0.44)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
       var mw = Math.min(w * 0.88, Math.max(186, ctx.measureText(statusText).width + 30));
       var mg = ctx.createLinearGradient(mq.x - mw * 0.5, mq.y - mh * 0.5, mq.x + mw * 0.5, mq.y + mh * 0.5);

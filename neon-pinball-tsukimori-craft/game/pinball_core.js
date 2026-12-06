@@ -182,10 +182,19 @@
         if (vn < 0) {
           var isCounter = state.moonCharge >= 0.72 && Math.abs(f.angVel) > 4.0;
           var isCradle = f.pressed && Math.abs(f.angVel) < 1.2;
-          var rest = Math.abs(f.angVel) > 2.0 ? (isCounter ? 0.95 : 0.68) : (isCradle ? 0.16 : 0.34);
+          // ★v10.0 実機プロ技「ライブキャッチ」（上がり切った直後に強打球を柔らかく受け止める）
+          var isLiveCatch = f.pressed && Math.abs(f.ang - f.up) < 0.09 && Math.abs(f.angVel) < 2.4 && Math.abs(vn) > 8.0 && (ball.liveCatchCd || 0) <= 0;
+          var rest = Math.abs(f.angVel) > 2.0 ? (isCounter ? 0.95 : 0.68) : (isLiveCatch ? 0.06 : (isCradle ? 0.16 : 0.34));
           ball.vx -= (1 + rest) * vn * nx;
           ball.vz -= (1 + rest) * vn * nz;
-          if (isCradle) { ball.vx *= 0.84; ball.vz *= 0.84; }
+          if (isLiveCatch) {
+            ball.liveCatchCd = 1.6;
+            ball.vx *= 0.38; ball.vz *= 0.38;
+            state.zoomPulse = Math.max(state.zoomPulse, 0.28);
+            if (events) events.push({ type: 'live_catch', x: cx, z: cz, pts: addScore(450) });
+          } else if (isCradle) {
+            ball.vx *= 0.84; ball.vz *= 0.84;
+          }
           if (Math.abs(f.angVel) > 4.0) {
             var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0 && (ball.perfectCd || 0) <= 0;
             var boost = isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50);
@@ -194,6 +203,7 @@
             if (isPerfect) {
               ball.perfectCd = 0.38;
               ball.vx *= 1.16; ball.vz *= 1.16;
+              state.hitStop = Math.max(state.hitStop, 0.022);
               state.shockwave = Math.max(state.shockwave, 0.48);
               state.camShake = Math.max(state.camShake, 0.30);
               state.zoomPulse = Math.max(state.zoomPulse, 0.40);
@@ -297,6 +307,8 @@
       state.zoomPulse = 0;
       state.idleSec = 0;
       state.gameOver = false;
+      state.lastBallShield = true;
+      state.hasFlipped = false;
       state.balls = [];
       buildBumpers();
       state.bumpers = bumpers;
@@ -320,9 +332,11 @@
       var simDt = rawDt * timeScale;
       state.time += rawDt;
 
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      state.multiplier = Math.min(8, Math.max(state.multiplier, 1 + Math.floor(state.combo / 2)));
       if (state.comboTimer > 0) {
         state.comboTimer -= rawDt;
-        if (state.comboTimer <= 0) state.combo = 0;
+        if (state.comboTimer <= 0) { state.combo = 0; state.multiplier = 1; }
       }
       if (state.feverTimer > 0) state.feverTimer = Math.max(0, state.feverTimer - rawDt);
       if (state.ballSaveTimer > 0) state.ballSaveTimer = Math.max(0, state.ballSaveTimer - rawDt);
@@ -339,6 +353,7 @@
       if (state.gameOver) return events;
 
       state.gravTilt = clamp(input.gravTilt || 0, -1, 1);
+      if (input.left || input.right) state.hasFlipped = true;
       var hasActiveInput = !!(input.left || input.right || input.plungerHold || input.launchPulse || input.nudgeX || Math.abs(state.gravTilt) > 0.08);
       if (hasActiveInput) state.idleSec = 0;
       else state.idleSec += rawDt;
@@ -348,7 +363,7 @@
         savePost.regenCd = Math.max(0, savePost.regenCd - rawDt);
         if (savePost.regenCd <= 0) { savePost.shield = savePost.maxShield; savePost.flash = 1.0; }
       }
-      savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0) && state.idleSec < 4.5;
+      savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0 || (state.ballsLeft === 1 && state.lastBallShield)) && state.idleSec < 4.5;
 
       // 台固有物理ステップ
       if (tableInst && tableInst.onStep) tableInst.onStep(rawDt, simDt, events);
@@ -515,16 +530,33 @@
         }
       }
 
-      // ドレイン判定
+      // ドレイン判定（★v10.0 ラストボール・マジック1回限定救済＆エンド・オブ・ボール・ボーナス集計）
       for (var d = state.balls.length - 1; d >= 0; d--) {
+        if (state.balls[d].liveCatchCd > 0) state.balls[d].liveCatchCd = Math.max(0, state.balls[d].liveCatchCd - rawDt);
         if (state.balls[d].z > 20.6) {
           state.balls.splice(d, 1);
           if (state.balls.length === 0) {
             if (state.ballSaveTimer > 0 && state.idleSec < 4.0) {
               spawnBallInLane(); launchPlunger(0.95, events);
               events.push({ type: 'ball_saved', x: PLAY_CX, z: 13.0 });
+            } else if (state.ballsLeft === 1 && state.lastBallShield && state.idleSec < 4.0) {
+              state.lastBallShield = false;
+              state.slowMo = Math.max(state.slowMo, 0.72);
+              state.shockwave = Math.max(state.shockwave, 0.85);
+              state.ballSaveTimer = Math.max(state.ballSaveTimer, 4.0);
+              spawnBallInLane(); launchPlunger(0.92, events);
+              events.push({ type: 'last_ball_save', x: PLAY_CX, z: 13.0 });
             } else {
-              state.ballsLeft--; state.combo = 0;
+              var tbB = state.table;
+              var bonusMult = Math.max(1, state.multiplier || 1);
+              var altarCnt = tbB ? (tbB.altarHits || 0) : 0;
+              var bonusBase = Math.min(300, Math.round(((tbB && tbB.shards) || 0) * 0.08) + state.maxCombo * 6);
+              var bonusTotal = bonusBase * bonusMult + altarCnt * 25;
+              if (bonusTotal > 0 && tableInst && tableInst.addBonusShards) {
+                tableInst.addBonusShards(bonusTotal);
+                events.push({ type: 'ball_bonus', base: bonusBase, mult: bonusMult, altarBonus: altarCnt * 25, total: bonusTotal });
+              }
+              state.ballsLeft--; state.combo = 0; state.multiplier = 1;
               if (state.ballsLeft <= 0) {
                 state.gameOver = true;
                 events.push({ type: 'game_over', score: state.score });
@@ -593,7 +625,12 @@
         skillActive: tRender.skillActive || 0,
         midnightActive: tRender.midnightActive || 0,
         wizardActive: tRender.wizardActive || 0,
+        wizardTimer: tRender.wizardTimer || 0,
         ballSkin: state.ballSkin || 0,
+        comboAura: state.combo >= 5 ? 1 : 0,
+        lastBallMagic: (state.ballsLeft === 1 && state.lastBallShield) ? 1 : 0,
+        hasFlipped: !!state.hasFlipped,
+        multiplier: state.multiplier || 1,
         captiveZ: typeof tRender.captiveZ === 'number' ? tRender.captiveZ : 0.6,
         captiveFlash: tRender.captiveFlash || 0,
         orreryAng: tRender.orreryAng || 0,

@@ -348,12 +348,13 @@
         rollGain.gain.setTargetAtTime(v > 0.08 ? v * 0.026 : 0.0001, ctx.currentTime, 0.06);
         rollFilter.frequency.setTargetAtTime(240 + v * 520, ctx.currentTime, 0.06);
       },
-      setState: function (fever, gameOver, combo, chanceActive) {
-        isFever = !!fever;
+      setState: function (fever, gameOver, combo, chanceActive, wizardActive) {
+        isFever = !!fever || !!wizardActive;
         isChance = !!chanceActive;
         isGameOver = !!gameOver;
-        comboLv = combo || 0;
-        setTempoMs(getBaseTempo());
+        comboLv = (combo || 0) + (wizardActive ? 6 : 0);
+        var baseT = getBaseTempo();
+        setTempoMs(wizardActive ? Math.max(150, Math.round(baseT * 0.86)) : baseT);
       },
       playFlipper: function (charged) {
         playSolenoid(charged ? 118 : 88, charged ? 0.16 : 0.12);
@@ -391,7 +392,31 @@
         if (warn) tone(210, 0.14, 'square', 0.04, 120, 0.06);
       },
       playSlingshot: function () { tone(420, 0.09, 'sawtooth', 0.055, 860); },
-      playTarget: function () { tone(784, 0.13, 'sine', 0.068, 1175); },
+      playTarget: function (combo) {
+        var sc = [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0, 1046.5];
+        var f = sc[Math.min(sc.length - 1, Math.max(0, (combo || 0) % sc.length))];
+        tone(f, 0.13, 'sine', 0.065, f * 1.04);
+        tone(f * 2.0, 0.09, 'triangle', 0.028, f * 2.02, 0.015);
+      },
+      playLiveCatch: function () {
+        tone(523.25, 0.08, 'sine', 0.055, 659.25);
+        tone(1046.5, 0.14, 'triangle', 0.045, 1318.5, 0.03);
+      },
+      playMascotChime: function (mood) {
+        if (mood === 'panic') {
+          tone(660, 0.08, 'triangle', 0.045, 440);
+          tone(520, 0.10, 'sine', 0.038, 392, 0.07);
+        } else if (mood === 'fanfare') {
+          [698.46, 880.0, 1046.5, 1396.91].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.048, f * 1.01, i * 0.05); });
+        } else {
+          tone(880, 0.07, 'sine', 0.036, 1174.66);
+          tone(1318.5, 0.11, 'sine', 0.032, 1567.98, 0.055);
+        }
+      },
+      playBonusTick: function (step) {
+        var f = 587.33 + Math.min(10, step || 0) * 68;
+        tone(f, 0.07, 'triangle', 0.045, f * 1.05);
+      },
       playSpinner: function () {
         playHat(0.022);
         tone(1320 + Math.random() * 240, 0.038, 'triangle', 0.045, 1760);
@@ -464,7 +489,6 @@
       playThemeShift: function () {
         [392, 523.25, 659.25, 783.99].forEach(function (f, i) { tone(f, 0.25, 'sine', 0.055, f * 1.01, i * 0.06); });
       },
-      playNudge: function () { tone(110, 0.09, 'triangle', 0.06, 52); },
       playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
     };
   }

@@ -25,7 +25,7 @@
 
   function defaultSave() {
     return {
-      v: 2,
+      v: 3,
       highScore: 0,
       bestShards: 0,
       totalShards: 0,
@@ -35,11 +35,14 @@
       ballSkin: 0,
       unlockedSkins: { chrome: true, ceramic: true },
       tables: {},
+      daily: { dateKey: '', done: {}, stamps: 0 },
+      hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0, bestTitle: '' },
       items: {},
       settings: {
         sound: true,
         nodFlip: true,
         haptics: true,
+        oneHandMode: false,
         sensitivity: 1.0
       }
     };
@@ -51,6 +54,8 @@
       items: Object.assign({}, d.items || {}),
       unlockedSkins: Object.assign({ chrome: true, ceramic: true }, d.unlockedSkins || {}),
       tables: Object.assign({}, d.tables || {}),
+      daily: Object.assign(base.daily, d.daily || {}, { done: Object.assign({}, (d.daily && d.daily.done) || {}) }),
+      hallOfFame: Object.assign(base.hallOfFame, d.hallOfFame || {}),
       settings: Object.assign(base.settings, d.settings || {})
     });
   }

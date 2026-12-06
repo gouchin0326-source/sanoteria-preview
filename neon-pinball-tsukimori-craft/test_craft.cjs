@@ -396,4 +396,49 @@ test('v9.0 ultimate Table 1 & lean multi-table foundation: TableRegistry, Missio
   assert(Reg.isSkinUnlocked(sv, 3) && Reg.isSkinUnlocked(sv, 4), 'Wizard + 6 treasures must unlock Ruby & Sapphire skins');
 });
 
+// 14) v10.0 究極完成版検証（デイリーお題・称号＆殿堂・ラストボール救済・ボールボーナス・コンボ×8・初回フリップフラグ）
+test('v10.0 Ultimate Masterpiece: Daily Challenges, Play Titles, Hall of Fame, Last Ball Magic & End-of-Ball Bonus', () => {
+  const Reg = require(path.join(__dirname, 'core/table_registry.js'));
+  const d1 = Reg.getDailyChallenges(new Date('2026-12-06T00:00:00Z'));
+  const d2 = Reg.getDailyChallenges(new Date('2026-12-06T12:00:00Z'));
+  assert(d1.items.length === 3 && d1.dateKey === d2.dateKey, 'Daily challenges must deterministically pick 3 items per day');
+  assert(d1.items[0].id === d2.items[0].id, 'Same day must yield identical daily challenges');
+
+  const store = SaveMod.createSaveStore();
+  const sv = store.clear();
+  const tr = Reg.createSessionTracker('clockwork_workshop', sv, new Date('2026-12-06T00:00:00Z'));
+  const targetEv = d1.items[0].event;
+  const targetGoal = d1.items[0].goal;
+  let clearedDaily = false;
+  for (let i = 0; i < targetGoal; i++) {
+    const r = tr.onEvent({ type: targetEv }, 100, 0);
+    if (r.dailyClears && r.dailyClears.length > 0) clearedDaily = true;
+  }
+  assert(clearedDaily && sv.daily.stamps >= 1, 'Completing daily goal must grant daily stamp');
+  const title = tr.recordFinish(1200, 9, 2);
+  assert(typeof title === 'string' && title.length > 0 && sv.hallOfFame.plays === 1 && sv.hallOfFame.maxCombo === 9, 'recordFinish must assign Play Style Title and record Hall of Fame');
+
+  // Last Ball Magic 1-time rescue & End-of-Ball Bonus
+  const g = CoreMod.createPinball(Table1);
+  g.resetGame();
+  assert(g.getRenderState().hasFlipped === false, 'hasFlipped starts false');
+  g.step(0.016, { left: true });
+  assert(g.getRenderState().hasFlipped === true, 'hasFlipped becomes true after flip');
+  g.state.ballsLeft = 1;
+  g.state.idleSec = 0;
+  g.state.balls[0].inLane = false;
+  g.state.balls[0].z = 21.0;
+  const evSave = g.step(0.016, { left: true });
+  assert(evSave.some((e) => e.type === 'last_ball_save'), 'Last Ball Magic must rescue once when actively playing');
+  // 2回目のドレインはEnd-of-Ball Bonus→Game Over
+  g.state.ballSaveTimer = 0;
+  g.state.table.shards = 200;
+  g.state.balls[0].inLane = false;
+  g.state.balls[0].z = 21.0;
+  g.state.balls[0].vz = 10;
+  const evEnd = g.step(0.016, { left: true });
+  assert(evEnd.some((e) => e.type === 'ball_bonus' && e.total > 0), 'Drain must award End-of-Ball Bonus');
+  assert(evEnd.some((e) => e.type === 'game_over'), 'Second drain on last ball must end game cleanly');
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

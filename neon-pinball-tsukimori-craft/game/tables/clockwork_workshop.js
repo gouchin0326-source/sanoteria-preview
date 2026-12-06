@@ -1109,6 +1109,7 @@
           skillActive: st.rollovers.skillWindow > 0 ? 1 : 0,
           midnightActive: st.moonClock.midnightTimer > 0 ? 1 : 0,
           wizardActive: st.wizard.active ? 1 : 0,
+          wizardTimer: st.wizard.timer || 0,
           captiveZ: st.captiveBall.z,
           captiveFlash: st.captiveBall.flash,
           orreryAng: st.orrery.angle,
