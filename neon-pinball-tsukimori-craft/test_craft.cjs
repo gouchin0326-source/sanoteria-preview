@@ -324,4 +324,35 @@ test('v4.0 Grand Clockwork: captive gold ball strike, orrery arch spin, 6 jewel 
   assert(sawComplete, 'lighting all 6 jewel targets must trigger jewel_complete');
 });
 
+// 12) v7.3 物理バグ根絶検証（3連バンパー挟まりゼロ間隔・スタック自動脱出・ジャスト返し多重発火防止）
+test('v7.3 physics bugfixes: 3-bumper gap >= 2.0, anti-stuck escape & single perfect_flip per sweep', () => {
+  const bs = Table1.BUMPERS;
+  for (let i = 0; i < 3; i++) {
+    for (let j = i + 1; j < 3; j++) {
+      const gap = Math.hypot(bs[i][0] - bs[j][0], bs[i][1] - bs[j][1]) - (bs[i][2] + bs[j][2]);
+      assert(gap >= 2.0, `Upper bumper gap (${i}-${j}) too narrow: ${gap.toFixed(2)}`);
+    }
+  }
+  const g = CoreMod.createPinball(Table1);
+  g.setSeed(7373); g.resetGame();
+  const b = g.state.balls[0];
+  b.inLane = false; b.x = -0.9; b.z = -19.8; b.vx = 0.2; b.vz = 0.2;
+  let maxDist = 0;
+  for (let i = 0; i < 120; i++) {
+    g.step(0.016, {});
+    maxDist = Math.max(maxDist, Math.hypot(b.x - (-0.9), b.z - (-19.8)));
+  }
+  assert(maxDist > 3.5, `Ball dropped into 3-bumper center must escape cleanly, maxDist=${maxDist.toFixed(2)}`);
+
+  // 単一フリッパー返しで perfect_flip が多重発火しないこと
+  g.resetGame();
+  const b2 = g.state.balls[0];
+  b2.inLane = false; b2.x = -3.0; b2.z = 15.1; b2.vx = 0; b2.vz = 4.0;
+  let perfCount = 0;
+  for (let i = 0; i < 10; i++) {
+    for (const e of g.step(0.016, { left: true })) if (e.type === 'perfect_flip') perfCount++;
+  }
+  assert(perfCount <= 1, `Single flip must emit at most 1 perfect_flip, got ${perfCount}`);
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

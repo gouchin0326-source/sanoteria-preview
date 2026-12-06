@@ -44,8 +44,11 @@
       rings.push({ x: x, y: y, r: 8, maxR: Math.min(130, maxR * 0.72), col: col, life: 0, maxLife: Math.min(0.38, dur || 0.30) });
     }
     function spawnPop(x, y, text, col, big) {
-      if (pops.length > 14) pops.shift();
-      pops.push({ x: x, y: y, text: text, col: col, big: !!big, life: 0, maxLife: big ? 1.35 : 0.95 });
+      for (var k = pops.length - 1; k >= 0; k--) {
+        if (pops[k].text === text && pops[k].life < 0.55) return;
+      }
+      if (pops.length > 10) pops.shift();
+      pops.push({ x: x, y: y, text: text, col: col, big: !!big, life: 0, maxLife: big ? 1.35 : 0.90 });
     }
 
     function spawnFromEvents(events, cam) {

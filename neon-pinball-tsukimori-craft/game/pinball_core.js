@@ -128,8 +128,8 @@
         vx: 0, vz: 0,
         inLane: true,
         holdByTable: false,
-        rampT: 0, elev: 0, railCd: 0,
-        stuckSec: 0, lastX: 10.62, lastZ: 16.5,
+        rampT: 0, elev: 0, railCd: 0, perfectCd: 0,
+        stuckSec: 0, holdSec: 0, lastX: 10.62, lastZ: 16.5,
         hue: 0.56
       });
     }
@@ -186,11 +186,12 @@
           ball.vz -= (1 + rest) * vn * nz;
           if (isCradle) { ball.vx *= 0.84; ball.vz *= 0.84; }
           if (Math.abs(f.angVel) > 4.0) {
-            var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0;
+            var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0 && (ball.perfectCd || 0) <= 0;
             var boost = isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50);
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
             if (isPerfect) {
+              ball.perfectCd = 0.38;
               ball.vx *= 1.16; ball.vz *= 1.16;
               state.shockwave = Math.max(state.shockwave, 0.48);
               state.camShake = Math.max(state.camShake, 0.30);
@@ -430,7 +431,7 @@
             }
           }
 
-          // バンパー衝突
+          // バンパー衝突（微細な接線散らしで永久ピンポン挟まりを完全防止）
           for (var j = 0; j < bumpers.length; j++) {
             var bp = bumpers[j];
             var dx = b.x - bp.x, dz = b.z - bp.z;
@@ -439,7 +440,10 @@
               var nx = dx / dist, nz = dz / dist;
               b.x = bp.x + nx * minD; b.z = bp.z + nz * minD;
               var kick = Math.max(21.0, Math.hypot(b.vx, b.vz) * 1.08);
-              b.vx = nx * kick; b.vz = nz * kick;
+              var jit = (rand() - 0.5) * 0.28;
+              var jx = nx - nz * jit, jz = nz + nx * jit;
+              var jl = Math.hypot(jx, jz) || 1;
+              b.vx = (jx / jl) * kick; b.vz = (jz / jl) * kick;
               bp.flash = 1.0;
               state.combo++; state.comboTimer = 3.0;
               state.camShake = Math.max(state.camShake, 0.22);
@@ -478,14 +482,34 @@
           collideFlipper(b, flippers.left, events);
           collideFlipper(b, flippers.right, events);
           collideFlipper(b, flippers.upper, events);
+        }
+      }
 
-          // 2.5秒スタック自動救済
-          if (!b.inLane) {
-            if (Math.hypot(b.x - b.lastX, b.z - b.lastZ) < 0.04) b.stuckSec += subDt;
-            else { b.stuckSec = 0; b.lastX = b.x; b.lastZ = b.z; }
-            if (b.stuckSec > 2.5) {
-              b.stuckSec = 0; b.vx = (rand() - 0.5) * 14.0; b.vz = -18.0;
-            }
+      // ★v7.3 フレーム単位スタック監視＆孤立ホールド強制解放（挟まり・停止バグを根絶！）
+      for (var wi = 0; wi < state.balls.length; wi++) {
+        var wb = state.balls[wi];
+        if (wb.perfectCd > 0) wb.perfectCd = Math.max(0, wb.perfectCd - rawDt);
+        if (wb.holdByTable && !tableHoldingPlayfield) {
+          wb.holdSec = (wb.holdSec || 0) + rawDt;
+          if (wb.holdSec > 4.5) {
+            wb.holdByTable = false; wb.holdSec = 0; wb.elev = 0;
+            wb.vx = (rand() - 0.5) * 10.0; wb.vz = 15.0;
+          }
+          continue;
+        } else {
+          wb.holdSec = 0;
+        }
+        if (!wb.inLane && !wb.holdByTable && !tableHoldingPlayfield) {
+          if (Math.hypot(wb.x - wb.lastX, wb.z - wb.lastZ) < 1.65) {
+            wb.stuckSec += rawDt;
+          } else {
+            wb.stuckSec = 0; wb.lastX = wb.x; wb.lastZ = wb.z;
+          }
+          if (wb.stuckSec > 1.8) {
+            wb.stuckSec = 0;
+            wb.lastX = wb.x; wb.lastZ = wb.z;
+            wb.vx = (rand() - 0.5) * 18.0;
+            wb.vz = wb.z < -8.0 ? 20.0 : -18.0;
           }
         }
       }
