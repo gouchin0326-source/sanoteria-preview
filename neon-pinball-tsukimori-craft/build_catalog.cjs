@@ -11,6 +11,7 @@ const FILES = [
   'budget.json',
   'assets/playfield_art.webp',
   'assets/backbox_art.webp',
+  'assets/rabbit_mascot.webp',
   'core/audio_fx.js',
   'core/save_collection.js',
   'game/pinball_core.js',

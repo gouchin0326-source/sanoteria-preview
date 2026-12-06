@@ -541,9 +541,33 @@
 
     function getRenderState() {
       var ballsOut = [];
+      var maxSpeed = 0;
       for (var i = 0; i < state.balls.length; i++) {
         var b = state.balls[i];
-        if (!b.holdByTable) ballsOut.push({ x: b.x, z: b.z, vx: b.vx, vz: b.vz, elev: b.elev || 0, hue: b.hue, speed: Math.hypot(b.vx, b.vz) });
+        var sp = Math.hypot(b.vx, b.vz);
+        if (!b.holdByTable) {
+          ballsOut.push({ x: b.x, z: b.z, vx: b.vx, vz: b.vz, elev: b.elev || 0, hue: b.hue, speed: sp });
+          if (!b.inLane && sp > maxSpeed) maxSpeed = sp;
+        }
+      }
+      // ★v8.0 ムーン・フォーカス（フリッパー止め打ち時のスナイパー予測照準）
+      var aimGuide = null;
+      var pair = [flippers.left, flippers.right];
+      for (var pi = 0; pi < 2 && !aimGuide; pi++) {
+        var fl = pair[pi];
+        if (!fl.pressed) continue;
+        var cosA = Math.cos(fl.ang), sinA = Math.sin(fl.ang);
+        for (var bi = 0; bi < state.balls.length; bi++) {
+          var bl = state.balls[bi];
+          if (bl.inLane || bl.holdByTable) continue;
+          var t = clamp(((bl.x - fl.px) * cosA + (bl.z - fl.pz) * sinA) / fl.len, 0, 1);
+          var cx = fl.px + cosA * fl.len * t, cz = fl.pz + sinA * fl.len * t;
+          if (Math.hypot(bl.x - cx, bl.z - cz) < BALL_R + fl.r + 0.65 && Math.hypot(bl.vx, bl.vz) < 9.5) {
+            var aimAng = pi === 0 ? (-Math.PI * 0.5 + (t - 0.55) * 0.78) : (-Math.PI * 0.5 - (t - 0.55) * 0.78);
+            aimGuide = { active: true, x: bl.x, z: bl.z, dx: Math.cos(aimAng), dz: Math.sin(aimAng) };
+            break;
+          }
+        }
       }
       var tRender = tableInst && tableInst.getRenderExtras ? tableInst.getRenderExtras() : {};
       return {
@@ -580,6 +604,8 @@
         camShake: state.camShake,
         zoomPulse: state.zoomPulse,
         combo: state.combo,
+        maxBallSpeed: maxSpeed,
+        aimGuide: aimGuide,
         ballInLane: state.balls.some(function (b) { return b.inLane; })
       };
     }

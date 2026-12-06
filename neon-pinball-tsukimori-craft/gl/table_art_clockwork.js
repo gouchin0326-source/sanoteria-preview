@@ -22,6 +22,11 @@
       id: 'fantasy', name: '魔法陣', label: 'からくり魔法陣',
       deckEdge: '#d99a56', accent: '#64ffcb', gold: '#ffcb6b',
       bulbA: '#64ffcb', bulbB: '#d28aff', marqueeBg: 'rgba(26, 16, 14, 0.93)'
+    },
+    {
+      id: 'eclipse_gold', name: '純金月蝕', label: '純金・月蝕ロイヤル',
+      deckEdge: '#ffe570', accent: '#ff4848', gold: '#fff080',
+      bulbA: '#ffe570', bulbB: '#ff5268', marqueeBg: 'rgba(32, 10, 14, 0.94)'
     }
   ];
 
@@ -393,7 +398,26 @@
       ctx.fillText('◆ TSUKIMORI · ROYAL EDITION ◆', apP.x, apP.y);
     }
 
-    // 4) 宝箱の3段棚オーバーレイ＆下部チャンスタイム帯
+    // ★v8.0 ムーン・フォーカス（止め打ち時の金色スナイパー照準ガイド）
+    if (rs.aimGuide && rs.aimGuide.active) {
+      var ag = rs.aimGuide;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 232, 132, 0.72)';
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      for (var step = 0; step <= 14; step++) {
+        var dist = step * 1.45;
+        var sp = projFn(ag.x + ag.dx * dist, 0.45, ag.z + ag.dz * dist);
+        if (!sp) break;
+        if (step === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 4) 宝箱の秘宝円盤オーバーレイ＆下部チャンスタイム帯
     if (tb.treasureShelf && tb.treasureShelf.active) drawTreasureShelfOverlay(ctx, tb.treasureShelf, nowT, w, h);
     if (ct.bannerTimer > 0 && ct.bannerText) drawChanceClockBar(ctx, ct, nowT, w, h, theme);
 

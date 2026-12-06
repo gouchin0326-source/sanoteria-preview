@@ -14,7 +14,9 @@
     // 1: 星祭りの金時計（鏡面黒漆 × 純金ゴールド × 星空藍漆 × ローズピンク）
     { a: [0.04, 0.06, 0.20], b: [0.13, 0.18, 0.42], acc: [1.0, 0.42, 0.74], frame: [0.045, 0.045, 0.065], metal: [1.0, 0.84, 0.26] },
     // 2: からくり魔法陣（白緑大理石 × エメラルド銅 × 深紅紫漆 × ミント）
-    { a: [0.08, 0.035, 0.06], b: [0.16, 0.08, 0.12], acc: [0.36, 1.0, 0.76], frame: [0.76, 0.82, 0.78], metal: [0.72, 0.88, 0.68] }
+    { a: [0.08, 0.035, 0.06], b: [0.16, 0.08, 0.12], acc: [0.36, 1.0, 0.76], frame: [0.76, 0.82, 0.78], metal: [0.72, 0.88, 0.68] },
+    // 3: 純金・月蝕ロイヤル（全12種コンプ解放：純金鍛造フレーム × 深紅ルビー × 漆黒）
+    { a: [0.08, 0.02, 0.03], b: [0.18, 0.05, 0.06], acc: [1.0, 0.32, 0.24], frame: [0.68, 0.50, 0.16], metal: [1.0, 0.88, 0.36] }
   ];
 
   function calcCamera(outW, outH, rs) {
@@ -198,7 +200,7 @@
       }
 
       var tb = rs.table || {};
-      var themeIdx = ((tb.cabinetTheme || 0) % 3 + 3) % 3;
+      var themeIdx = ((tb.cabinetTheme || 0) % THEME_PALETTES.length + THEME_PALETTES.length) % THEME_PALETTES.length;
       var pal = THEME_PALETTES[themeIdx];
       var ws = tb.workshop || {};
       var ct = tb.chanceTime || {};

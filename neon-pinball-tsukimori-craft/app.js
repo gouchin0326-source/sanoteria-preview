@@ -14,6 +14,16 @@
   var btnShelf = document.getElementById('btnShelf');
   var btnSettings = document.getElementById('btnSettings');
   var btnAudio = document.getElementById('btnAudio');
+  var btnTrack = document.getElementById('btnTrack');
+  var mascotCheer = document.getElementById('mascotCheer');
+  var cheerText = document.getElementById('cheerText');
+  var cheerTimer = 0;
+  function showMascotCheer(msg, dur) {
+    if (!mascotCheer || !cheerText) return;
+    cheerText.textContent = msg;
+    mascotCheer.classList.add('show');
+    cheerTimer = dur || 1.8;
+  }
   var btnShelfPrev = document.getElementById('btnShelfPrev');
   var btnShelfBack = document.getElementById('btnShelfBack');
   var btnShelfNext = document.getElementById('btnShelfNext');
@@ -126,12 +136,27 @@
     else { audio.enable(); btnAudio.classList.add('on'); saveData.settings.sound = true; }
     persistSave();
   });
+  if (btnTrack) {
+    btnTrack.addEventListener('click', function (e) {
+      e.stopPropagation();
+      ensureAudio();
+      if (audio.cycleTrack) {
+        var name = audio.cycleTrack();
+        showBanner(name, 'オリジナル・クラシック音源', 1.4, false);
+        showMascotCheer('♫ 曲チェンジ!', 1.5);
+      }
+    });
+  }
   themeTag.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (pinball.tableApi && pinball.tableApi.cycleCabinetTheme) {
-      saveData.cabinetTheme = pinball.tableApi.cycleCabinetTheme();
+    if (pinball.tableApi && pinball.tableApi.setCabinetTheme) {
+      var stats = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
+      var maxThemes = stats.owned >= stats.total ? 4 : 3;
+      var curIdx = pinball.state.table ? (pinball.state.table.cabinetTheme || 0) : 0;
+      var nextIdx = (curIdx + 1) % maxThemes;
+      saveData.cabinetTheme = pinball.tableApi.setCabinetTheme(nextIdx);
       persistSave(); audio.playThemeShift(); haptic('bumper'); syncHUD();
-      showBanner(getThemeLabel(), '', 0.65, false);
+      showBanner(getThemeLabel(), maxThemes === 4 && nextIdx === 3 ? '👑 コンプ特典キャビネット 👑' : '', 0.9, false);
     }
   });
   banner.addEventListener('click', function () { if (banner.classList.contains('clickable') && pinball.state.gameOver) startPlay(); });
@@ -183,11 +208,11 @@
       else if (ev.type === 'launch') audio.playLaunch();
       else if (ev.type === 'bumper') { audio.playBumper(ev.combo); haptic('bumper'); dirty = true; }
       else if (ev.type === 'slingshot') { audio.playSlingshot(); haptic('bumper'); dirty = true; }
-      else if (ev.type === 'perfect_flip') { audio.playCritical(); haptic('bumper'); dirty = true; }
+      else if (ev.type === 'perfect_flip') { audio.playCritical(); haptic('bumper'); showMascotCheer('✦ ジャスト!!', 1.4); dirty = true; }
       else if (ev.type === 'post_save' || ev.type === 'kickback_save') { audio.playSafeBounce(); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'orbit_loop') { audio.playRamp(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'lock_enter' || ev.type === 'ball_locked') { audio.playMagnetHold(); haptic('jackpot'); dirty = true; }
-      else if (ev.type === 'multiball_rush') { audio.playAltarLit(); audio.playShardShower(true); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'multiball_rush') { audio.playAltarLit(); audio.playShardShower(true); haptic('jackpot'); showMascotCheer('✦ マルチボール!!', 2.4); dirty = true; }
       else if (ev.type === 'spinner_tick') { audio.playSpinner(); dirty = true; }
       else if (ev.type === 'cross_ramp') { audio.playRamp(); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'magnet_hold') { audio.playMagnetHold(); haptic('bumper'); }
@@ -201,16 +226,16 @@
       else if (ev.type === 'altar_lit') {
         audio.playAltarLit(); audio.playShardShower(true);
         saveData.altarHits = (saveData.altarHits || 0) + 1;
-        persistSave(); haptic('jackpot'); dirty = true;
+        persistSave(); haptic('jackpot'); showMascotCheer('✦ 祭壇点灯!!', 2.2); dirty = true;
       }
       else if (ev.type === 'near_miss') { audio.playSafeBounce(); dirty = true; }
       else if (ev.type === 'shelf_tick') { audio.playShelfTick(); }
       else if (ev.type === 'shelf_rim_wobble') { audio.playHeartbeat(true); haptic('bumper'); }
-      else if (ev.type === 'chest_upgrade') { audio.playChestUpgrade(); haptic('jackpot'); }
+      else if (ev.type === 'chest_upgrade') { audio.playChestUpgrade(); haptic('jackpot'); showMascotCheer('👑 昇格!!', 2.2); }
       else if (ev.type === 'chest_open') {
         audio.playChestOpen(ev.grade); audio.playShardShower(ev.grade === 'gold');
         if (saveMod && saveMod.registerItems && ev.items) { saveMod.registerItems(saveData, ev.items); persistSave(); }
-        haptic('jackpot'); dirty = true;
+        haptic('jackpot'); showMascotCheer(ev.grade === 'gold' ? '👑 GOLD!!' : '✦ お宝GET!', 2.4); dirty = true;
       }
       else if (ev.type === 'quest_step_clear' || ev.type === 'quest_complete') {
         audio.playAltarLit(); audio.playShardShower(true); haptic('jackpot'); dirty = true;
@@ -222,10 +247,10 @@
       }
       else if (ev.type === 'nudge' || ev.type === 'tilt_warn') { audio.playNudge(ev.type === 'tilt_warn'); haptic(ev.locked ? 'jackpot' : 'bumper'); }
       else if (ev.type === 'clock_advance') { audio.playClockTick(); dirty = true; }
-      else if (ev.type === 'skill_shot') { audio.playSkillShot(); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'skill_shot') { audio.playSkillShot(); haptic('jackpot'); showMascotCheer('✦ SKILL SHOT!', 2.0); dirty = true; }
       else if (ev.type === 'rollover_hit') { audio.playTarget(); dirty = true; }
       else if (ev.type === 'rollover_clear') { audio.playSkillShot(); haptic('bumper'); dirty = true; }
-      else if (ev.type === 'midnight_rush') { audio.playMidnightChime(); audio.playShardShower(true); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'midnight_rush') { audio.playMidnightChime(); audio.playShardShower(true); haptic('jackpot'); showMascotCheer('🌑 皆既月食!!', 3.0); dirty = true; }
       else if (ev.type === 'captive_strike' || ev.type === 'jewel_complete') { audio.playSkillShot(); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'captive_hit' || ev.type === 'post_bounce') { audio.playBumper(3); }
       else if (ev.type === 'orrery_spin') { audio.playSpinner(); haptic('bumper'); dirty = true; }
@@ -282,6 +307,7 @@
     var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) hideBanner(); }
+    if (cheerTimer > 0) { cheerTimer -= dt; if (cheerTimer <= 0 && mascotCheer) mascotCheer.classList.remove('show'); }
 
     var evs = [];
     if (screenMode === 'play') {
@@ -304,6 +330,7 @@
     }
 
     var rs = pinball.getRenderState();
+    if (audio.setBallSpeed) audio.setBallSpeed(screenMode === 'play' ? (rs.maxBallSpeed || 0) : 0);
     var cam = renderer ? renderer.render(rs, dt) : null;
     if (fx) {
       if (evs.length) fx.spawnFromEvents(evs, cam);

@@ -1032,7 +1032,7 @@
       return false;
     }
 
-    function setCabinetTheme(idx) { st.cabinetTheme = ((idx || 0) % 3 + 3) % 3; return st.cabinetTheme; }
+    function setCabinetTheme(idx) { st.cabinetTheme = ((idx || 0) % 4 + 4) % 4; return st.cabinetTheme; }
     function cycleCabinetTheme() { return setCabinetTheme(st.cabinetTheme + 1); }
 
     return {

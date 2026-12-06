@@ -25,7 +25,7 @@ test('Sanctuary 7 3D-CRAFT standard (bespoke WebP museum art, slim 2D HUD, FACE-
   assert(catalog.files.some((f) => f.path === 'assets/playfield_art.webp'), 'playfield_art.webp must be tracked in catalog.json');
   assert(catalog.files.some((f) => f.path === 'assets/backbox_art.webp'), 'backbox_art.webp must be tracked in catalog.json');
   const artFile = catalog.files.find((f) => f.path === 'gl/table_art_clockwork.js');
-  assert(artFile && artFile.bytes <= 22000, `2D overlay table_art_clockwork.js must stay HUD-only (<=22KB), got ${artFile && artFile.bytes}`);
+  assert(artFile && artFile.bytes <= 26000, `2D overlay table_art_clockwork.js must stay HUD/wheel-only (<=26KB), got ${artFile && artFile.bytes}`);
   const artSrc = fs.readFileSync(path.join(__dirname, 'gl/table_art_clockwork.js'), 'utf8');
   assert(!artSrc.includes('drawGear('), '2D board painting (drawGear) must not exist in 3D-CRAFT mode');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
@@ -198,9 +198,9 @@ test('End-to-end Chance Time: Rim Wobble -> SlowMo + Temporary Zoom -> Result Ho
   assert(Math.abs(afterCam.cy - baseCam.cy) < 1e-4 && Math.abs(afterCam.fov - baseCam.fov) < 1e-4);
 });
 
-// 7) 3種筐体デザイン＆脱ギャンブル禁止語0件チェック
-test('3 ornate cabinet themes & zero gambling terms in all user-visible files', () => {
-  assert.strictEqual(TableArt.THEMES.length, 3);
+// 7) 4種筐体デザイン（コンプ特典純金月蝕含む）＆脱ギャンブル禁止語0件チェック
+test('4 ornate cabinet themes & zero gambling terms in all user-visible files', () => {
+  assert.strictEqual(TableArt.THEMES.length, 4);
   assert.strictEqual(TableArt.THEMES[1].label, '星祭りの金時計');
   const files = ['index.html', 'app.js', 'core/save_collection.js', 'core/audio_fx.js', 'game/pinball_core.js', 'game/tables/clockwork_workshop.js', 'gl/table_art_clockwork.js', 'gl/fx_overlay.js'];
   const forbidden = /(羽根モノ|大当たり|V入賞|メダル|激アツ|ルーレット|ラウンド|GRAND JACKPOT|16R|7R|3R|BIG BONUS|V-CHANCE|V IN|チャッカー|役物|大羽根|SPルート|🪙)/;

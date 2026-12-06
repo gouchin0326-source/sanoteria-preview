@@ -11,14 +11,23 @@
     var ctx = null;
     var hallBus = null;
     var dryBus = null;
+    var rollGain = null;
+    var rollFilter = null;
     var enabled = false;
     var bgmTimer = null;
     var bgmStep = 0;
+    var trackIdx = 0; // 0: 月光のアリア, 1: 時計職人の夜想曲, 2: 星降る大聖堂のトッカータ
     var isFever = false;
     var isChance = false;
     var isGameOver = false;
     var comboLv = 0;
-    var bgmTempoMs = 235; // 荘厳なアヴェ・マリア調12/8拍子（ゆったりと流れる8分三連符）
+    var bgmTempoMs = 235;
+
+    var TRACK_NAMES = [
+      '♪ 月光のアリア — Ave Luna',
+      '♪ 時計職人の夜想曲 — Nocturne',
+      '♪ 星降る大聖堂のトッカータ — Toccata'
+    ];
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
 
@@ -46,21 +55,60 @@
       return conv;
     }
 
+    // ★物理モデリング：木製盤面を鋼球が転がる連続ロール音（極微細でリアルな手触り）
+    function buildBallRollNode(ac) {
+      var len = Math.floor(ac.sampleRate * 1.5);
+      var buf = ac.createBuffer(1, len, ac.sampleRate);
+      var ch = buf.getChannelData(0);
+      var last = 0;
+      for (var i = 0; i < len; i++) {
+        var w = Math.random() * 2 - 1;
+        last = (last + 0.04 * w) / 1.04;
+        ch[i] = last * 3.5;
+      }
+      var src = ac.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      rollFilter = ac.createBiquadFilter();
+      rollFilter.type = 'bandpass'; rollFilter.frequency.value = 340; rollFilter.Q.value = 1.6;
+      rollGain = ac.createGain(); rollGain.gain.value = 0.0001;
+      src.connect(rollFilter); rollFilter.connect(rollGain); rollGain.connect(dryBus || ac.destination);
+      src.start();
+    }
+
     function ensure() {
       if (!ctx && typeof window !== 'undefined') {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           ctx = new AC();
-          dryBus = ctx.createGain(); dryBus.gain.value = 0.85; dryBus.connect(ctx.destination);
+          // ★スタジオ・コンサートホール・マスタリング段（コンプレッサー＋温厚ローシェルフ＋絹のハイシェルフ）
+          var comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 3.2;
+          comp.attack.value = 0.008; comp.release.value = 0.22;
+          var eqLow = ctx.createBiquadFilter();
+          eqLow.type = 'lowshelf'; eqLow.frequency.value = 170; eqLow.gain.value = 2.8;
+          var eqAir = ctx.createBiquadFilter();
+          eqAir.type = 'highshelf'; eqAir.frequency.value = 5800; eqAir.gain.value = 1.8;
+          dryBus = ctx.createGain(); dryBus.gain.value = 0.90;
+          dryBus.connect(eqLow); eqLow.connect(eqAir); eqAir.connect(comp); comp.connect(ctx.destination);
           hallBus = buildHallReverb(ctx);
+          buildBallRollNode(ctx);
         }
       }
       if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
     }
 
-    function outBus(node, sendHall) {
-      node.connect(dryBus || ctx.destination);
-      if (sendHall && hallBus) node.connect(hallBus);
+    function outBus(node, sendHall, panVal) {
+      var dst = dryBus || ctx.destination;
+      if (ctx && ctx.createStereoPanner && typeof panVal === 'number') {
+        var pan = ctx.createStereoPanner();
+        pan.pan.value = panVal;
+        node.connect(pan);
+        pan.connect(dst);
+        if (sendHall && hallBus) pan.connect(hallBus);
+      } else {
+        node.connect(dst);
+        if (sendHall && hallBus) node.connect(hallBus);
+      }
     }
 
     function tone(freq, dur, type, gain, slideTo, delay) {
@@ -76,76 +124,104 @@
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.linearRampToValueAtTime(gain || 0.05, t0 + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      osc.connect(g); outBus(g, true);
+      osc.connect(g); outBus(g, true, 0);
       osc.start(t0); osc.stop(t0 + dur + 0.02);
     }
 
-    // ★聖堂パイプオルガン＆弦楽聖歌隊パッド（深く温かい和声の土台）
+    // ★実機ソレノイド電磁コイル音（木製キャビネットに響く重い「ガチャン！」）
+    function playSolenoid(pitch, power) {
+      if (!enabled || !ctx) return;
+      var t0 = ctx.currentTime;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(pitch || 92, t0);
+      o.frequency.exponentialRampToValueAtTime(34, t0 + 0.055);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(power || 0.14, t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.068);
+      o.connect(g); g.connect(dryBus || ctx.destination);
+      o.start(t0); o.stop(t0 + 0.075);
+      playHat((power || 0.14) * 0.25);
+    }
+
+    // ★高音質・ステレオ3重デチューン弦楽聖歌隊＆パイプオルガン（左右ステージ定位）
     function playStringNote(midi, dur, vol, delay) {
       if (!enabled || !ctx) return;
       var t0 = ctx.currentTime + (delay || 0);
       var hz = midiHz(midi);
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(isFever ? 2100 : 1380, t0);
-      flt.Q.value = 0.9;
+      flt.frequency.setValueAtTime(isFever ? 2350 : 1480, t0);
+      flt.Q.value = 0.85;
+      var body = ctx.createBiquadFilter();
+      body.type = 'peaking'; body.frequency.value = 460; body.Q.value = 1.4; body.gain.value = 3.2;
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.45, dur * 0.35));
+      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.45, dur * 0.34));
       g.gain.setValueAtTime(vol * 0.88, t0 + dur * 0.72);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
-      o1.type = 'sawtooth'; o1.frequency.setValueAtTime(hz, t0); o1.detune.setValueAtTime(-5, t0);
-      o2.type = 'triangle'; o2.frequency.setValueAtTime(hz * 2.0, t0); o2.detune.setValueAtTime(5, t0);
-      var g2 = ctx.createGain(); g2.gain.value = 0.28;
-      o1.connect(flt); o2.connect(g2); g2.connect(flt);
-      flt.connect(g); outBus(g, true);
-      o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.06); o2.stop(t0 + dur + 0.06);
+      var dets = [-8, 0, 8];
+      for (var i = 0; i < 3; i++) {
+        var o = ctx.createOscillator();
+        o.type = (i === 1 && trackIdx === 2) ? 'triangle' : 'sawtooth';
+        o.frequency.setValueAtTime(i === 1 && trackIdx === 2 ? hz * 2.0 : hz, t0);
+        o.detune.setValueAtTime(dets[i], t0);
+        o.connect(flt); o.start(t0); o.stop(t0 + dur + 0.06);
+      }
+      flt.connect(body); body.connect(g);
+      outBus(g, true, midi < 54 ? 0.16 : ((midi % 2 === 0) ? -0.34 : 0.34));
     }
 
-    // ★歌うソロ・バイオリン＆ソプラノ・カンタービレ（ビブラートLFO付き主旋律）
+    // ★高音質・バイオリン胴鳴りフォルマント＆ビブラートLFO付きソロ・カンタービレ
     function playCantabile(midi, dur, vol) {
       if (!enabled || !ctx) return;
       var t0 = ctx.currentTime;
       var hz = midiHz(midi);
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(1150, t0);
-      flt.frequency.linearRampToValueAtTime(isFever ? 2750 : 2150, t0 + Math.min(0.42, dur * 0.4));
-      flt.frequency.exponentialRampToValueAtTime(1250, t0 + dur);
+      flt.frequency.setValueAtTime(1250, t0);
+      flt.frequency.linearRampToValueAtTime(isFever ? 2900 : 2300, t0 + Math.min(0.42, dur * 0.4));
+      flt.frequency.exponentialRampToValueAtTime(1320, t0 + dur);
+      var body = ctx.createBiquadFilter();
+      body.type = 'peaking'; body.frequency.value = 2150; body.Q.value = 1.8; body.gain.value = 3.5;
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.26, dur * 0.28));
+      g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.24, dur * 0.28));
       g.gain.setValueAtTime(vol * 0.90, t0 + dur * 0.74);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var osc = ctx.createOscillator();
+      var osc = ctx.createOscillator(), osc2 = ctx.createOscillator(), gSub = ctx.createGain();
       osc.type = 'sawtooth'; osc.frequency.setValueAtTime(hz, t0);
-      // 優雅なクラシック・ビブラート（5.2Hz / ±9セント）
+      osc2.type = 'triangle'; osc2.frequency.setValueAtTime(hz, t0); osc2.detune.setValueAtTime(4, t0);
+      gSub.gain.value = 0.42;
       var lfo = ctx.createOscillator(), lfoG = ctx.createGain();
-      lfo.type = 'sine'; lfo.frequency.setValueAtTime(5.2, t0);
+      lfo.type = 'sine'; lfo.frequency.setValueAtTime(5.3, t0);
       lfoG.gain.setValueAtTime(0.0, t0);
-      lfoG.gain.linearRampToValueAtTime(9.5, t0 + 0.35);
-      lfo.connect(lfoG); lfoG.connect(osc.detune);
-      osc.connect(flt); flt.connect(g); outBus(g, true);
-      osc.start(t0); lfo.start(t0);
-      osc.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+      lfoG.gain.linearRampToValueAtTime(10.5, t0 + 0.34);
+      lfo.connect(lfoG); lfoG.connect(osc.detune); lfoG.connect(osc2.detune);
+      osc.connect(flt); osc2.connect(gSub); gSub.connect(flt);
+      flt.connect(body); body.connect(g); outBus(g, true, -0.10);
+      osc.start(t0); osc2.start(t0); lfo.start(t0);
+      osc.stop(t0 + dur + 0.05); osc2.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
     }
 
-    // ★アヴェ・マリア調・流れるコンサートハープ＆チェレスタ分散和音
+    // ★高音質・3倍音減衰モデリングによるコンサートハープ＆グランドピアノ（アタックの輝きが自然に減衰）
     function playHarp(midi, dur, vol) {
       if (!enabled || !ctx) return;
       var t0 = ctx.currentTime;
       var hz = midiHz(midi);
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(vol, t0 + 0.009);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
+      var g1 = ctx.createGain(), g2 = ctx.createGain(), g3 = ctx.createGain();
+      g1.gain.setValueAtTime(0.0001, t0); g1.gain.linearRampToValueAtTime(vol, t0 + 0.007); g1.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      g2.gain.setValueAtTime(0.0001, t0); g2.gain.linearRampToValueAtTime(vol * 0.34, t0 + 0.005); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.52);
+      g3.gain.setValueAtTime(0.0001, t0); g3.gain.linearRampToValueAtTime(vol * 0.14, t0 + 0.004); g3.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.28);
+      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), o3 = ctx.createOscillator();
       o1.type = 'triangle'; o1.frequency.setValueAtTime(hz, t0);
       o2.type = 'sine'; o2.frequency.setValueAtTime(hz * 2.0, t0);
-      g2.gain.value = 0.24;
-      o1.connect(g); o2.connect(g2); g2.connect(g); outBus(g, true);
-      o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.04); o2.stop(t0 + dur + 0.04);
+      o3.type = 'sine'; o3.frequency.setValueAtTime(hz * 3.0, t0);
+      o1.connect(g1); o2.connect(g2); o3.connect(g3);
+      var pan = ((midi - 64) / 28) * 0.35 - 0.15;
+      outBus(g1, true, pan); outBus(g2, true, pan); outBus(g3, true, pan);
+      o1.start(t0); o2.start(t0); o3.start(t0);
+      o1.stop(t0 + dur + 0.04); o2.stop(t0 + dur * 0.56); o3.stop(t0 + dur * 0.32);
     }
 
     function playHat(vol) {
@@ -164,31 +240,45 @@
       src.start();
     }
 
-    // 完全オリジナル聖歌クラシック『月光のアリア — Ave Luna（ヘ長調 F Major・12/8拍子・全8小節48拍）』
-    // 荘厳な古典和声：F → Dm7 → Gm7 → C7 → F → Am → Bb → C7sus4→C7
-    var CHORDS = [
-      [53, 57, 60, 65], // F (F-A-C-F)
-      [50, 57, 60, 65], // Dm7 (D-A-C-F)
-      [55, 58, 62, 65], // Gm7 (G-Bb-D-F)
-      [48, 55, 58, 64], // C7 (C-G-Bb-E)
-      [53, 57, 60, 65], // F
-      [57, 60, 64, 69], // Am (A-C-E-A)
-      [46, 53, 58, 62], // Bb (Bb-F-Bb-D)
-      [48, 55, 60, 64]  // C (C-G-C-E)
+    // 曲0：『月光のアリア — Ave Luna』（アヴェ・マリア調・ヘ長調 12/8拍子）
+    var AVE_CHORDS = [
+      [53, 57, 60, 65], [50, 57, 60, 65], [55, 58, 62, 65], [48, 55, 58, 64],
+      [53, 57, 60, 65], [57, 60, 64, 69], [46, 53, 58, 62], [48, 55, 60, 64]
     ];
-    // 伸びやかで祈るように美しい完全オリジナル・カンタービレ旋律（長さは拍数で指定：[step, midi, beats]）
-    var ARIA_NOTES = {
-      0: [77, 4], 4: [76, 1], 5: [77, 1],
-      6: [74, 4], 10: [72, 2],
-      12: [70, 3], 15: [74, 2], 17: [77, 1],
-      18: [76, 4], 22: [72, 2],
-      24: [77, 3], 27: [81, 3],
-      30: [84, 3], 33: [81, 2], 35: [79, 1],
-      36: [77, 3], 39: [74, 3],
-      42: [76, 4], 46: [79, 2]
+    var AVE_NOTES = {
+      0: [77, 4], 4: [76, 1], 5: [77, 1], 6: [74, 4], 10: [72, 2],
+      12: [70, 3], 15: [74, 2], 17: [77, 1], 18: [76, 4], 22: [72, 2],
+      24: [77, 3], 27: [81, 3], 30: [84, 3], 33: [81, 2], 35: [79, 1],
+      36: [77, 3], 39: [74, 3], 42: [76, 4], 46: [79, 2]
     };
-    // アヴェ・マリア特有の波打つ6連ハープ分散和音
+    // 曲1：『時計職人の夜想曲 — Nocturne』（ショパン調・ハ短調 3/4拍子）
+    var NOC_CHORDS = [
+      [48, 55, 60, 63], [44, 51, 56, 60], [41, 48, 53, 56], [43, 50, 55, 59],
+      [48, 55, 60, 63], [46, 53, 58, 62], [44, 51, 56, 60], [43, 50, 55, 59]
+    ];
+    var NOC_NOTES = {
+      0: [79, 3], 3: [75, 2], 5: [74, 1], 6: [72, 4], 10: [75, 2],
+      12: [77, 3], 15: [75, 2], 17: [74, 1], 18: [74, 4], 22: [71, 2],
+      24: [84, 3], 27: [82, 2], 29: [79, 1], 30: [77, 4], 34: [75, 2],
+      36: [75, 3], 39: [74, 2], 41: [72, 1], 42: [74, 4], 46: [79, 2]
+    };
+    // 曲2：『星降る大聖堂のトッカータ — Toccata』（バッハ調・ニ短調 荘厳オルガン＆フーガ）
+    var TOC_CHORDS = [
+      [50, 57, 62, 65], [46, 53, 58, 62], [45, 52, 57, 61], [50, 57, 62, 65],
+      [43, 50, 55, 58], [48, 55, 60, 64], [46, 53, 58, 62], [45, 52, 57, 61]
+    ];
+    var TOC_FUGUE = [
+      74, 77, 81, 77, 79, 76,  74, 70, 74, 77, 74, 70,
+      73, 76, 81, 76, 79, 76,  74, 77, 81, 86, 81, 77,
+      79, 82, 86, 82, 81, 79,  76, 79, 84, 79, 76, 72,
+      74, 77, 82, 77, 74, 70,  73, 76, 79, 81, 85, 81
+    ];
     var HARP_PAT = [0, 1, 2, 3, 2, 1];
+
+    function getBaseTempo() {
+      var base = trackIdx === 2 ? 158 : (trackIdx === 1 ? 225 : 235);
+      return isChance ? Math.round(base * 0.84) : (isFever ? Math.round(base * 0.89) : base);
+    }
 
     function tickBgm() {
       if (!enabled || !ctx || ctx.state !== 'running' || isGameOver) return;
@@ -196,35 +286,40 @@
       var bar = Math.floor(step / 6);
       var beat = step % 6;
       bgmStep++;
-      var ch = CHORDS[bar];
-      var tr = isFever ? 2 : 0; // フィーバー時はト長調（G Major）へ気高く転調！
+      var tr = isFever ? 2 : 0;
       var stepSec = bgmTempoMs / 1000.0;
+      var chords = trackIdx === 2 ? TOC_CHORDS : (trackIdx === 1 ? NOC_CHORDS : AVE_CHORDS);
+      var ch = chords[bar];
 
-      // 1) 聖堂パイプオルガン＆弦楽聖歌隊（毎小節頭で荘厳な4声持続和音）
       if (beat === 0) {
         var barDur = stepSec * 6.35;
-        playStringNote(ch[0] - 12 + tr, barDur, isFever ? 0.044 : 0.034); // 低音ペダルバス
-        playStringNote(ch[1] + tr, barDur, 0.020);
-        playStringNote(ch[2] + tr, barDur, 0.020);
-        playStringNote(ch[3] + tr, barDur, 0.018);
+        playStringNote(ch[0] - 12 + tr, barDur, isFever ? 0.046 : 0.035);
+        playStringNote(ch[1] + tr, barDur, trackIdx === 2 ? 0.026 : 0.020);
+        playStringNote(ch[2] + tr, barDur, trackIdx === 2 ? 0.026 : 0.020);
+        playStringNote(ch[3] + tr, barDur, 0.019);
       }
 
-      // 2) アヴェ・マリア風の流れるハープ分散和音（毎拍、水面の月光のように揺らぐ）
-      var hMidi = ch[HARP_PAT[beat]] + (beat === 3 ? 12 : 0) + tr;
-      playHarp(hMidi, stepSec * 4.2, beat === 0 ? 0.034 : 0.022);
-
-      // 3) 祈りのソロ・カンタービレ旋律（ビブラート付き弦楽ソプラノ）
-      var note = ARIA_NOTES[step];
-      if (note) {
-        var mDur = stepSec * (note[1] * 1.05);
-        playCantabile(note[0] + tr, mDur, isFever ? 0.034 : 0.028);
-        // フィーバー／チャンス時は1オクターブ上＆聖堂チャイムで天上のクライマックス！
-        if (isFever || isChance) {
-          playHarp(note[0] + 12 + tr, mDur * 1.2, 0.020);
+      if (trackIdx === 2) {
+        // バッハ調オルガン・フーガ疾走！
+        var fNote = TOC_FUGUE[step] + tr;
+        playHarp(fNote, stepSec * 2.2, 0.026);
+        if (beat === 0 || beat === 3) playCantabile(fNote - 12, stepSec * 2.8, isFever ? 0.032 : 0.024);
+      } else {
+        var hMidi = ch[HARP_PAT[beat]] + (beat === 3 ? 12 : 0) + tr;
+        playHarp(hMidi, stepSec * 4.2, beat === 0 ? 0.034 : 0.022);
+        var map = trackIdx === 1 ? NOC_NOTES : AVE_NOTES;
+        var note = map[step];
+        if (note) {
+          var mDur = stepSec * (note[1] * 1.05);
+          if (trackIdx === 1) {
+            playHarp(note[0] + tr, mDur * 1.4, 0.036);
+            playCantabile(note[0] - 12 + tr, mDur, 0.022); // チェロ独奏が寄り添う
+          } else {
+            playCantabile(note[0] + tr, mDur, isFever ? 0.034 : 0.028);
+          }
+          if (isFever || isChance) playHarp(note[0] + 12 + tr, mDur * 1.2, 0.020);
         }
       }
-
-      // 4) 懐中時計の極微細なエスケープメント刻音（世界観を壊さない上品なパルス）
       if (beat === 0 || beat === 3) tone(beat === 0 ? 2800 : 2400, 0.010, 'sine', 0.005);
     }
 
@@ -237,20 +332,32 @@
     }
 
     return {
-      enable: function () { enabled = true; ensure(); startBgm(); },
-      disable: function () { enabled = false; stopBgm(); },
+      enable: function () { enabled = true; ensure(); setTempoMs(getBaseTempo()); startBgm(); },
+      disable: function () { enabled = false; stopBgm(); if (rollGain && ctx) rollGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); },
       isEnabled: function () { return enabled; },
+      cycleTrack: function () {
+        trackIdx = (trackIdx + 1) % TRACK_NAMES.length;
+        bgmStep = 0;
+        setTempoMs(getBaseTempo());
+        return TRACK_NAMES[trackIdx];
+      },
+      getTrackName: function () { return TRACK_NAMES[trackIdx]; },
+      setBallSpeed: function (spd) {
+        if (!enabled || !ctx || !rollGain || !rollFilter || isGameOver) return;
+        var v = Math.min(1, Math.max(0, (spd || 0) / 42.0));
+        rollGain.gain.setTargetAtTime(v > 0.08 ? v * 0.026 : 0.0001, ctx.currentTime, 0.06);
+        rollFilter.frequency.setTargetAtTime(240 + v * 520, ctx.currentTime, 0.06);
+      },
       setState: function (fever, gameOver, combo, chanceActive) {
         isFever = !!fever;
         isChance = !!chanceActive;
         isGameOver = !!gameOver;
         comboLv = combo || 0;
-        setTempoMs(chanceActive ? 195 : (fever ? 210 : 235));
+        setTempoMs(getBaseTempo());
       },
       playFlipper: function (charged) {
-        playHat(0.032);
-        tone(charged ? 260 : 195, charged ? 0.11 : 0.048, charged ? 'sawtooth' : 'square', 0.058, charged ? 680 : 68);
-        tone(110, 0.035, 'triangle', 0.062, 48);
+        playSolenoid(charged ? 118 : 88, charged ? 0.16 : 0.12);
+        tone(charged ? 260 : 185, charged ? 0.10 : 0.042, charged ? 'sawtooth' : 'triangle', 0.045, charged ? 640 : 72);
       },
       playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 720); },
       playClockTick: function () {
