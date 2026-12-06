@@ -53,7 +53,11 @@
     if (!gl) return null;
 
     var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = 1.0, outW = 640, outH = 480, contextLost = false;
+    var scale = 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
+    var ecoQuality = false;
+    var activePalettes = THEME_PALETTES;
+    var pfAssetUrl = './assets/playfield_art.webp';
+    var bbAssetUrl = './assets/backbox_art.webp';
     var dtSum = 0, dtCount = 0, drsCooldown = 0;
     var vao = null, tScene = null, tA = null, tB = null;
     var texPf = null, texBb = null, texLoaded = [0, 0];
@@ -130,8 +134,8 @@
       pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
       pC = link(Shaders.VERT, Shaders.FRAG_COMP);
       texLoaded = [0, 0];
-      texPf = mkImgTex('./assets/playfield_art.webp', 0);
-      texBb = mkImgTex('./assets/backbox_art.webp', 1);
+      texPf = mkImgTex(pfAssetUrl, 0);
+      texBb = mkImgTex(bbAssetUrl, 1);
       uS = {
         uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
         uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
@@ -172,7 +176,9 @@
     }
 
     function resize(w, h) {
-      var dpr = Math.min(2.0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      lastW = w; lastH = h;
+      var maxDpr = ecoQuality ? 1.25 : 2.0;
+      var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       outW = Math.max(160, Math.round(w * dpr)); outH = Math.max(120, Math.round(h * dpr));
       canvas.width = outW; canvas.height = outH;
       rebuild();
@@ -210,8 +216,9 @@
       }
 
       var tb = rs.table || {};
-      var themeIdx = ((tb.cabinetTheme || 0) % THEME_PALETTES.length + THEME_PALETTES.length) % THEME_PALETTES.length;
-      var pal = THEME_PALETTES[themeIdx];
+      var pals = activePalettes && activePalettes.length ? activePalettes : THEME_PALETTES;
+      var themeIdx = ((tb.cabinetTheme || 0) % pals.length + pals.length) % pals.length;
+      var pal = pals[themeIdx];
       var ws = tb.workshop || {};
       var ct = tb.chanceTime || {};
       var dropMask = 0;
@@ -256,12 +263,14 @@
       gl.useProgram(pB); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tScene.tex);
       gl.uniform1i(uB.uScene, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tB.fbo); gl.viewport(0, 0, tB.w, tB.h);
-      gl.useProgram(pBl); gl.bindTexture(gl.TEXTURE_2D, tA.tex);
-      gl.uniform1i(uBl.uTex, 0); gl.uniform2f(uBl.uDir, 1.0 / tA.w, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!ecoQuality) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, tB.fbo); gl.viewport(0, 0, tB.w, tB.h);
+        gl.useProgram(pBl); gl.bindTexture(gl.TEXTURE_2D, tA.tex);
+        gl.uniform1i(uBl.uTex, 0); gl.uniform2f(uBl.uDir, 1.0 / tA.w, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);
-      gl.bindTexture(gl.TEXTURE_2D, tB.tex); gl.uniform2f(uBl.uDir, 0.0, 1.0 / tA.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, tA.fbo); gl.viewport(0, 0, tA.w, tA.h);
+        gl.bindTexture(gl.TEXTURE_2D, tB.tex); gl.uniform2f(uBl.uDir, 0.0, 1.0 / tA.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, outW, outH);
       gl.useProgram(pC);
@@ -272,8 +281,32 @@
       return cam;
     }
 
+    function setQuality(eco) {
+      ecoQuality = !!eco;
+      scale = ecoQuality ? 0.88 : 1.0;
+      resize(lastW, lastH);
+    }
+
+    function loadTableAssets(pfUrl, bbUrl) {
+      pfAssetUrl = pfUrl || './assets/playfield_art.webp';
+      bbAssetUrl = bbUrl || './assets/backbox_art.webp';
+      if (contextLost) return;
+      if (texPf) gl.deleteTexture(texPf);
+      if (texBb) gl.deleteTexture(texBb);
+      texLoaded = [0, 0];
+      texPf = mkImgTex(pfAssetUrl, 0);
+      texBb = mkImgTex(bbAssetUrl, 1);
+    }
+
+    function setThemePalettes(pals) {
+      if (Array.isArray(pals) && pals.length) activePalettes = pals;
+    }
+
     return {
       resize: resize, render: render,
+      setQuality: setQuality,
+      loadTableAssets: loadTableAssets,
+      setThemePalettes: setThemePalettes,
       isArtReady: function () { return texLoaded[0] === 1 && texLoaded[1] === 1; },
       getLoadProgress: function () { return (texLoaded[0] + texLoaded[1]) * 0.5; }
     };

@@ -2,18 +2,18 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "3D-CRAFT",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (3D-CRAFT: Museum WebP Art, WebGL2 PBR, Symphonic Orchestra BGM)",
-  "totalBytes": 814777,
+  "totalBytes": 819715,
   "imageBytes": 481362,
   "files": [
     {
       "path": "index.html",
-      "bytes": 13165,
-      "sha256": "49fe8b70f5359b0895293e97ec49a6e3c777eeb5fd5cd64a7147ef5563df6396"
+      "bytes": 13264,
+      "sha256": "cf2d63786632423b21f21bd187fbe68fb781daaa332e214e232b671628dde5d3"
     },
     {
       "path": "app.js",
-      "bytes": 40042,
-      "sha256": "a84c43ac42cb541d63e890fb83cd5f50b25654094e2a0f9e9a51926644b3208d"
+      "bytes": 41762,
+      "sha256": "69a49068b43cb5c02d6c48cb1b92f7179beaa7c24b1af2828afdb5744ac8a897"
     },
     {
       "path": "budget.json",
@@ -52,8 +52,8 @@
     },
     {
       "path": "game/pinball_core.js",
-      "bytes": 32964,
-      "sha256": "945aacef83bcf92db9132a7c3d819bc6516b82ea10d5d10ae34cab2a35ad651a"
+      "bytes": 33344,
+      "sha256": "9cd3e8cedbf990fe5122b49954f4c766a0fe774ef8ba584aa7d36e91271be9a7"
     },
     {
       "path": "game/tables/clockwork_workshop.js",
@@ -62,13 +62,13 @@
     },
     {
       "path": "gl/pinball_shader.js",
-      "bytes": 68269,
-      "sha256": "0b1953b8c13afc5444e2c428edc463bfb647da23277738ef58f8fe05f35bdbec"
+      "bytes": 69933,
+      "sha256": "33cb669774e6a2d1918f2fe5586c9120608edd1eb31983741d142b5f5729bb69"
     },
     {
       "path": "gl/pinball_renderer.js",
-      "bytes": 17567,
-      "sha256": "6707b4931e1e596ef7aa1e550b80b49a90204499c843fa61ae8e03696bf3608f"
+      "bytes": 18642,
+      "sha256": "f690352606b04d5a6bae8b2197170033a11c53afb1aedc99006ba9ea0e57ff9d"
     },
     {
       "path": "gl/table_art_clockwork.js",

@@ -200,6 +200,8 @@
             var boost = isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50);
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
+            var vt = relVx * (-nz) + relVz * nx;
+            ball.spin = clamp((ball.spin || 0) * 0.35 + vt * 0.14 + f.angVel * (t - 0.5) * 0.65, -18.0, 18.0);
             if (isPerfect) {
               ball.perfectCd = 0.38;
               ball.vx *= 1.16; ball.vz *= 1.16;
@@ -438,6 +440,12 @@
           if (state.magnetArtTimer > 0 && !b.inLane && b.z > 9.5 && b.vz > 0) {
             b.vz -= 62.0 * subDt;
             b.vx += (PLAY_CX - b.x) * 3.2 * subDt;
+          }
+          if (b.spin && !b.inLane) {
+            var magK = b.spin * 0.0020 * subDt;
+            b.vx += -b.vz * magK;
+            b.vz +=  b.vx * magK;
+            b.spin *= Math.max(0, 1.0 - 1.35 * subDt);
           }
           var spd = Math.hypot(b.vx, b.vz);
           if (spd > MAX_SPEED) { var sc = MAX_SPEED / spd; b.vx *= sc; b.vz *= sc; }

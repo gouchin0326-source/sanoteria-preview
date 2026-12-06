@@ -41,6 +41,7 @@
   var setMoonArt = document.getElementById('setMoonArt');
   var setBallSkin = document.getElementById('setBallSkin');
   var setOneHand = document.getElementById('setOneHand');
+  var setQuality = document.getElementById('setQuality');
   var setSound = document.getElementById('setSound');
   var setHaptics = document.getElementById('setHaptics');
   var setRestart = document.getElementById('setRestart');
@@ -48,6 +49,7 @@
   var setClose = document.getElementById('setClose');
   var toastTimer = 0;
   var isPaused = false;
+  var bgAudioWasOn = false;
   var selectedArtIdx = 0;
   var gameMode = 0; // 0:クラシック3球 / 1:2分ブリッツ / 2:ボスラッシュ
   var blitzTimer = 120.0;
@@ -65,7 +67,7 @@
   var regMod = window.TsukimoriTableRegistry;
   var TABLE_ID = 'clockwork_workshop';
   var saveStore = saveMod ? saveMod.createSaveStore() : null;
-  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, daily: { dateKey: '', done: {}, stamps: 0 }, hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0 }, items: {}, settings: { sound: true, haptics: true, oneHandMode: false } };
+  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, daily: { dateKey: '', done: {}, stamps: 0 }, hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0 }, items: {}, settings: { sound: true, haptics: true, oneHandMode: false, ecoQuality: false } };
   var tracker = regMod ? regMod.createSessionTracker(TABLE_ID, saveData) : null;
 
   var pinball = window.TsukimoriCraftCore.createPinball(window.TsukimoriTableClockwork);
@@ -75,7 +77,10 @@
   setTimeout(function () {
     if (window.NeonPinballRenderer) {
       renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
-      if (renderer) renderer.resize(window.innerWidth, window.innerHeight);
+      if (renderer) {
+        if (renderer.setQuality && saveData.settings && saveData.settings.ecoQuality) renderer.setQuality(true);
+        renderer.resize(window.innerWidth, window.innerHeight);
+      }
     }
   }, 0);
 
@@ -100,7 +105,7 @@
   }
   function haptic(kind) {
     if (!navigator.vibrate || (saveData.settings && saveData.settings.haptics === false)) return;
-    try { navigator.vibrate(kind === 'jackpot' ? [25, 25, 45] : 14); } catch (_) {}
+    try { navigator.vibrate(kind === 'heavy' ? [30, 28, 56] : (kind === 'jackpot' ? [22, 22, 40] : 12)); } catch (_) {}
   }
   function ensureAudio() {
     if (saveData.settings && saveData.settings.sound !== false && !audio.isEnabled()) {
@@ -166,6 +171,7 @@
     setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
     setHaptics.textContent = 'バイブ振動：' + (s.haptics === false ? 'OFF' : 'ON');
     if (setOneHand) setOneHand.textContent = '片手快適モード：' + (s.oneHandMode ? 'ON（親指操作）' : 'OFF');
+    if (setQuality) setQuality.textContent = '画質：' + (s.ecoQuality ? '🔋 軽量エコ（省電力）' : '✨ 最高品質');
     if (setGameMode) setGameMode.textContent = 'モード：' + MODE_NAMES[gameMode];
     if (setCamMode) setCamMode.textContent = 'カメラ視点：' + CAM_NAMES[camMode];
     if (setMoonArt && regMod && regMod.MOON_ARTS) {
@@ -295,10 +301,35 @@
   if (setOneHand) {
     setOneHand.addEventListener('click', function () {
       saveData.settings.oneHandMode = !saveData.settings.oneHandMode;
+      if (audio.playUiClick) audio.playUiClick();
       persistSave(); syncSettingsUI();
       showMissionToast(saveData.settings.oneHandMode ? '👍 片手快適モード ON' : '片手快適モード OFF', 1.6);
     });
   }
+  if (setQuality) {
+    setQuality.addEventListener('click', function () {
+      saveData.settings.ecoQuality = !saveData.settings.ecoQuality;
+      if (renderer && renderer.setQuality) renderer.setQuality(saveData.settings.ecoQuality);
+      if (audio.playUiClick) audio.playUiClick();
+      persistSave(); syncSettingsUI();
+      showMissionToast(saveData.settings.ecoQuality ? '🔋 軽量エコ画質（省電力・60fps安定）' : '✨ 最高品質3D描画モード', 1.8);
+    });
+  }
+  // ★v16.0 アプリ品質：バックグラウンド遷移時の自動ポーズ＆BGM即時ミュート
+  function handleBackgroundPause() {
+    activePointers.clear();
+    keys.left = false; keys.right = false; keys.plunge = false;
+    if (audio.isEnabled()) { bgAudioWasOn = true; audio.disable(); }
+    if (screenMode === 'play' && !pinball.state.gameOver) isPaused = true;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) handleBackgroundPause();
+    else {
+      if (bgAudioWasOn && saveData.settings && saveData.settings.sound !== false) { audio.enable(); bgAudioWasOn = false; }
+      if (!settingsModal.classList.contains('open')) isPaused = false;
+    }
+  });
+  window.addEventListener('pagehide', handleBackgroundPause);
   if (setBallSkin && regMod) {
     setBallSkin.addEventListener('click', function () {
       var cur = saveData.ballSkin || 0;
@@ -510,7 +541,7 @@
       }
       else if (ev.type === 'gate_break') {
         if (audio.playGateBreak) audio.playGateBreak(); else audio.playAltarLit();
-        audio.playMidnightChime(); haptic('jackpot');
+        audio.playMidnightChime(); haptic('heavy');
         showMascotCheer('⚔ ボス出現!!', 2.6);
         showMissionToast('👑 城門破壊!! 守護者ボス LV.' + ev.bossLevel + ' 出現!!', 2.8); dirty = true;
       }
@@ -523,7 +554,7 @@
         if (audio.playBossDefeat) audio.playBossDefeat(); else audio.playAltarLit();
         audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
-        haptic('jackpot'); showMascotCheer('👑 ボス撃破!!', 3.2);
+        haptic('heavy'); showMascotCheer('👑 ボス撃破!!', 3.2);
         showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆ギア強化選択!!', 2.0, false);
         setTimeout(function () { if (screenMode === 'play' && !pinball.state.gameOver) openGearSelect(); }, 650);
         dirty = true;
