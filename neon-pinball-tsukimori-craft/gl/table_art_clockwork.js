@@ -117,51 +117,19 @@
   // ★v11.0 ルーレット演出を除外し、盤面直結アクション（城門HP・3Dボス・月光キャノン照準・HURRY UP!）を描画
   function drawTreasureShelfOverlay() { /* v11.0: ルーレット除外・ノンストップ化 */ }
 
+  // ★v14.0 城門・ボス・キャノン・HURRY UP! 本体は WebGL2 3D彫刻化済み。ここは極小HUDラベル＆ボスHPバー専用
   function drawActionGimmicks(ctx, tb, projFn, nowT, w) {
     if (!tb || !projFn) return;
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
-    // ① 3段階破壊「クロックワーク城門」装甲ピップ
-    if (tb.gate && !tb.gate.broken) {
-      var gp = projFn(tb.gate.x, 1.35, tb.gate.z);
-      if (gp) {
-        var r = Math.max(4, gp.s * 0.42);
-        for (var gi = 0; gi < tb.gate.maxHp; gi++) {
-          var gx = gp.x + (gi - 1) * (r * 2.9);
-          var alive = gi < tb.gate.hp;
-          ctx.beginPath();
-          ctx.moveTo(gx, gp.y - r); ctx.lineTo(gx + r, gp.y); ctx.lineTo(gx, gp.y + r); ctx.lineTo(gx - r, gp.y); ctx.closePath();
-          ctx.fillStyle = alive ? (tb.gate.flash > 0.1 ? '#ffffff' : '#ffe066') : 'rgba(255,255,255,0.14)';
-          ctx.fill();
-          ctx.strokeStyle = alive ? '#fff8c8' : 'rgba(255,220,120,0.28)';
-          ctx.lineWidth = 1.2; ctx.stroke();
-        }
-      }
-    }
-
-    // ② 3Dカラクリ守護者ボス（回転シールド＋発光コア＋HPバー）
+    // ① 3D守護者ボス HPバー＆LVラベル（本体・3連シールド・浮遊コア球は WebGL2 3D彫刻）
     if (tb.boss && tb.boss.active) {
-      var bp = projFn(tb.boss.x, 1.4, tb.boss.z);
+      var bp = projFn(tb.boss.x, 2.45, tb.boss.z);
       if (bp) {
-        var br = Math.max(20, bp.s * 2.1);
-        var pulse = 0.72 + 0.28 * Math.sin(nowT * 10.0);
-        var cg = ctx.createRadialGradient(bp.x, bp.y, br * 0.15, bp.x, bp.y, br * 1.15);
-        cg.addColorStop(0, tb.boss.flash > 0.1 ? '#ffffff' : '#ff5068');
-        cg.addColorStop(0.55, 'rgba(220, 42, 72, 0.55)');
-        cg.addColorStop(1, 'rgba(220, 42, 72, 0.0)');
-        ctx.beginPath(); ctx.arc(bp.x, bp.y, br * 1.15, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
-
-        ctx.strokeStyle = tb.boss.flash > 0.1 ? '#ffffff' : 'rgba(255, 218, 102, ' + pulse.toFixed(2) + ')';
-        ctx.lineWidth = 3.2;
-        for (var si = 0; si < 3; si++) {
-          var a0 = tb.boss.shieldAng + si * ((Math.PI * 2) / 3);
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, br * 0.92, a0, a0 + 1.25); ctx.stroke();
-        }
-
-        var bw = Math.max(66, br * 2.6), bh = 7;
-        var bx = bp.x - bw * 0.5, by = bp.y - br - 16;
-        ctx.fillStyle = 'rgba(10, 6, 18, 0.88)';
+        var bw = Math.max(76, bp.s * 5.2), bh = 7;
+        var bx = bp.x - bw * 0.5, by = bp.y - 16;
+        ctx.fillStyle = 'rgba(10, 6, 18, 0.90)';
         ctx.strokeStyle = '#ffe074'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill(); ctx.stroke();
         var hpRatio = Math.max(0, tb.boss.hp / Math.max(1, tb.boss.maxHp));
@@ -173,38 +141,23 @@
       }
     }
 
-    // ③ 3D月光キャノン（目押し回転レーザー照準）
+    // ② 3D月光キャノン 発射プロンプト（3D砲台・回転砲身・レーザーは WebGL2 3D彫刻）
     if (tb.cannon && tb.cannon.active) {
-      var cp0 = projFn(tb.cannon.x, 1.1, tb.cannon.z);
-      var cp1 = projFn(tb.cannon.x + Math.cos(tb.cannon.angle) * 16.0, 1.1, tb.cannon.z + Math.sin(tb.cannon.angle) * 16.0);
-      if (cp0 && cp1) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255, 232, 102, 0.88)';
-        ctx.lineWidth = 3.0;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath(); ctx.moveTo(cp0.x, cp0.y); ctx.lineTo(cp1.x, cp1.y); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath(); ctx.arc(cp0.x, cp0.y, Math.max(14, cp0.s * 1.4), 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 212, 82, 0.25)'; ctx.fill();
-        ctx.strokeStyle = '#fff29c'; ctx.lineWidth = 2.4; ctx.stroke();
+      var cp0 = projFn(tb.cannon.x, 1.4, tb.cannon.z);
+      if (cp0) {
         ctx.fillStyle = '#fff7b0';
         ctx.font = '900 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText('🎯 TAP で発射!!', cp0.x, cp0.y + Math.max(24, cp0.s * 2.2));
-        ctx.restore();
+        ctx.fillText('🎯 TAP で発射!!', cp0.x, cp0.y + Math.max(22, cp0.s * 2.1));
       }
     }
 
-    // ④ HURRY UP! 緊急カウントダウン・ビーコン
+    // ③ HURRY UP! 緊急カウントダウン・ラベル（3Dパルスビーコンは WebGL2 描画）
     if (tb.hurryUp && tb.hurryUp.active) {
-      var hp = projFn(tb.hurryUp.x, 1.2, tb.hurryUp.z);
+      var hp = projFn(tb.hurryUp.x, 1.4, tb.hurryUp.z);
       if (hp) {
-        var hr = Math.max(18, hp.s * 2.2) * (0.9 + 0.18 * Math.sin(nowT * 18.0));
-        ctx.beginPath(); ctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 86, 64, 0.92)'; ctx.lineWidth = 3.2; ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 196, 62, 0.18)'; ctx.fill();
         ctx.fillStyle = '#fff4a0';
         ctx.font = '900 11px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText('🔥 HURRY UP! ' + tb.hurryUp.value + '✦', Math.max(68, Math.min(w - 68, hp.x)), hp.y - hr - 10);
+        ctx.fillText('🔥 HURRY UP! ' + tb.hurryUp.value + '✦', Math.max(68, Math.min(w - 68, hp.x)), hp.y - 18);
       }
     }
     ctx.restore();

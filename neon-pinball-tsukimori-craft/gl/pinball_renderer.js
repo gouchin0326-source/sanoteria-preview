@@ -149,6 +149,7 @@
         uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
         uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
         uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF'),
+        uActionA: gl.getUniformLocation(pS, 'uActionA'), uActionB: gl.getUniformLocation(pS, 'uActionB'),
         uPlayfieldTex: gl.getUniformLocation(pS, 'uPlayfieldTex'),
         uBackboxTex: gl.getUniformLocation(pS, 'uBackboxTex'),
         uHasTex: gl.getUniformLocation(pS, 'uHasTex')
@@ -243,6 +244,9 @@
       gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
       gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0) + (rs.wizardActive ? 4.0 : 0.0));
       gl.uniform4f(uS.uMechF, typeof rs.captiveZ === 'number' ? rs.captiveZ : 0.6, rs.captiveFlash || 0, rs.orreryAng || 0, rs.jewelMask || 0);
+      var gt = tb.gate || {}; var bs = tb.boss || {}; var cn = tb.cannon || {}; var hu = tb.hurryUp || {};
+      gl.uniform4f(uS.uActionA, gt.broken ? 0.0 : (gt.hp || 0), gt.flash || 0, bs.active ? (bs.hp / Math.max(1, bs.maxHp || 5)) : -1.0, bs.shieldAng || 0);
+      gl.uniform4f(uS.uActionB, cn.active ? 1.0 : 0.0, cn.angle || -1.57, hu.active ? 1.0 : 0.0, bs.flash || 0);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texPf); gl.uniform1i(uS.uPlayfieldTex, 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texBb); gl.uniform1i(uS.uBackboxTex, 3);
       gl.uniform2f(uS.uHasTex, texLoaded[0], texLoaded[1]);
