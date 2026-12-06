@@ -14,6 +14,36 @@
     { id: 'sapphire', idx: 4, name: '星屑サファイア球', icon: '🔵', unlockText: 'お宝6種 または マスタリー★2' }
   ];
 
+  // ★v12.0 ローグライク3択「工房ギア強化モジュール」（1プレイごとに最強台をビルド！）
+  var GEAR_MODS = [
+    { id: 'flame_breaker',   icon: '🔥', name: '灼熱ブレイカー',     desc: '城門・3Dボスへのダメージ 2倍!!' },
+    { id: 'lightning_chain', icon: '⚡', name: '雷鳴チェーン',       desc: 'バンパーヒット時に稲妻連鎖＆+15,000!' },
+    { id: 'jewel_overdrive', icon: '💎', name: '宝石オーバードライブ', desc: '星のかけら＆スコア獲得 1.5倍!' },
+    { id: 'chrono_sniper',   icon: '❄', name: 'クロノス精密照準',   desc: '落下速度-12%で狙い撃ち超快適!' },
+    { id: 'magnet_guard',    icon: '🧲', name: '月光マグネット守護', desc: '中央セーブポスト耐久＆回復速度UP!' },
+    { id: 'extra_multiball', icon: '⚙', name: 'カオス増球ギア',     desc: 'マルチボール・ウィザード最大5球化!' }
+  ];
+
+  // ★v12.0 任意発動・必殺スキル「ムーンアーツ」（3種から選択可能）
+  var MOON_ARTS = [
+    { id: 'split',  idx: 0, icon: '✦', name: '分身スプリット', desc: 'その場で鋼球が2球に分裂＋守護!' },
+    { id: 'slow',   idx: 1, icon: '⏳', name: 'クロノス・スロー', desc: '5秒間スローモーションで精密狙撃!' },
+    { id: 'magnet', idx: 2, icon: '🧲', name: '月光マグネット', desc: '5秒間、落下球を磁力で救い上げる!' }
+  ];
+
+  function rollGearChoices(ownedMap, randFn) {
+    var r = randFn || Math.random;
+    var avail = GEAR_MODS.filter(function (g) { return !(ownedMap && ownedMap[g.id]); });
+    if (avail.length < 3) avail = GEAR_MODS.slice();
+    var out = [];
+    var pool = avail.slice();
+    while (out.length < 3 && pool.length > 0) {
+      var idx = Math.floor(r() * pool.length) % pool.length;
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  }
+
   var TABLES = {};
   var TABLE_ORDER = [];
 
@@ -295,6 +325,9 @@
 
   return {
     BALL_SKINS: BALL_SKINS,
+    GEAR_MODS: GEAR_MODS,
+    MOON_ARTS: MOON_ARTS,
+    rollGearChoices: rollGearChoices,
     DAILY_POOL: DAILY_POOL,
     registerTable: registerTable,
     getTable: getTable,

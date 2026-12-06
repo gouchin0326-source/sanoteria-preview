@@ -28,11 +28,15 @@
   var btnShelfBack = document.getElementById('btnShelfBack');
   var btnShelfNext = document.getElementById('btnShelfNext');
 
+  var btnArts = document.getElementById('btnArts');
   var settingsModal = document.getElementById('settingsModal');
+  var gearModal = document.getElementById('gearModal');
+  var gearChoices = document.getElementById('gearChoices');
   var missionBox = document.getElementById('missionBox');
   var dailyBox = document.getElementById('dailyBox');
   var hofBox = document.getElementById('hofBox');
   var missionToast = document.getElementById('missionToast');
+  var setMoonArt = document.getElementById('setMoonArt');
   var setBallSkin = document.getElementById('setBallSkin');
   var setOneHand = document.getElementById('setOneHand');
   var setSound = document.getElementById('setSound');
@@ -42,6 +46,7 @@
   var setClose = document.getElementById('setClose');
   var toastTimer = 0;
   var isPaused = false;
+  var selectedArtIdx = 0;
   function showMissionToast(msg, dur) {
     if (!missionToast) return;
     missionToast.textContent = msg;
@@ -108,12 +113,52 @@
   function hideBanner() { banner.classList.remove('show', 'clickable'); bannerTimer = 0; }
   function starsStr(n) { return (n >= 1 ? '★' : '☆') + (n >= 2 ? '★' : '☆') + (n >= 3 ? '★' : '☆'); }
 
+  function syncArtsButton() {
+    if (!btnArts) return;
+    var pct = Math.floor(pinball.state.artsCharge || 0);
+    btnArts.textContent = pct >= 100 ? '⚡MAX' : ('⚡' + pct + '%');
+    btnArts.classList.toggle('on', pct >= 100);
+  }
+
+  function openGearSelect() {
+    if (!gearModal || !gearChoices || !regMod || !regMod.rollGearChoices) return;
+    var picks = regMod.rollGearChoices(pinball.state.gears);
+    isPaused = true;
+    activePointers.clear();
+    gearChoices.innerHTML = '';
+    for (var gi = 0; gi < picks.length; gi++) {
+      (function (gItem) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'setting-row';
+        btn.style.textAlign = 'left';
+        btn.style.padding = '10px 12px';
+        btn.style.lineHeight = '1.35';
+        btn.innerHTML = '<strong>' + gItem.icon + ' ' + gItem.name + '</strong><br><span style="font-size:11px;opacity:.82">' + gItem.desc + '</span>';
+        btn.addEventListener('click', function () {
+          if (pinball.addGearMod) pinball.addGearMod(gItem.id);
+          gearModal.classList.remove('open');
+          isPaused = false;
+          audio.playSkillShot(); haptic('jackpot');
+          showMascotCheer('⚙ 強化完了!!', 2.0);
+          showMissionToast('⚙ ギア装着：' + gItem.icon + ' ' + gItem.name, 2.4);
+        });
+        gearChoices.appendChild(btn);
+      })(picks[gi]);
+    }
+    gearModal.classList.add('open');
+  }
+
   function syncTitleMeta() {}
   function syncSettingsUI() {
     var s = saveData.settings || {};
     setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
     setHaptics.textContent = 'バイブ振動：' + (s.haptics === false ? 'OFF' : 'ON');
     if (setOneHand) setOneHand.textContent = '片手快適モード：' + (s.oneHandMode ? 'ON（親指操作）' : 'OFF');
+    if (setMoonArt && regMod && regMod.MOON_ARTS) {
+      var ma = regMod.MOON_ARTS[selectedArtIdx] || regMod.MOON_ARTS[0];
+      setMoonArt.textContent = '必殺スキル：' + ma.icon + ' ' + ma.name;
+    }
     if (setBallSkin && regMod) {
       var curSk = regMod.BALL_SKINS[saveData.ballSkin || 0] || regMod.BALL_SKINS[0];
       var unl = 0;
@@ -158,6 +203,7 @@
     var html = '';
     for (var i = 0; i < maxDots; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
+    syncArtsButton();
   }
   function setScreenMode(mode) {
     screenMode = mode; shelfState.open = mode === 'shelf';
@@ -169,10 +215,33 @@
     ensureAudio(); pinball.resetGame();
     if (tracker) tracker.resetSession();
     isPaused = false; settingsModal.classList.remove('open');
+    if (gearModal) gearModal.classList.remove('open');
     setScreenMode('play'); syncHUD(); hideBanner();
     pendingLaunch = true;
   }
 
+  if (btnArts) {
+    btnArts.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (screenMode !== 'play' || isPaused) return;
+      ensureAudio();
+      var aEvs = [];
+      if (pinball.triggerMoonArt && pinball.triggerMoonArt(selectedArtIdx, aEvs)) {
+        handleEvents(aEvs);
+        syncArtsButton();
+      } else {
+        showMissionToast('⚡ ムーンアーツ充電中 (' + Math.floor(pinball.state.artsCharge || 0) + '%)', 1.2);
+      }
+    });
+  }
+  if (setMoonArt && regMod && regMod.MOON_ARTS) {
+    setMoonArt.addEventListener('click', function () {
+      selectedArtIdx = (selectedArtIdx + 1) % regMod.MOON_ARTS.length;
+      syncSettingsUI();
+      var ma = regMod.MOON_ARTS[selectedArtIdx];
+      showMissionToast('⚡ 必殺変更：' + ma.icon + ' ' + ma.name, 1.8);
+    });
+  }
   btnShelf.addEventListener('click', function (e) { e.stopPropagation(); ensureAudio(); setScreenMode('shelf'); });
   btnShelfPrev.addEventListener('click', function () { shelfState.idx = (shelfState.idx - 1 + 12) % 12; });
   btnShelfNext.addEventListener('click', function () { shelfState.idx = (shelfState.idx + 1) % 12; });
@@ -414,7 +483,24 @@
         audio.playMidnightChime(); audio.playAltarLit(); audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
         haptic('jackpot'); showMascotCheer('👑 ボス撃破!!', 3.2);
-        showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆マルチボール!!', 2.2, false);
+        showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆ギア強化選択!!', 2.0, false);
+        setTimeout(function () { if (screenMode === 'play' && !pinball.state.gameOver) openGearSelect(); }, 650);
+        dirty = true;
+      }
+      else if (ev.type === 'element_awaken') {
+        audio.playSkillShot(); haptic('jackpot');
+        var elNames = ['', '🔥 灼熱メテオ球（ボス・城門2倍!!）', '⚡ 雷鳴サンダー球（稲妻連鎖!!）', '❄ 氷結クロノス球（超精密スナイプ!!）'];
+        showMissionToast(elNames[ev.element] || '✦ 属性覚醒!!', 2.4);
+        showMascotCheer(ev.element === 1 ? '🔥 燃えろ!!' : (ev.element === 2 ? '⚡ ビリビリ!!' : '❄ クール!!'), 2.0);
+        dirty = true;
+      }
+      else if (ev.type === 'moon_art') {
+        audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playMascotChime) audio.playMascotChime('fanfare');
+        haptic('jackpot');
+        var maNames = ['✦ 分身スプリット発動!!', '⏳ クロノス・スロー発動!!', '🧲 月光マグネット発動!!'];
+        showMissionToast(maNames[ev.kind] || '⚡ 必殺発動!!', 2.6);
+        showMascotCheer('⚡ 必殺技!!', 2.2);
         dirty = true;
       }
       else if (ev.type === 'cannon_load') {

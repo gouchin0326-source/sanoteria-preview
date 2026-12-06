@@ -231,14 +231,15 @@
       st.starRailBoost = true; st.magnet.armed = true;
       triggerDoors(3, events, PLAY_CX, -14.0);
       triggerLightShow(3.2);
+      var maxWizBalls = (core.state.gears && core.state.gears.extra_multiball) ? 5 : 4;
       var spawned = 0;
-      while (core.state.balls.length < 3 && spawned < 2) {
-        var sx = PLAY_CX + (spawned === 0 ? -2.4 : 2.4);
-        core.spawnExtraBall(sx, -13.0, spawned === 0 ? -9.0 : 9.0, 16.5);
+      while (core.state.balls.length < maxWizBalls && spawned < 4) {
+        var sx = PLAY_CX + ((spawned % 2 === 0 ? -1 : 1) * (1.8 + Math.floor(spawned / 2) * 1.4));
+        core.spawnExtraBall(sx, -13.0, (spawned % 2 === 0 ? -9.0 : 9.0), 15.5 + spawned * 1.2);
         spawned++;
       }
       awardShards(200, PLAY_CX, 6.2, events, true);
-      activateChanceTime(PLAY_CX, 6.2, '👑 刻限のグランドフィナーレ!! (25秒 3倍無敵) 👑', events, 10.0);
+      activateChanceTime(PLAY_CX, 6.2, '👑 刻限のグランドフィナーレ!! (25秒 5球×3倍無敵) 👑', events, 10.0);
       if (events) events.push({ type: 'wizard_mode', count: st.wizard.count, x: PLAY_CX, z: 6.2 });
       return true;
     }
@@ -313,7 +314,7 @@
     }
 
     function awardShards(amount, x, z, events, big) {
-      var mult = st.wizard.active ? 3 : 1;
+      var mult = (st.wizard.active ? 3 : 1) * (core.state.gears && core.state.gears.jewel_overdrive ? 1.5 : 1);
       var n = Math.max(1, Math.round(amount * mult));
       st.shards += n;
       st.relicPool = Math.min(99999, st.relicPool + Math.max(5, Math.round(n * 0.25)));
@@ -1206,13 +1207,15 @@
       // 13) ★v11.0 3段階破壊「クロックワーク城門」→ 破壊で「3Dカラクリ守護者ボス」出現！
       if (!st.gate.broken && st.gate.cd <= 0 && Math.abs(b.x - st.gate.x) < 3.4 && Math.abs(b.z - st.gate.z) < 1.15) {
         st.gate.cd = 0.42;
-        st.gate.hp = Math.max(0, st.gate.hp - 1);
+        var gDmg = (core.state.element === 1 || (core.state.gears && core.state.gears.flame_breaker)) ? 2 : 1;
+        st.gate.hp = Math.max(0, st.gate.hp - gDmg);
         st.gate.flash = 1.0;
         b.vz = Math.abs(b.vz) * 0.88 + 9.0;
         b.vx += (core.rand() - 0.5) * 6.0;
         core.state.combo++; core.state.comboTimer = 3.2;
+        core.state.artsCharge = Math.min(100, (core.state.artsCharge || 0) + 18);
         core.state.camShake = Math.max(core.state.camShake, 0.38);
-        core.addScore(15000);
+        core.addScore(15000 * gDmg);
         awardShards(35, st.gate.x, st.gate.z, events, false);
         if (st.gate.hp <= 0) {
           st.gate.broken = true;
@@ -1227,7 +1230,7 @@
           core.addScore(50000);
           events.push({ type: 'gate_break', bossLevel: st.boss.level, x: st.gate.x, z: st.gate.z });
         } else {
-          events.push({ type: 'gate_hit', hp: st.gate.hp, maxHp: st.gate.maxHp, x: st.gate.x, z: st.gate.z });
+          events.push({ type: 'gate_hit', hp: st.gate.hp, maxHp: st.gate.maxHp, dmg: gDmg, x: st.gate.x, z: st.gate.z });
         }
       }
 
@@ -1237,16 +1240,18 @@
         var distB = Math.hypot(dxB, dzB);
         if (distB < 2.15 + core.BALL_R) {
           st.boss.cd = 0.42;
-          st.boss.hp = Math.max(0, st.boss.hp - 1);
+          var bDmg = (core.state.element === 1 || (core.state.gears && core.state.gears.flame_breaker)) ? 2 : 1;
+          st.boss.hp = Math.max(0, st.boss.hp - bDmg);
           st.boss.flash = 1.0;
           var nxB = distB > 1e-4 ? dxB / distB : 0;
           var nzB = distB > 1e-4 ? dzB / distB : 1;
           b.vx = nxB * 24.0 + (core.rand() - 0.5) * 6.0;
           b.vz = Math.max(12.0, nzB * 24.0);
           core.state.combo++; core.state.comboTimer = 3.5;
+          core.state.artsCharge = Math.min(100, (core.state.artsCharge || 0) + 20);
           core.state.hitStop = Math.max(core.state.hitStop, 0.025);
           core.state.camShake = Math.max(core.state.camShake, 0.55);
-          core.addScore(50000);
+          core.addScore(50000 * bDmg);
           awardShards(60, st.boss.x, st.boss.z, events, true);
           if (st.boss.hp <= 0) {
             st.boss.active = false;

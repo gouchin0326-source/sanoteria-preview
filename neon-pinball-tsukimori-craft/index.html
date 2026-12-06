@@ -90,6 +90,7 @@
       <div id="cheerText" class="cheer-bubble">✦ すごい!!</div>
     </div>
     <div class="wing-right">
+      <button id="btnArts" class="fw-btn" type="button" aria-label="必殺ムーンアーツ">⚡0%</button>
       <button id="btnAudio" class="fw-btn" type="button" aria-label="サウンド切替">♪</button>
       <button id="btnTrack" class="fw-btn" type="button" aria-label="クラシック楽曲切替">♫</button>
       <button id="themeTag" class="fw-btn" type="button" aria-label="筐体テーマ切替">◈</button>
@@ -115,6 +116,7 @@
       <div id="missionBox" class="mission-box"></div>
       <div id="dailyBox" class="mission-box"></div>
       <div id="hofBox" class="mission-box"></div>
+      <button id="setMoonArt" class="setting-row" type="button">必殺スキル：✦ 分身スプリット</button>
       <button id="setBallSkin" class="setting-row" type="button">ボールスキン：⚪ クローム銀球</button>
       <button id="setOneHand" class="setting-row" type="button">片手快適モード：OFF</button>
       <button id="setSound" class="setting-row" type="button">サウンド：ON</button>
@@ -122,6 +124,13 @@
       <button id="setRestart" class="setting-row" type="button">↻ はじめからやり直す</button>
       <button id="setClear" class="setting-row" type="button">セーブ初期化</button>
       <button id="setClose" class="setting-row" type="button">とじる（プレイ再開）</button>
+    </div>
+  </div>
+
+  <div id="gearModal" class="settings-modal" role="dialog" aria-label="工房ギア強化選択">
+    <div class="settings-card">
+      <div class="settings-title">⚙ 工房ギア強化（1つ選択）</div>
+      <div id="gearChoices" style="display:flex;flex-direction:column;gap:9px"></div>
     </div>
   </div>
 

@@ -256,7 +256,7 @@
     }
 
     function spawnExtraBall(x, z, vx, vz) {
-      if (state.balls.length >= 3) return null;
+      if (state.balls.length >= 5) return null;
       var nb = {
         id: ballUid++,
         x: x, z: z, vx: vx || 0, vz: vz || 14.0,
@@ -309,10 +309,17 @@
       state.gameOver = false;
       state.lastBallShield = true;
       state.hasFlipped = false;
+      state.element = 0;
+      state.elementTimer = 0;
+      state.artsCharge = 0;
+      state.artsSlowTimer = 0;
+      state.magnetArtTimer = 0;
+      state.gears = {};
       state.balls = [];
       buildBumpers();
       state.bumpers = bumpers;
       for (var s = 0; s < slingshots.length; s++) slingshots[s].flash = 0;
+      savePost.maxShield = 3;
       savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 0; savePost.active = true;
       if (tableInst && tableInst.reset) tableInst.reset();
       spawnBallInLane();
@@ -327,7 +334,16 @@
         state.hitStop = Math.max(0, state.hitStop - rawDt);
         return events;
       }
+      if (state.artsSlowTimer > 0) {
+        state.artsSlowTimer = Math.max(0, state.artsSlowTimer - rawDt);
+        state.slowMo = Math.max(state.slowMo, 0.78);
+      }
       if (state.slowMo > 0) state.slowMo = Math.max(0, state.slowMo - rawDt * 2.6);
+      if (state.magnetArtTimer > 0) state.magnetArtTimer = Math.max(0, state.magnetArtTimer - rawDt);
+      if (state.elementTimer > 0) {
+        state.elementTimer = Math.max(0, state.elementTimer - rawDt);
+        if (state.elementTimer <= 0) state.element = 0;
+      }
       var timeScale = state.slowMo > 0.05 ? (1.0 - state.slowMo * 0.56) : 1.0;
       var simDt = rawDt * timeScale;
       state.time += rawDt;
@@ -417,7 +433,12 @@
 
           // 重力＋顔微細傾き
           b.vx += state.gravTilt * 11.0 * subDt;
-          b.vz += GRAV_Z * subDt;
+          var gravMul = (state.element === 3 ? 0.85 : 1.0) * (state.gears && state.gears.chrono_sniper ? 0.88 : 1.0);
+          b.vz += GRAV_Z * gravMul * subDt;
+          if (state.magnetArtTimer > 0 && !b.inLane && b.z > 9.5 && b.vz > 0) {
+            b.vz -= 62.0 * subDt;
+            b.vx += (PLAY_CX - b.x) * 3.2 * subDt;
+          }
           var spd = Math.hypot(b.vx, b.vz);
           if (spd > MAX_SPEED) { var sc = MAX_SPEED / spd; b.vx *= sc; b.vz *= sc; }
           b.x += b.vx * subDt;
@@ -447,7 +468,7 @@
             }
           }
 
-          // バンパー衝突（微細な接線散らしで永久ピンポン挟まりを完全防止）
+          // バンパー衝突（微細な接線散らし＋★v12.0 雷鳴チェーン稲妻連鎖＆ムーンアーツ充電）
           for (var j = 0; j < bumpers.length; j++) {
             var bp = bumpers[j];
             var dx = b.x - bp.x, dz = b.z - bp.z;
@@ -462,8 +483,19 @@
               b.vx = (jx / jl) * kick; b.vz = (jz / jl) * kick;
               bp.flash = 1.0;
               state.combo++; state.comboTimer = 3.0;
+              state.artsCharge = Math.min(100, (state.artsCharge || 0) + 12);
               state.camShake = Math.max(state.camShake, 0.22);
-              events.push({ type: 'bumper', id: bp.id, combo: state.combo, pts: addScore(bp.pts), x: bp.x, z: bp.z });
+              var chainOn = state.element === 2 || !!(state.gears && state.gears.lightning_chain);
+              if (chainOn) {
+                for (var cj = 0; cj < bumpers.length; cj++) bumpers[cj].flash = Math.max(bumpers[cj].flash, 0.85);
+                addScore(15000);
+              }
+              if (state.combo >= 5 && state.element === 0) {
+                state.element = ((state.combo % 3) + 1);
+                state.elementTimer = 15.0;
+                events.push({ type: 'element_awaken', element: state.element, x: bp.x, z: bp.z });
+              }
+              events.push({ type: 'bumper', id: bp.id, combo: state.combo, chain: chainOn, pts: addScore(bp.pts), x: bp.x, z: bp.z });
             }
           }
 
@@ -479,7 +511,7 @@
               savePost.flash = 1.0;
               if (state.feverTimer <= 0 && state.ballSaveTimer <= 0 && savePost.shield > 0) {
                 savePost.shield--;
-                if (savePost.shield <= 0) savePost.regenCd = 4.5;
+                if (savePost.shield <= 0) savePost.regenCd = (state.gears && state.gears.magnet_guard) ? 2.2 : 4.5;
               }
               state.camShake = Math.max(state.camShake, 0.24);
               events.push({ type: 'post_save', shield: savePost.shield, pts: addScore(500), x: savePost.x, z: savePost.z });
@@ -626,7 +658,10 @@
         midnightActive: tRender.midnightActive || 0,
         wizardActive: tRender.wizardActive || 0,
         wizardTimer: tRender.wizardTimer || 0,
-        ballSkin: state.ballSkin || 0,
+        ballSkin: state.element === 1 ? 3 : (state.element === 2 ? 2 : (state.element === 3 ? 4 : (state.ballSkin || 0))),
+        element: state.element || 0,
+        artsCharge: state.artsCharge || 0,
+        gears: state.gears || {},
         comboAura: state.combo >= 5 ? 1 : 0,
         lastBallMagic: (state.ballsLeft === 1 && state.lastBallShield) ? 1 : 0,
         hasFlipped: !!state.hasFlipped,
@@ -665,6 +700,57 @@
       return state.ballSkin;
     }
 
+    function setElement(el, dur, events) {
+      state.element = Math.max(0, Math.min(3, el | 0));
+      state.elementTimer = state.element > 0 ? (dur || 15.0) : 0;
+      if (events && state.element > 0) events.push({ type: 'element_awaken', element: state.element, x: PLAY_CX, z: 0 });
+      return state.element;
+    }
+
+    function addGearMod(gearId) {
+      if (!gearId) return false;
+      if (!state.gears) state.gears = {};
+      state.gears[gearId] = true;
+      if (gearId === 'magnet_guard') {
+        savePost.maxShield = 5;
+        savePost.shield = 5;
+        savePost.active = true;
+      }
+      return true;
+    }
+
+    function addArtsCharge(delta) {
+      state.artsCharge = clamp((state.artsCharge || 0) + (delta || 0), 0, 100);
+      return state.artsCharge;
+    }
+
+    // ★v12.0 任意発動・必殺スキル「ムーンアーツ」（0:分身スプリット / 1:クロノス・スロー / 2:月光マグネット）
+    function triggerMoonArt(artIdx, events) {
+      if ((state.artsCharge || 0) < 100) return false;
+      var kind = Math.max(0, Math.min(2, artIdx | 0));
+      state.artsCharge = 0;
+      state.shockwave = 1.0; state.camShake = 0.65; state.zoomPulse = 0.55;
+      if (kind === 0) {
+        // 分身スプリット：現在の球をその場で2球に分裂＋5秒セーブ！
+        var src = state.balls.find(function (b) { return !b.inLane && !b.holdByTable; }) || state.balls[0];
+        if (src && state.balls.length < 5) {
+          spawnExtraBall(src.x + 0.8, src.z - 0.5, -src.vx * 0.8 + 8.0, Math.min(-14.0, src.vz - 8.0));
+        }
+        state.ballSaveTimer = Math.max(state.ballSaveTimer, 5.0);
+      } else if (kind === 1) {
+        // クロノス・スロー：5秒間スローモーション精密狙撃！
+        state.artsSlowTimer = 5.0;
+        state.slowMo = 0.85;
+      } else {
+        // 月光マグネット：5秒間落下球を磁力で救済＋セーブポスト全回復！
+        state.magnetArtTimer = 5.0;
+        savePost.shield = savePost.maxShield;
+        savePost.active = true;
+      }
+      if (events) events.push({ type: 'moon_art', kind: kind, x: PLAY_CX, z: 4.0 });
+      return true;
+    }
+
     resetGame();
 
     return {
@@ -677,6 +763,10 @@
       nudge: nudge,
       grantExtraBall: grantExtraBall,
       setBallSkin: setBallSkin,
+      setElement: setElement,
+      addGearMod: addGearMod,
+      addArtsCharge: addArtsCharge,
+      triggerMoonArt: triggerMoonArt,
       getRenderState: getRenderState
     };
   }

@@ -486,4 +486,42 @@ test('v11.0 Action Revolution: Instant Drop + 3D Moon Cannon, 3-Stage Gate -> 3D
   assert(hEvs.some((e) => e.type === 'hurry_up_hit') && !tb.hurryUp.active, 'Hitting HURRY UP! beacon must collect countdown jackpot');
 });
 
+// 16) v12.0 第2弾（ローグライク3択ギア強化・属性エンチャント鋼球・必殺ムーンアーツ3種・5球ウィザードモード）
+test('v12.0 Next-Gen Build: Roguelike 3-Choice Gears, Elemental Powerball, Moon Arts & 5-Ball Wizard Mode', () => {
+  const Reg = require(path.join(__dirname, 'core/table_registry.js'));
+  assert(Reg.GEAR_MODS.length === 6 && Reg.MOON_ARTS.length === 3, 'Must define 6 Gear Mods and 3 Moon Arts');
+  const picks = Reg.rollGearChoices({});
+  assert(picks.length === 3 && picks[0].id !== picks[1].id && picks[1].id !== picks[2].id, 'rollGearChoices must return 3 distinct gears');
+
+  const g = CoreMod.createPinball(Table1);
+  g.resetGame();
+  // flame_breaker 装備 → 城門への1撃が2ダメージ！
+  assert(g.addGearMod('flame_breaker') && g.state.gears.flame_breaker === true, 'addGearMod must equip flame_breaker');
+  const b = g.state.balls[0];
+  b.inLane = false; b.x = g.state.table.gate.x; b.z = g.state.table.gate.z; b.vx = 0; b.vz = -18;
+  g.step(0.016, {});
+  assert(g.state.table.gate.hp === 1, 'flame_breaker must deal 2 damage to 3-HP gate (remaining 1)');
+
+  // 属性覚醒（炎=1 → GPU ballSkin 3 連動）
+  g.setElement(1, 15.0);
+  assert(g.getRenderState().element === 1 && g.getRenderState().ballSkin === 3, 'Flame element must tint GPU ballSkin to Ruby/Flame');
+
+  // 必殺ムーンアーツ（0:分身スプリット → 2球に分裂！）
+  g.addArtsCharge(100);
+  const mEvs = [];
+  assert(g.triggerMoonArt(0, mEvs) && mEvs.some((e) => e.type === 'moon_art' && e.kind === 0), 'Moon Art Split must fire at 100% charge');
+  assert(g.state.balls.length === 2 && g.state.artsCharge === 0, 'Split Moon Art must spawn 2nd ball and reset charge');
+
+  // 必殺ムーンアーツ（1:クロノス・スロー & 2:月光マグネット）
+  g.addArtsCharge(100); g.triggerMoonArt(1);
+  assert(g.state.artsSlowTimer > 4.0, 'Chrono Slow Moon Art must set 5s slow timer');
+  g.addArtsCharge(100); g.triggerMoonArt(2);
+  assert(g.state.magnetArtTimer > 4.0, 'Magnet Moon Art must set 5s magnet rescue timer');
+
+  // カオス増球ギア + ウィザードモード → 最大5球マルチボール！
+  g.addGearMod('extra_multiball');
+  g.tableApi.triggerWizardMode([]);
+  assert(g.state.balls.length === 5, 'extra_multiball + Wizard Mode must launch 5 simultaneous balls');
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);
