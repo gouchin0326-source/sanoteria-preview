@@ -30,12 +30,14 @@
 
   var btnArts = document.getElementById('btnArts');
   var settingsModal = document.getElementById('settingsModal');
-  var gearModal = document.getElementById('gearModal');
+  var gearBar = document.getElementById('gearBar');
   var gearChoices = document.getElementById('gearChoices');
   var missionBox = document.getElementById('missionBox');
   var dailyBox = document.getElementById('dailyBox');
   var hofBox = document.getElementById('hofBox');
   var missionToast = document.getElementById('missionToast');
+  var setGameMode = document.getElementById('setGameMode');
+  var setCamMode = document.getElementById('setCamMode');
   var setMoonArt = document.getElementById('setMoonArt');
   var setBallSkin = document.getElementById('setBallSkin');
   var setOneHand = document.getElementById('setOneHand');
@@ -47,6 +49,11 @@
   var toastTimer = 0;
   var isPaused = false;
   var selectedArtIdx = 0;
+  var gameMode = 0; // 0:クラシック3球 / 1:2分ブリッツ / 2:ボスラッシュ
+  var blitzTimer = 120.0;
+  var camMode = 0; // 0:全体固定 / 1:ダイナミック追従 / 2:ローアングル迫力
+  var MODE_NAMES = ['👑 クラシック（3球）', '⏱ 2分間ブリッツ（無限球）', '⚔ ボスラッシュ（即ボス戦）'];
+  var CAM_NAMES = ['全体固定', 'ダイナミック追従', 'ローアングル迫力'];
   function showMissionToast(msg, dur) {
     if (!missionToast) return;
     missionToast.textContent = msg;
@@ -120,33 +127,36 @@
     btnArts.classList.toggle('on', pct >= 100);
   }
 
+  // ★v13.0 ゲームを一切止めない「ノンストップ・タップ選択ギアバー」
   function openGearSelect() {
-    if (!gearModal || !gearChoices || !regMod || !regMod.rollGearChoices) return;
+    if (!gearBar || !gearChoices || !regMod || !regMod.rollGearChoices) return;
     var picks = regMod.rollGearChoices(pinball.state.gears);
-    isPaused = true;
-    activePointers.clear();
+    pinball.state.ballSaveTimer = Math.max(pinball.state.ballSaveTimer || 0, 6.0);
     gearChoices.innerHTML = '';
     for (var gi = 0; gi < picks.length; gi++) {
       (function (gItem) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'setting-row';
-        btn.style.textAlign = 'left';
-        btn.style.padding = '10px 12px';
-        btn.style.lineHeight = '1.35';
-        btn.innerHTML = '<strong>' + gItem.icon + ' ' + gItem.name + '</strong><br><span style="font-size:11px;opacity:.82">' + gItem.desc + '</span>';
-        btn.addEventListener('click', function () {
+        btn.className = 'pill on';
+        btn.style.flex = '1';
+        btn.style.minHeight = '48px';
+        btn.style.padding = '4px 6px';
+        btn.style.borderRadius = '12px';
+        btn.style.fontSize = '11px';
+        btn.style.lineHeight = '1.2';
+        btn.textContent = gItem.icon + ' ' + gItem.name;
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
           if (pinball.addGearMod) pinball.addGearMod(gItem.id);
-          gearModal.classList.remove('open');
-          isPaused = false;
+          gearBar.style.display = 'none';
           audio.playSkillShot(); haptic('jackpot');
           showMascotCheer('⚙ 強化完了!!', 2.0);
-          showMissionToast('⚙ ギア装着：' + gItem.icon + ' ' + gItem.name, 2.4);
+          showMissionToast('⚙ ギア装着：' + gItem.icon + ' ' + gItem.name + '（' + gItem.desc + '）', 2.6);
         });
         gearChoices.appendChild(btn);
       })(picks[gi]);
     }
-    gearModal.classList.add('open');
+    gearBar.style.display = 'flex';
   }
 
   function syncTitleMeta() {}
@@ -155,6 +165,8 @@
     setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
     setHaptics.textContent = 'バイブ振動：' + (s.haptics === false ? 'OFF' : 'ON');
     if (setOneHand) setOneHand.textContent = '片手快適モード：' + (s.oneHandMode ? 'ON（親指操作）' : 'OFF');
+    if (setGameMode) setGameMode.textContent = 'モード：' + MODE_NAMES[gameMode];
+    if (setCamMode) setCamMode.textContent = 'カメラ視点：' + CAM_NAMES[camMode];
     if (setMoonArt && regMod && regMod.MOON_ARTS) {
       var ma = regMod.MOON_ARTS[selectedArtIdx] || regMod.MOON_ARTS[0];
       setMoonArt.textContent = '必殺スキル：' + ma.icon + ' ' + ma.name;
@@ -198,7 +210,8 @@
     var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
     var stars = tracker ? tracker.getSummary().stars : 0;
     scoreVal.textContent = pts.toLocaleString();
-    bestVal.textContent = '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total;
+    var modeTag = gameMode === 1 ? ('⏱ ' + Math.ceil(blitzTimer) + 's · ') : (gameMode === 2 ? '⚔ BOSS · ' : '');
+    bestVal.textContent = modeTag + '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total;
     var maxDots = Math.max(3, pinball.state.ballsLeft);
     var html = '';
     for (var i = 0; i < maxDots; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
@@ -214,12 +227,32 @@
   function startPlay() {
     ensureAudio(); pinball.resetGame();
     if (tracker) tracker.resetSession();
+    blitzTimer = 120.0;
+    if (gameMode === 2 && pinball.state.table && pinball.state.table.gate && pinball.state.table.boss) {
+      pinball.state.table.gate.broken = true; pinball.state.table.gate.hp = 0;
+      pinball.state.table.boss.active = true; pinball.state.table.boss.hp = 5;
+    }
     isPaused = false; settingsModal.classList.remove('open');
-    if (gearModal) gearModal.classList.remove('open');
+    if (gearBar) gearBar.style.display = 'none';
     setScreenMode('play'); syncHUD(); hideBanner();
     pendingLaunch = true;
   }
 
+  if (setGameMode) {
+    setGameMode.addEventListener('click', function () {
+      gameMode = (gameMode + 1) % 3;
+      syncSettingsUI();
+      startPlay();
+      showMissionToast('🎮 モード切替：' + MODE_NAMES[gameMode], 2.2);
+    });
+  }
+  if (setCamMode) {
+    setCamMode.addEventListener('click', function () {
+      camMode = (camMode + 1) % 3;
+      syncSettingsUI();
+      showMissionToast('🎥 カメラ視点：' + CAM_NAMES[camMode], 1.8);
+    });
+  }
   if (btnArts) {
     btnArts.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -635,6 +668,22 @@
       });
       evs = pinball.step(dt, { left: leftOn, right: rightOn, plungerHold: plungeOn, launchPulse: pendingLaunch, nudgeX: pendingNudgeX });
       pendingLaunch = false; pendingNudgeX = 0;
+      if (gameMode === 1 && !pinball.state.gameOver) {
+        pinball.state.ballSaveTimer = 2.0;
+        var prevSec = Math.ceil(blitzTimer);
+        blitzTimer = Math.max(0, blitzTimer - dt);
+        if (Math.ceil(blitzTimer) !== prevSec) syncHUD();
+        if (blitzTimer <= 0) {
+          pinball.state.ballSaveTimer = 0;
+          pinball.state.gameOver = true;
+          evs.push({ type: 'game_over', score: pinball.state.score });
+        }
+      } else if (gameMode === 2 && !pinball.state.gameOver && pinball.state.table && pinball.state.table.boss && !pinball.state.table.boss.active) {
+        pinball.state.table.gate.broken = true; pinball.state.table.gate.hp = 0;
+        pinball.state.table.boss.active = true;
+        pinball.state.table.boss.maxHp = 5 + (pinball.state.table.boss.level - 1) * 2;
+        pinball.state.table.boss.hp = pinball.state.table.boss.maxHp;
+      }
       handleEvents(evs);
       var tbLoop = pinball.state.table;
       var chanceOn = !!(tbLoop && tbLoop.chanceTime && tbLoop.chanceTime.active);
@@ -647,7 +696,8 @@
     }
 
     var rs = pinball.getRenderState();
-    if (audio.setBallSpeed) audio.setBallSpeed(screenMode === 'play' ? (rs.maxBallSpeed || 0) : 0);
+    rs.camMode = camMode;
+    if (audio.setBallSpeed) audio.setBallSpeed(screenMode === 'play' && !isPaused ? (rs.maxBallSpeed || 0) : 0);
     var cam = renderer ? renderer.render(rs, dt) : null;
     if (fx) {
       if (evs.length) fx.spawnFromEvents(evs, cam);

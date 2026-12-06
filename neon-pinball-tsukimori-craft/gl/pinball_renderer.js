@@ -26,15 +26,23 @@
     var czAmt = Math.max(0, Math.min(1, (rs && rs.chanceZoom) || 0));
     var fx = (rs && typeof rs.chanceFocusX === 'number') ? rs.chanceFocusX : -0.9;
     var fz = (rs && typeof rs.chanceFocusZ === 'number') ? rs.chanceFocusZ : -6.8;
-    var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt;
-    var camY = 48.5 - 11.0 * czAmt;
-    var camZ = 31.2 - 6.5 * czAmt + sh * Math.cos(time * 53.0);
-    var tgtX = fx * 0.55 * czAmt;
-    var tgtZ = -0.6 + (fz - (-0.6)) * 0.58 * czAmt;
+    var camMode = (rs && rs.camMode) || 0;
+    var dynX = 0, dynZ = 0;
+    if (camMode === 1 && rs && rs.balls && rs.balls.length) {
+      dynX = Math.max(-4.5, Math.min(4.5, rs.balls[0].x * 0.28));
+      dynZ = Math.max(-5.5, Math.min(4.5, rs.balls[0].z * 0.22));
+    }
+    var lowY = camMode === 2 ? -9.5 : 0;
+    var lowZ = camMode === 2 ? 7.2 : 0;
+    var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt + dynX * 0.65;
+    var camY = 48.5 - 11.0 * czAmt + lowY - (camMode === 1 ? 3.5 : 0);
+    var camZ = 31.2 - 6.5 * czAmt + sh * Math.cos(time * 53.0) + lowZ + dynZ * 0.55;
+    var tgtX = fx * 0.55 * czAmt + dynX * 0.5;
+    var tgtZ = -0.6 + (fz - (-0.6)) * 0.58 * czAmt + dynZ * 0.7 - (camMode === 2 ? 2.5 : 0);
     var fwd = normalize(tgtX - camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
-    var fov = Math.min(1.04, (0.49 * aspect) / 0.255) * (1.0 + 0.14 * czAmt);
+    var fov = Math.min(1.04, (0.49 * aspect) / 0.255) * (1.0 + 0.14 * czAmt + (camMode === 2 ? 0.08 : 0));
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 

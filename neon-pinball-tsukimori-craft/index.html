@@ -116,6 +116,8 @@
       <div id="missionBox" class="mission-box"></div>
       <div id="dailyBox" class="mission-box"></div>
       <div id="hofBox" class="mission-box"></div>
+      <button id="setGameMode" class="setting-row" type="button">モード：👑 クラシック（3球）</button>
+      <button id="setCamMode" class="setting-row" type="button">カメラ視点：全体固定</button>
       <button id="setMoonArt" class="setting-row" type="button">必殺スキル：✦ 分身スプリット</button>
       <button id="setBallSkin" class="setting-row" type="button">ボールスキン：⚪ クローム銀球</button>
       <button id="setOneHand" class="setting-row" type="button">片手快適モード：OFF</button>
@@ -127,11 +129,9 @@
     </div>
   </div>
 
-  <div id="gearModal" class="settings-modal" role="dialog" aria-label="工房ギア強化選択">
-    <div class="settings-card">
-      <div class="settings-title">⚙ 工房ギア強化（1つ選択）</div>
-      <div id="gearChoices" style="display:flex;flex-direction:column;gap:9px"></div>
-    </div>
+  <div id="gearBar" style="position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:50%;transform:translateX(-50%);z-index:22;display:none;flex-direction:column;align-items:center;gap:5px;width:min(94vw,420px);pointer-events:none" role="region" aria-label="工房ギア強化選択">
+    <div style="font-size:11px;font-weight:900;color:#ffe888;text-shadow:0 2px 8px rgba(0,0,0,.95);letter-spacing:.06em">⚙ プレイ中タップで強化選択（ノンストップ！）</div>
+    <div id="gearChoices" style="display:flex;gap:6px;width:100%;justify-content:center;pointer-events:auto"></div>
   </div>
 
   <script src="./core/save_collection.js"></script>
