@@ -441,4 +441,49 @@ test('v10.0 Ultimate Masterpiece: Daily Challenges, Play Titles, Hall of Fame, L
   assert(evEnd.some((e) => e.type === 'game_over'), 'Second drain on last ball must end game cleanly');
 });
 
+// 15) v11.0 コア革命（ウェイト0・ルーレット除外ノンストップ・3段階城門破壊・3D守護者ボス戦・3D月光キャノン・HURRY UP!）
+test('v11.0 Action Revolution: Instant Drop + 3D Moon Cannon, 3-Stage Gate -> 3D Boss Defeat & HURRY UP! Jackpot', () => {
+  const g = CoreMod.createPinball(Table1);
+  g.setSeed(1111); g.resetGame();
+  const tb = g.state.table;
+
+  // ルーレット停止なし・即秘宝ドロップ＋3D月光キャノン装填
+  const aEvs = [];
+  g.tableApi.startTreasureShelf(aEvs);
+  assert(!tb.treasureShelf.active, 'Normal altar lit must NOT freeze playfield in roulette wheel');
+  assert(aEvs.some((e) => e.type === 'chest_open') && tb.cannon.active, 'Altar lit must instantly drop treasure and load 3D Moon Cannon');
+
+  // キャノン首振り→タップ発射
+  g.step(0.2, {});
+  const fEvs = [];
+  assert(g.tableApi.fireCannon(fEvs) && fEvs.some((e) => e.type === 'cannon_fire') && !tb.cannon.active, 'fireCannon must launch ball cleanly');
+
+  // 3段階城門破壊 → 3D守護者ボス出現
+  const b = g.state.balls[0];
+  b.inLane = false; b.holdByTable = false;
+  let brokeGate = false;
+  for (let h = 0; h < 3; h++) {
+    tb.gate.cd = 0; b.x = tb.gate.x; b.z = tb.gate.z; b.vx = 0; b.vz = -18;
+    const evs = g.step(0.016, {});
+    if (evs.some((e) => e.type === 'gate_break')) brokeGate = true;
+  }
+  assert(brokeGate && tb.gate.broken && tb.boss.active && tb.boss.hp === 5, '3 gate hits must shatter gate and spawn Lv.1 Boss (5 HP)');
+
+  // 3Dボス撃破 → 0.45sスロー演出＆250,000 PTS＆HURRY UP!発動
+  let beatBoss = false;
+  for (let bh = 0; bh < 5; bh++) {
+    g.state.hitStop = 0; tb.boss.cd = 0; b.x = tb.boss.x; b.z = tb.boss.z; b.vx = 0; b.vz = -20;
+    const evs = g.step(0.016, {});
+    if (evs.some((e) => e.type === 'boss_defeat')) beatBoss = true;
+  }
+  assert(beatBoss && !tb.boss.active && tb.boss.level === 2 && g.state.slowMo > 0.5, '5 boss hits must defeat boss with slow-mo finish and level up');
+  assert(tb.hurryUp.active && tb.hurryUp.value > 0, 'Boss defeat must trigger HURRY UP! countdown jackpot');
+
+  // HURRY UP! 直撃獲得
+  g.state.hitStop = 0;
+  b.x = tb.hurryUp.x; b.z = tb.hurryUp.z; b.vx = 0; b.vz = -12;
+  const hEvs = g.step(0.016, {});
+  assert(hEvs.some((e) => e.type === 'hurry_up_hit') && !tb.hurryUp.active, 'Hitting HURRY UP! beacon must collect countdown jackpot');
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

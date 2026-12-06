@@ -112,6 +112,14 @@
       moonClock: { hour: 0, displayHour: 0, midnightTimer: 0, midnightCount: 0 },
       // ★v9.0 ウィザードモード『刻限のグランドフィナーレ』（25秒無敵3球＆全かけら3倍！）
       wizard: { active: false, timer: 0, count: 0, jewelsCompleted: 0 },
+      // ★v11.0 ① 3段階破壊・クロックワーク城門
+      gate: { hp: 3, maxHp: 3, broken: false, flash: 0, cd: 0, x: PLAY_CX, z: -12.6 },
+      // ★v11.0 ② 3Dカラクリ守護者ボス戦（城門破壊後に出現・撃破時0.45sスロー演出！）
+      boss: { active: false, hp: 5, maxHp: 5, level: 1, defeated: 0, shieldAng: 0, x: PLAY_CX, z: -10.2, flash: 0, cd: 0 },
+      // ★v11.0 ③ 3D月光キャノン（目押し回転大砲：ルーレットに代わる爽快アクション！）
+      cannon: { active: false, angle: -Math.PI * 0.5, dir: 1, timer: 0, ballId: null, x: PLAY_CX, z: -4.2, flash: 0 },
+      // ★v11.0 ④ HURRY UP! 緊急カウントダウン・ジャックポット
+      hurryUp: { active: false, value: 1000, maxValue: 1000, timer: 0, x: PLAY_CX, z: -19.8, flash: 0 },
       // ★② GI（盤面全体照明）暗転ライトショー
       gi: { level: 1.0, showTimer: 0, phase: 0 },
       // ★③ 上部3連ロールオーバーレーン（月・星・時）＆フリッパー連動レーンチェンジ＆発射スキルショット
@@ -150,6 +158,62 @@
     function triggerLightShow(dur) {
       st.gi.showTimer = Math.max(st.gi.showTimer, dur || 1.65);
       st.gi.phase = 0;
+    }
+
+    function triggerHurryUp(startVal, events) {
+      var hu = st.hurryUp;
+      hu.active = true;
+      hu.maxValue = startVal || 1000;
+      hu.value = hu.maxValue;
+      hu.timer = 10.0;
+      hu.flash = 1.0;
+      if (events) events.push({ type: 'hurry_up_start', value: hu.value, x: hu.x, z: hu.z });
+    }
+
+    function loadCannon(ball, events) {
+      var cn = st.cannon;
+      if (cn.active) return false;
+      var targetBall = ball || (core.state.balls.length ? core.state.balls[0] : null);
+      if (!targetBall) return false;
+      cn.active = true;
+      cn.angle = -Math.PI * 0.5;
+      cn.dir = 1;
+      cn.timer = 0;
+      cn.ballId = targetBall.id;
+      cn.flash = 1.0;
+      targetBall.holdByTable = true;
+      targetBall.inLane = false;
+      targetBall.x = cn.x; targetBall.z = cn.z;
+      targetBall.vx = 0; targetBall.vz = 0; targetBall.elev = 0.4;
+      core.state.camShake = Math.max(core.state.camShake, 0.35);
+      if (events) events.push({ type: 'cannon_load', x: cn.x, z: cn.z });
+      return true;
+    }
+
+    function fireCannon(events) {
+      var cn = st.cannon;
+      if (!cn.active) return false;
+      cn.active = false;
+      cn.flash = 1.0;
+      var b = null;
+      for (var i = 0; i < core.state.balls.length; i++) {
+        if (core.state.balls[i].id === cn.ballId) { b = core.state.balls[i]; break; }
+      }
+      if (!b && core.state.balls.length) b = core.state.balls[0];
+      if (b) {
+        b.holdByTable = false;
+        b.elev = 0;
+        b.x = cn.x + Math.cos(cn.angle) * 1.4;
+        b.z = cn.z + Math.sin(cn.angle) * 1.4;
+        b.vx = Math.cos(cn.angle) * 54.0;
+        b.vz = Math.sin(cn.angle) * 54.0;
+      }
+      cn.ballId = null;
+      core.state.camShake = Math.max(core.state.camShake, 0.65);
+      core.state.shockwave = Math.max(core.state.shockwave, 0.72);
+      core.addScore(25000);
+      if (events) events.push({ type: 'cannon_fire', angle: cn.angle, x: cn.x, z: cn.z });
+      return true;
     }
 
     function triggerWizardMode(events) {
@@ -326,11 +390,35 @@
       return true;
     }
 
+    function grantInstantTreasure(grade, events, x, z) {
+      var pool = ITEMS.length ? ITEMS : [{ id: 'brass_gear', name: '真鍮の歯車', rarity: 'common', label: 'コモン', icon: '⚙' }];
+      var picked = [];
+      var cnt = grade === 'gold' ? 3 : 2;
+      for (var k = 0; k < cnt; k++) {
+        var idx = Math.floor(core.rand() * pool.length) % pool.length;
+        picked.push(pool[idx]);
+      }
+      var bonusSh = grade === 'gold' ? 240 : 140;
+      awardShards(bonusSh, x || PLAY_CX, z || -7.2, events, true);
+      core.addScore(grade === 'gold' ? 80000 : 40000);
+      if (events) events.push({ type: 'chest_open', grade: grade, upgradedFrom: null, items: picked, shards: bonusSh, x: x || PLAY_CX, z: z || -7.2 });
+      return picked;
+    }
+
     function startTreasureShelf(events, launchVx) {
+      // ★v11.0 テンポ重視：通常プレイではルーレット停止演出を除外し、即秘宝ドロップ＋3D月光キャノン装填へ直結！
+      if (typeof launchVx !== 'number') {
+        st.altarHits++;
+        core.state.shockwave = 1.0; core.state.camShake = 0.82;
+        if (events) events.push({ type: 'altar_lit', altarHits: st.altarHits, x: PLAY_CX, z: -7.2 });
+        grantInstantTreasure(st.altarHits >= 2 ? 'gold' : 'silver', events, PLAY_CX, -7.2);
+        loadCannon(null, events);
+        return;
+      }
       var ts = st.treasureShelf;
       ts.active = true; ts.phase = 'rolling';
       ts.bx = -4.6;
-      ts.bvx = typeof launchVx === 'number' ? launchVx : (11.2 + core.rand() * 5.8);
+      ts.bvx = launchVx;
       ts.by = 0; ts.grade = 'bronze'; ts.upgradedFrom = null;
       ts.timer = 0; ts.holdTimer = 0; ts.upgradeTimer = 0; ts.revealTimer = 0;
       ts.rimWobble = false; ts.rimWobbleTime = 0; ts.lastZone = 0;
@@ -338,7 +426,6 @@
       st.altarHits++;
       core.state.shockwave = 1.0; core.state.camShake = 0.82;
       awardShards(120, PLAY_CX, -7.2, events, true);
-      activateChanceTime(PLAY_CX, -7.2, '祭壇点灯！宝箱の3段棚へ！', events, 8.0);
       if (events) events.push({ type: 'altar_lit', altarHits: st.altarHits, x: PLAY_CX, z: -7.2 });
     }
 
@@ -346,6 +433,10 @@
       st.shards = 0; st.relicPool = 1500; st.altarHits = 0; st.starRailBoost = false; st.nearMissBoost = 0; st.doorGauge = 0;
       st.moonClock.hour = 0; st.moonClock.displayHour = 0; st.moonClock.midnightTimer = 0; st.moonClock.midnightCount = 0;
       st.wizard.active = false; st.wizard.timer = 0; st.wizard.count = 0; st.wizard.jewelsCompleted = 0;
+      st.gate.hp = 3; st.gate.maxHp = 3; st.gate.broken = false; st.gate.flash = 0; st.gate.cd = 0;
+      st.boss.active = false; st.boss.hp = 5; st.boss.maxHp = 5; st.boss.level = 1; st.boss.defeated = 0; st.boss.shieldAng = 0; st.boss.flash = 0; st.boss.cd = 0;
+      st.cannon.active = false; st.cannon.angle = -Math.PI * 0.5; st.cannon.dir = 1; st.cannon.timer = 0; st.cannon.ballId = null; st.cannon.flash = 0;
+      st.hurryUp.active = false; st.hurryUp.value = 1000; st.hurryUp.timer = 0; st.hurryUp.flash = 0;
       st.gi.level = 1.0; st.gi.showTimer = 0; st.gi.phase = 0;
       st.rollovers.lanes = [false, true, false]; st.rollovers.cds = [0, 0, 0]; st.rollovers.skillWindow = 0; st.rollovers.skillTarget = 1;
       st.captiveBall.z = 0.6; st.captiveBall.vz = 0; st.captiveBall.flash = 0; st.captiveBall.hits = 0; st.captiveBall.cd = 0;
@@ -372,6 +463,27 @@
 
     function onStep(rawDt, simDt, events) {
       var ws = st.workshop, dr = st.doors, ts = st.treasureShelf, qs = st.quest, ct = st.chanceTime;
+
+      // ★v11.0 城門・3Dボス・月光キャノン・HURRY UP! ステップ更新
+      st.gate.cd = Math.max(0, st.gate.cd - rawDt);
+      st.gate.flash = Math.max(0, st.gate.flash - rawDt * 3.5);
+      st.boss.cd = Math.max(0, st.boss.cd - rawDt);
+      st.boss.flash = Math.max(0, st.boss.flash - rawDt * 3.5);
+      if (st.boss.active) st.boss.shieldAng += rawDt * (1.8 + st.boss.level * 0.35);
+      st.cannon.flash = Math.max(0, st.cannon.flash - rawDt * 3.2);
+      if (st.cannon.active) {
+        st.cannon.timer += rawDt;
+        st.cannon.angle += st.cannon.dir * rawDt * 1.95;
+        if (st.cannon.angle > -0.72) { st.cannon.angle = -0.72; st.cannon.dir = -1; }
+        if (st.cannon.angle < -2.42) { st.cannon.angle = -2.42; st.cannon.dir = 1; }
+        if (st.cannon.timer >= 4.2) fireCannon(events);
+      }
+      st.hurryUp.flash = Math.max(0, st.hurryUp.flash - rawDt * 3.0);
+      if (st.hurryUp.active) {
+        st.hurryUp.timer = Math.max(0, st.hurryUp.timer - rawDt);
+        st.hurryUp.value = Math.max(100, Math.round(st.hurryUp.maxValue * (st.hurryUp.timer / 10.0)));
+        if (st.hurryUp.timer <= 0) st.hurryUp.active = false;
+      }
 
       for (var ci = 0; ci < st.keyholes.length; ci++) {
         st.keyholes[ci].cd = Math.max(0, st.keyholes[ci].cd - rawDt);
@@ -771,6 +883,16 @@
     }
 
     function onBallSubstep(b, subDt, events) {
+      // ★v11.0 HURRY UP! 緊急カウントダウン・ジャックポット直撃（最優先判定）
+      if (st.hurryUp.active && !b.inLane && !b.holdByTable && Math.hypot(b.x - st.hurryUp.x, b.z - st.hurryUp.z) < 2.6 + core.BALL_R) {
+        var wonVal = st.hurryUp.value;
+        st.hurryUp.active = false;
+        st.hurryUp.flash = 1.0;
+        core.state.shockwave = 0.95; core.state.camShake = 0.72; core.state.zoomPulse = 0.5;
+        core.addScore(wonVal * 100);
+        awardShards(wonVal, st.hurryUp.x, st.hurryUp.z, events, true);
+        events.push({ type: 'hurry_up_hit', value: wonVal, pts: wonVal * 100, x: st.hurryUp.x, z: st.hurryUp.z });
+      }
       // A) 二層真鍮クロスランプ飛行中（左奥→上空横断→右側の流れ星レールへ直結！）
       if (b.rampT > 0) {
         b.rampT += subDt * 1.48;
@@ -1053,8 +1175,10 @@
         for (var jr = 0; jr < st.jewels.length; jr++) { st.jewels[jr].lit = false; st.jewels[jr].flash = 1.0; }
         st.wizard.jewelsCompleted++;
         awardShards(250, PLAY_CX, 2.5, events, true);
+        core.addScore(100000);
         advanceClock(2, events, PLAY_CX, 2.5);
         triggerLightShow(1.6);
+        triggerHurryUp(1000, events);
         events.push({ type: 'jewel_complete', x: PLAY_CX, z: 2.5 });
         if (st.moonClock.midnightCount >= 1 && !st.wizard.active) {
           triggerWizardMode(events);
@@ -1077,6 +1201,86 @@
             events.push({ type: 'post_bounce', x: pt.x, z: pt.z });
           }
         }
+      }
+
+      // 13) ★v11.0 3段階破壊「クロックワーク城門」→ 破壊で「3Dカラクリ守護者ボス」出現！
+      if (!st.gate.broken && st.gate.cd <= 0 && Math.abs(b.x - st.gate.x) < 3.4 && Math.abs(b.z - st.gate.z) < 1.15) {
+        st.gate.cd = 0.42;
+        st.gate.hp = Math.max(0, st.gate.hp - 1);
+        st.gate.flash = 1.0;
+        b.vz = Math.abs(b.vz) * 0.88 + 9.0;
+        b.vx += (core.rand() - 0.5) * 6.0;
+        core.state.combo++; core.state.comboTimer = 3.2;
+        core.state.camShake = Math.max(core.state.camShake, 0.38);
+        core.addScore(15000);
+        awardShards(35, st.gate.x, st.gate.z, events, false);
+        if (st.gate.hp <= 0) {
+          st.gate.broken = true;
+          st.boss.active = true;
+          st.boss.maxHp = 5 + (st.boss.level - 1) * 2;
+          st.boss.hp = st.boss.maxHp;
+          st.boss.cd = 0.55;
+          st.boss.flash = 1.0;
+          core.state.shockwave = 0.9; core.state.camShake = 0.72;
+          triggerDoors(2, events, st.gate.x, st.gate.z);
+          triggerLightShow(1.8);
+          core.addScore(50000);
+          events.push({ type: 'gate_break', bossLevel: st.boss.level, x: st.gate.x, z: st.gate.z });
+        } else {
+          events.push({ type: 'gate_hit', hp: st.gate.hp, maxHp: st.gate.maxHp, x: st.gate.x, z: st.gate.z });
+        }
+      }
+
+      // 14) ★v11.0 3Dカラクリ守護者ボス戦（HP削り→トドメ0.45秒スロー＆大爆発＆秘宝ドロップ！）
+      if (st.boss.active && st.boss.cd <= 0) {
+        var dxB = b.x - st.boss.x, dzB = b.z - st.boss.z;
+        var distB = Math.hypot(dxB, dzB);
+        if (distB < 2.15 + core.BALL_R) {
+          st.boss.cd = 0.42;
+          st.boss.hp = Math.max(0, st.boss.hp - 1);
+          st.boss.flash = 1.0;
+          var nxB = distB > 1e-4 ? dxB / distB : 0;
+          var nzB = distB > 1e-4 ? dzB / distB : 1;
+          b.vx = nxB * 24.0 + (core.rand() - 0.5) * 6.0;
+          b.vz = Math.max(12.0, nzB * 24.0);
+          core.state.combo++; core.state.comboTimer = 3.5;
+          core.state.hitStop = Math.max(core.state.hitStop, 0.025);
+          core.state.camShake = Math.max(core.state.camShake, 0.55);
+          core.addScore(50000);
+          awardShards(60, st.boss.x, st.boss.z, events, true);
+          if (st.boss.hp <= 0) {
+            st.boss.active = false;
+            st.boss.defeated++;
+            var clearedLv = st.boss.level;
+            st.boss.level++;
+            st.gate.broken = false;
+            st.gate.hp = st.gate.maxHp;
+            // トドメ0.45秒スロー演出＋250,000 PTS＋秘宝ドロップ＋マルチボール＋HURRY UP!
+            core.state.slowMo = 0.88;
+            core.state.zoomPulse = 0.72;
+            core.state.shockwave = 1.0;
+            core.state.camShake = 0.95;
+            core.addScore(250000 * clearedLv);
+            advanceClock(4, events, st.boss.x, st.boss.z);
+            grantInstantTreasure('gold', events, st.boss.x, st.boss.z);
+            triggerHurryUp(1500, events);
+            if (core.state.balls.length < 3) core.spawnExtraBall(PLAY_CX, -14.0, (core.rand() - 0.5) * 14.0, 15.0);
+            events.push({ type: 'boss_defeat', level: clearedLv, pts: 250000 * clearedLv, x: st.boss.x, z: st.boss.z });
+          } else {
+            events.push({ type: 'boss_hit', hp: st.boss.hp, maxHp: st.boss.maxHp, level: st.boss.level, x: st.boss.x, z: st.boss.z });
+          }
+        }
+      }
+
+      // 15) ★v11.0 HURRY UP! 緊急カウントダウン・ジャックポット直撃
+      if (st.hurryUp.active && Math.hypot(b.x - st.hurryUp.x, b.z - st.hurryUp.z) < 2.6 + core.BALL_R) {
+        var wonVal = st.hurryUp.value;
+        st.hurryUp.active = false;
+        st.hurryUp.flash = 1.0;
+        core.state.shockwave = 0.95; core.state.camShake = 0.72; core.state.zoomPulse = 0.5;
+        core.addScore(wonVal * 100);
+        awardShards(wonVal, st.hurryUp.x, st.hurryUp.z, events, true);
+        events.push({ type: 'hurry_up_hit', value: wonVal, pts: wonVal * 100, x: st.hurryUp.x, z: st.hurryUp.z });
       }
 
       return false;
@@ -1121,6 +1325,9 @@
       startTreasureShelf: startTreasureShelf,
       advanceClock: advanceClock,
       triggerWizardMode: triggerWizardMode,
+      loadCannon: loadCannon,
+      fireCannon: fireCannon,
+      triggerHurryUp: triggerHurryUp,
       addBonusShards: addBonusShards,
       triggerLightShow: triggerLightShow,
       setCabinetTheme: setCabinetTheme,

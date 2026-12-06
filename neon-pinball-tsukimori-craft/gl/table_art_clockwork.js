@@ -114,140 +114,98 @@
     return { spawn: spawn, stepAndDraw: stepAndDraw, count: function () { return shards.length; } };
   }
 
-  // ★v7.2 豪華・月時計の秘宝円盤（12分割アンティーク真鍮ホイール＆バネ式指針＆縁揺れドキドキ演出）
-  function drawTreasureShelfOverlay(ctx, ts, nowT, w, h) {
-    var cx = w * 0.5;
-    var wheelR = Math.min(w * 0.34, h * 0.19, 126);
-    var cy = ts.phase === 'reveal' ? Math.max(wheelR + 58, h * 0.36) : h * 0.45;
+  // ★v11.0 ルーレット演出を除外し、盤面直結アクション（城門HP・3Dボス・月光キャノン照準・HURRY UP!）を描画
+  function drawTreasureShelfOverlay() { /* v11.0: ルーレット除外・ノンストップ化 */ }
 
+  function drawActionGimmicks(ctx, tb, projFn, nowT, w) {
+    if (!tb || !projFn) return;
     ctx.save();
-    // 深いベルベット暗転＋中央スポットライト
-    var bgDim = ctx.createRadialGradient(cx, cy, wheelR * 0.3, cx, cy, Math.max(w, h) * 0.72);
-    bgDim.addColorStop(0, ts.grade === 'gold' || ts.rimWobble ? 'rgba(64, 44, 12, 0.76)' : 'rgba(18, 22, 46, 0.78)');
-    bgDim.addColorStop(1, 'rgba(5, 4, 10, 0.90)');
-    ctx.fillStyle = bgDim;
-    ctx.fillRect(0, 0, w, h);
-
-    // タイトル帯（高級真鍮リボン）
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var titleTxt = ts.phase === 'rolling'
-      ? (ts.rimWobble ? '✦ ギリギリ!! 金か銀か…!? ✦' : '✦ 月時計の秘宝円盤 ✦')
-      : ts.phase === 'hold' ? '✦ 針が止まった……!! ✦'
-      : ts.phase === 'upgrade' ? '👑 奇跡の昇格!! GOLD 確定!! 👑'
-      : (ts.grade === 'gold' ? '👑 GOLD 秘宝 獲得!! 👑' : (ts.grade === 'silver' ? '✦ SILVER 秘宝 獲得!! ✦' : '◆ BRONZE 秘宝 獲得!! ◆'));
-    ctx.fillStyle = (ts.phase === 'upgrade' || ts.grade === 'gold' || ts.rimWobble) ? '#ffe878' : '#f4e4bc';
-    ctx.font = '900 ' + Math.max(14, Math.min(18, Math.round(w * 0.044))) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-    ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 10;
-    ctx.fillText(titleTxt, cx, cy - wheelR - 32);
-    ctx.shadowBlur = 0;
 
-    // 12セグメント定義（0=B,1=S,2=G を4周配置し、現在グレードが必ず12時指針の下に来るよう精密同期）
-    var segGrades = ['bronze', 'silver', 'gold', 'bronze', 'silver', 'gold', 'bronze', 'silver', 'gold', 'bronze', 'silver', 'gold'];
-    var segStep = (Math.PI * 2) / 12;
-    var targetIdx = ts.grade === 'gold' ? 2 : (ts.grade === 'silver' ? 1 : 0);
-    var wheelAng;
-    if (ts.phase === 'rolling') {
-      var normX = (Math.max(-5.1, Math.min(5.1, ts.bx || 0)) + 5.1) / 10.2;
-      // 回転＋縁揺れ（rimWobble時は銀と金の境界ピン上で小刻みに震えて極限のドキドキ感！）
-      var wobble = ts.rimWobble ? Math.sin(nowT * 26) * 0.095 : 0;
-      wheelAng = -Math.PI * 0.5 - (normX * 2.4 + 3.0) * segStep * 3.0 + wobble;
-    } else {
-      wheelAng = -Math.PI * 0.5 - (targetIdx + 0.5) * segStep;
-    }
-
-    // 開封・昇格時の後光サンバースト
-    if (ts.phase === 'reveal' || ts.phase === 'upgrade' || ts.rimWobble) {
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(nowT * 0.5);
-      for (var ray = 0; ray < 12; ray++) {
-        ctx.rotate(Math.PI / 6);
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-14, -wheelR * 1.55); ctx.lineTo(14, -wheelR * 1.55); ctx.closePath();
-        ctx.fillStyle = ts.grade === 'gold' ? 'rgba(255, 220, 96, 0.13)' : 'rgba(130, 220, 255, 0.09)';
-        ctx.fill();
+    // ① 3段階破壊「クロックワーク城門」装甲ピップ
+    if (tb.gate && !tb.gate.broken) {
+      var gp = projFn(tb.gate.x, 1.35, tb.gate.z);
+      if (gp) {
+        var r = Math.max(4, gp.s * 0.42);
+        for (var gi = 0; gi < tb.gate.maxHp; gi++) {
+          var gx = gp.x + (gi - 1) * (r * 2.9);
+          var alive = gi < tb.gate.hp;
+          ctx.beginPath();
+          ctx.moveTo(gx, gp.y - r); ctx.lineTo(gx + r, gp.y); ctx.lineTo(gx, gp.y + r); ctx.lineTo(gx - r, gp.y); ctx.closePath();
+          ctx.fillStyle = alive ? (tb.gate.flash > 0.1 ? '#ffffff' : '#ffe066') : 'rgba(255,255,255,0.14)';
+          ctx.fill();
+          ctx.strokeStyle = alive ? '#fff8c8' : 'rgba(255,220,120,0.28)';
+          ctx.lineWidth = 1.2; ctx.stroke();
+        }
       }
-      ctx.restore();
     }
 
-    // 外周・重厚真鍮ベゼル（二重彫金リング）
-    var bezelG = ctx.createRadialGradient(cx - wheelR * 0.3, cy - wheelR * 0.3, wheelR * 0.7, cx, cy, wheelR + 16);
-    bezelG.addColorStop(0, '#fff0a8'); bezelG.addColorStop(0.5, '#c99430'); bezelG.addColorStop(1, '#4a2e08');
-    ctx.beginPath(); ctx.arc(cx, cy, wheelR + 14, 0, Math.PI * 2); ctx.fillStyle = bezelG; ctx.fill();
-    ctx.strokeStyle = '#ffe896'; ctx.lineWidth = 1.6; ctx.stroke();
+    // ② 3Dカラクリ守護者ボス（回転シールド＋発光コア＋HPバー）
+    if (tb.boss && tb.boss.active) {
+      var bp = projFn(tb.boss.x, 1.4, tb.boss.z);
+      if (bp) {
+        var br = Math.max(20, bp.s * 2.1);
+        var pulse = 0.72 + 0.28 * Math.sin(nowT * 10.0);
+        var cg = ctx.createRadialGradient(bp.x, bp.y, br * 0.15, bp.x, bp.y, br * 1.15);
+        cg.addColorStop(0, tb.boss.flash > 0.1 ? '#ffffff' : '#ff5068');
+        cg.addColorStop(0.55, 'rgba(220, 42, 72, 0.55)');
+        cg.addColorStop(1, 'rgba(220, 42, 72, 0.0)');
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, br * 1.15, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
 
-    // 回転ホイール本体（12分割ウェッジ）
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(wheelAng);
-    for (var s = 0; s < 12; s++) {
-      var a0 = s * segStep, a1 = (s + 1) * segStep;
-      var gd = segGrades[s];
-      var wg = ctx.createRadialGradient(0, 0, wheelR * 0.18, 0, 0, wheelR);
-      if (gd === 'gold') { wg.addColorStop(0, '#fff098'); wg.addColorStop(0.6, '#d9981c'); wg.addColorStop(1, '#7a4a06'); }
-      else if (gd === 'silver') { wg.addColorStop(0, '#c8f0ff'); wg.addColorStop(0.6, '#3a6696'); wg.addColorStop(1, '#162844'); }
-      else { wg.addColorStop(0, '#d6965c'); wg.addColorStop(0.6, '#6e3b1c'); wg.addColorStop(1, '#2b1408'); }
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, wheelR, a0, a1); ctx.closePath();
-      ctx.fillStyle = wg; ctx.fill();
-      ctx.strokeStyle = '#f2cc6e'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = tb.boss.flash > 0.1 ? '#ffffff' : 'rgba(255, 218, 102, ' + pulse.toFixed(2) + ')';
+        ctx.lineWidth = 3.2;
+        for (var si = 0; si < 3; si++) {
+          var a0 = tb.boss.shieldAng + si * ((Math.PI * 2) / 3);
+          ctx.beginPath(); ctx.arc(bp.x, bp.y, br * 0.92, a0, a0 + 1.25); ctx.stroke();
+        }
 
-      // セグメント内アイコン＆刻印
-      var midA = (a0 + a1) * 0.5;
-      ctx.save(); ctx.rotate(midA);
-      ctx.fillStyle = gd === 'gold' ? '#fffbe0' : (gd === 'silver' ? '#e6f8ff' : '#f5cfa4');
-      ctx.font = '900 ' + Math.round(wheelR * 0.14) + 'px system-ui, sans-serif';
-      ctx.fillText(gd === 'gold' ? '👑' : (gd === 'silver' ? '✦' : '◆'), wheelR * 0.68, 0);
-      ctx.restore();
-
-      // 外周の真鍮ペグ（指針を弾くピン）
-      ctx.beginPath(); ctx.arc(Math.cos(a0) * (wheelR - 3), Math.sin(a0) * (wheelR - 3), 3.0, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff3be'; ctx.fill();
-    }
-    ctx.restore();
-
-    // 外周24連チェイス電球（ベゼル上）
-    var chaseIdx = Math.floor(nowT * (ts.phase === 'rolling' ? 18 : 8)) % 24;
-    for (var bi = 0; bi < 24; bi++) {
-      var ba = (bi / 24) * Math.PI * 2 - Math.PI * 0.5;
-      var litB = (bi % 2 === chaseIdx % 2) || (ts.phase === 'reveal');
-      ctx.beginPath(); ctx.arc(cx + Math.cos(ba) * (wheelR + 7), cy + Math.sin(ba) * (wheelR + 7), litB ? 3.2 : 2.0, 0, Math.PI * 2);
-      ctx.fillStyle = litB ? '#fff4a8' : 'rgba(255,220,120,0.28)'; ctx.fill();
-    }
-
-    // 中央クロックワーク・メダリオン軸
-    var hubG = ctx.createRadialGradient(cx - 6, cy - 6, 2, cx, cy, wheelR * 0.25);
-    hubG.addColorStop(0, '#fff5c0'); hubG.addColorStop(0.55, '#c89028'); hubG.addColorStop(1, '#3e2406');
-    ctx.beginPath(); ctx.arc(cx, cy, wheelR * 0.24, 0, Math.PI * 2); ctx.fillStyle = hubG; ctx.fill();
-    ctx.strokeStyle = '#ffe896'; ctx.lineWidth = 2.0; ctx.stroke();
-    ctx.fillStyle = '#241204'; ctx.font = '900 ' + Math.round(wheelR * 0.13) + 'px system-ui, sans-serif';
-    ctx.fillText('✦', cx, cy + 1);
-
-    // 12時位置のバネ式・立体真鍮指針（ペグを通過するたびにパチッと傾く！）
-    var flap = ts.phase === 'rolling' ? Math.sin(wheelAng * 12) * 0.28 : 0;
-    ctx.save(); ctx.translate(cx, cy - wheelR - 12); ctx.rotate(flap);
-    ctx.beginPath(); ctx.moveTo(-10, -4); ctx.lineTo(10, -4); ctx.lineTo(0, 24); ctx.closePath();
-    ctx.fillStyle = ts.rimWobble ? '#fff275' : '#ff4668'; ctx.fill();
-    ctx.strokeStyle = '#fff6cc'; ctx.lineWidth = 2.0; ctx.stroke();
-    ctx.restore();
-
-    // 下部ステータス／獲得お宝ベルベットカード
-    if (ts.phase === 'reveal' && ts.items && ts.items.length) {
-      var cardW = Math.min(w - 24, 380), itemW = cardW / ts.items.length;
-      var baseX = cx - cardW * 0.5, baseY = cy + wheelR + 24;
-      for (var ii = 0; ii < ts.items.length; ii++) {
-        var it = ts.items[ii], ix = baseX + ii * itemW;
-        ctx.fillStyle = 'rgba(14, 12, 26, 0.94)';
-        ctx.strokeStyle = it.rarity === 'relic' ? '#ff82c8' : (it.rarity === 'sr' ? '#ffe066' : (it.rarity === 'rare' ? '#7affc8' : '#9fe2ff'));
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.roundRect(ix + 4, baseY, itemW - 8, 66, 12); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = '800 20px system-ui, sans-serif';
-        ctx.fillText(it.icon || '✦', ix + itemW * 0.5, baseY + 20);
-        ctx.font = '900 10.5px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText(it.name, ix + itemW * 0.5, baseY + 41);
-        ctx.fillStyle = '#ffe588'; ctx.font = '800 9px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText(it.label + ' GET!', ix + itemW * 0.5, baseY + 56);
+        var bw = Math.max(66, br * 2.6), bh = 7;
+        var bx = bp.x - bw * 0.5, by = bp.y - br - 16;
+        ctx.fillStyle = 'rgba(10, 6, 18, 0.88)';
+        ctx.strokeStyle = '#ffe074'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill(); ctx.stroke();
+        var hpRatio = Math.max(0, tb.boss.hp / Math.max(1, tb.boss.maxHp));
+        ctx.fillStyle = hpRatio > 0.4 ? '#ff4668' : '#ffd84a';
+        ctx.beginPath(); ctx.roundRect(bx + 1, by + 1, Math.max(2, (bw - 2) * hpRatio), bh - 2, 3); ctx.fill();
+        ctx.fillStyle = '#fff4c8';
+        ctx.font = '900 10px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.fillText('👑 GUARDIAN LV.' + tb.boss.level + ' (' + tb.boss.hp + '/' + tb.boss.maxHp + ')', bp.x, by - 9);
       }
-    } else {
-      var subMsg = ts.phase === 'upgrade' ? '★ 黄金の光が溢れ出す…!! ★'
-        : (ts.phase === 'hold' ? '……運命の瞬間……' : (ts.rimWobble ? '止まれっ!! 金の枠へ!!' : '👑 GOLD に止まれば SR以上3個確定！'));
-      ctx.fillStyle = ts.rimWobble ? '#fff080' : '#ebd498';
-      ctx.font = '900 12.5px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-      ctx.fillText(subMsg, cx, cy + wheelR + 34);
+    }
+
+    // ③ 3D月光キャノン（目押し回転レーザー照準）
+    if (tb.cannon && tb.cannon.active) {
+      var cp0 = projFn(tb.cannon.x, 1.1, tb.cannon.z);
+      var cp1 = projFn(tb.cannon.x + Math.cos(tb.cannon.angle) * 16.0, 1.1, tb.cannon.z + Math.sin(tb.cannon.angle) * 16.0);
+      if (cp0 && cp1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 232, 102, 0.88)';
+        ctx.lineWidth = 3.0;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(cp0.x, cp0.y); ctx.lineTo(cp1.x, cp1.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(cp0.x, cp0.y, Math.max(14, cp0.s * 1.4), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 212, 82, 0.25)'; ctx.fill();
+        ctx.strokeStyle = '#fff29c'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.fillStyle = '#fff7b0';
+        ctx.font = '900 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.fillText('🎯 TAP で発射!!', cp0.x, cp0.y + Math.max(24, cp0.s * 2.2));
+        ctx.restore();
+      }
+    }
+
+    // ④ HURRY UP! 緊急カウントダウン・ビーコン
+    if (tb.hurryUp && tb.hurryUp.active) {
+      var hp = projFn(tb.hurryUp.x, 1.2, tb.hurryUp.z);
+      if (hp) {
+        var hr = Math.max(18, hp.s * 2.2) * (0.9 + 0.18 * Math.sin(nowT * 18.0));
+        ctx.beginPath(); ctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 86, 64, 0.92)'; ctx.lineWidth = 3.2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 196, 62, 0.18)'; ctx.fill();
+        ctx.fillStyle = '#fff4a0';
+        ctx.font = '900 11px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+        ctx.fillText('🔥 HURRY UP! ' + tb.hurryUp.value + '✦', Math.max(68, Math.min(w - 68, hp.x)), hp.y - hr - 10);
+      }
     }
     ctx.restore();
   }
@@ -356,6 +314,9 @@
       }
     }
 
+    // ★v11.0 城門装甲・3D守護者ボス・月光キャノン照準・HURRY UP!ビーコン描画
+    drawActionGimmicks(ctx, tb, projFn, nowT, w);
+
     // ★v10.0 初回プレイだけの超シンプル操作ガイド（最初のフリップまで下端に控えめ表示）
     if (!rs.hasFlipped && !rs.ballInLane) {
       var hAlpha = (0.42 + 0.25 * Math.sin(nowT * 4.5)).toFixed(2);
@@ -366,28 +327,34 @@
       ctx.textAlign = 'center';
     }
 
-    // 3) ★v10.0 上部電光マーキー（ウィザード残り秒数・動的ターゲット誘導・ラストボール表示）
+    // 3) ★v11.0 上部電光マーキー（キャノン・HURRY UP!・3Dボス・ウィザード・城門）
     var mq = projFn(PLAY_CX, 0.8, -29.8);
     if (mq) {
       var mh = Math.max(21, mq.s * 2.1);
       var mc = tb.moonClock || {};
       var remJ = 0;
       if (tb.jewels) for (var jci = 0; jci < tb.jewels.length; jci++) if (!tb.jewels[jci].lit) remJ++;
-      var statusText = rs.wizardActive
+      var statusText = (tb.cannon && tb.cannon.active)
+        ? '🎯 月光キャノン装填!! 狙ってタップ発射!! 🎯'
+        : (tb.hurryUp && tb.hurryUp.active)
+        ? ('🔥 HURRY UP! ' + tb.hurryUp.value + '✦  上部中央を撃ち抜け!! 🔥')
+        : (tb.boss && tb.boss.active)
+        ? ('👑 守護者ボス LV.' + tb.boss.level + '  HP ' + tb.boss.hp + '/' + tb.boss.maxHp + ' 撃破せよ!! 👑')
+        : rs.wizardActive
         ? ('👑 GRAND ECLIPSE  ' + (rs.wizardTimer || 0).toFixed(1) + 's  ×3無敵!! 👑')
         : (mc.midnightTimer > 0)
         ? ('🌑 皆既月食・真夜中の大解放!! 残り ' + Math.ceil(mc.midnightTimer) + 's')
         : questActive
         ? ('✦ ムーンクエスト STEP ' + tb.quest.step + '/' + tb.quest.maxSteps + '  ✦' + tb.quest.shardsEarned + ' ✦')
-        : (tb.treasureShelf && tb.treasureShelf.active) ? '✦ 月時計の秘宝円盤 回転中!! ✦'
         : (ws.phase === 'star_rail') ? '✦ 流れ星レール突入!! ✦'
         : (ws.altarNear) ? '✦ チャンスタイム!! 祭壇へ入れっ!! ✦'
         : (tb.rollovers && tb.rollovers.skillWindow > 0) ? '✦ SKILL SHOT! 光る上レーンを通せ!! ✦'
+        : (tb.gate && !tb.gate.broken && tb.gate.hp < tb.gate.maxHp) ? ('⚔ 城門あと' + tb.gate.hp + '発で破壊!! 中央を撃て!')
         : (tb.doors && tb.doors.angle > 0.25) ? '✦ 月の扉OPEN!! 中央の工房へ撃て!! ✦'
         : (remJ > 0 && remJ <= 2) ? ('💎 あと' + remJ + '宝石でコンプ!! 左右を狙え!')
         : rs.lastBallMagic ? '✦ LAST BALL 守護バリア発動中!! ✦'
         : ((rs.combo || 0) >= 5 ? ('⚡ ' + rs.combo + ' COMBO!! 倍率 ×' + (rs.multiplier || 1) + ' ⚡')
-        : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 秘宝✦' + (tb.relicPool || 1500).toLocaleString()));
+        : ('月時計 ' + Math.floor(mc.hour || 0) + '/12時 · 城門 ◆×' + (tb.gate ? tb.gate.hp : 3)));
       ctx.font = '900 ' + Math.max(9, Math.round(mh * 0.44)) + 'px -apple-system, "Hiragino Sans", system-ui, sans-serif';
       var mw = Math.min(w * 0.88, Math.max(186, ctx.measureText(statusText).width + 30));
       var mg = ctx.createLinearGradient(mq.x - mw * 0.5, mq.y - mh * 0.5, mq.x + mw * 0.5, mq.y + mh * 0.5);

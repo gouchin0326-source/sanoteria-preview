@@ -65,7 +65,7 @@
       renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
       if (renderer) renderer.resize(window.innerWidth, window.innerHeight);
     }
-  }, 60);
+  }, 0);
 
   if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
   if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
@@ -148,12 +148,12 @@
   }
   function syncHUD() {
     var tb = pinball.state.table;
+    var pts = pinball.state.score || 0;
     var shards = tb ? (tb.shards || 0) : 0;
-    var altars = tb ? (tb.altarHits || 0) : 0;
     var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
     var stars = tracker ? tracker.getSummary().stars : 0;
-    scoreVal.textContent = '✦ ' + shards.toLocaleString();
-    bestVal.textContent = starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total + ' · 祭壇 ' + altars + '回';
+    scoreVal.textContent = pts.toLocaleString();
+    bestVal.textContent = '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total;
     var maxDots = Math.max(3, pinball.state.ballsLeft);
     var html = '';
     for (var i = 0; i < maxDots; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
@@ -252,9 +252,19 @@
   });
   banner.addEventListener('click', function () { if (banner.classList.contains('clickable') && pinball.state.gameOver) startPlay(); });
 
+  function tryFireCannon() {
+    var tbC = pinball.state.table;
+    if (tbC && tbC.cannon && tbC.cannon.active && pinball.tableApi && pinball.tableApi.fireCannon) {
+      var cEvs = [];
+      if (pinball.tableApi.fireCannon(cEvs)) { handleEvents(cEvs); return true; }
+    }
+    return false;
+  }
+
   function onPointerDown(e) {
     if (screenMode !== 'play' || isPaused || e.target.closest('button,.settings-modal,.banner.clickable')) return;
     ensureAudio();
+    if (tryFireCannon()) return;
     var rect = glCanvas.getBoundingClientRect();
     var rx = (e.clientX - rect.left) / Math.max(1, rect.width);
     var ry = (e.clientY - rect.top) / Math.max(1, rect.height);
@@ -278,9 +288,10 @@
   window.addEventListener('pointercancel', onPointerUp);
 
   window.addEventListener('keydown', function (e) {
-    if (screenMode === 'shelf' && e.key === 'Escape') { setScreenMode('title'); return; }
-    if (screenMode !== 'play') return;
+    if (screenMode === 'shelf' && e.key === 'Escape') { setScreenMode('play'); return; }
+    if (screenMode !== 'play' || isPaused) return;
     ensureAudio();
+    if (tryFireCannon()) { e.preventDefault(); return; }
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'z' || e.key === 'Z') keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === '/' || e.key === 'm' || e.key === 'M') keys.right = true;
     if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') { keys.plunge = true; e.preventDefault(); }
@@ -386,6 +397,46 @@
       else if (ev.type === 'captive_hit' || ev.type === 'post_bounce') { audio.playBumper(3); }
       else if (ev.type === 'orrery_spin') { audio.playSpinner(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'jewel_hit') { audio.playTarget(pinball.state.combo); haptic('bumper'); dirty = true; }
+      else if (ev.type === 'gate_hit') {
+        audio.playDoorOpen(); haptic('bumper');
+        showMissionToast('⚔ 城門ダメージ!! 残り装甲 ' + ev.hp + '/' + ev.maxHp, 1.3); dirty = true;
+      }
+      else if (ev.type === 'gate_break') {
+        audio.playAltarLit(); audio.playMidnightChime(); haptic('jackpot');
+        showMascotCheer('⚔ ボス出現!!', 2.6);
+        showMissionToast('👑 城門破壊!! 守護者ボス LV.' + ev.bossLevel + ' 出現!!', 2.8); dirty = true;
+      }
+      else if (ev.type === 'boss_hit') {
+        audio.playCritical(); haptic('jackpot');
+        showMissionToast('💥 ボス直撃!! +50,000 (残HP ' + ev.hp + '/' + ev.maxHp + ')', 1.5); dirty = true;
+      }
+      else if (ev.type === 'boss_defeat') {
+        audio.playMidnightChime(); audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playMascotChime) audio.playMascotChime('fanfare');
+        haptic('jackpot'); showMascotCheer('👑 ボス撃破!!', 3.2);
+        showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆マルチボール!!', 2.2, false);
+        dirty = true;
+      }
+      else if (ev.type === 'cannon_load') {
+        audio.playMagnetHold(); haptic('jackpot');
+        showMascotCheer('🎯 キャノン発射!', 2.2);
+        showMissionToast('🎯 月光キャノン装填!! タイミングよくタップ発射!!', 2.6); dirty = true;
+      }
+      else if (ev.type === 'cannon_fire') {
+        audio.playMagnetRelease(); audio.playLaunch(); haptic('jackpot');
+        showMissionToast('💥 キャノン発射!! +25,000', 1.4); dirty = true;
+      }
+      else if (ev.type === 'hurry_up_start') {
+        audio.playSkillShot(); haptic('bumper');
+        showMissionToast('🔥 HURRY UP! ' + ev.value + '✦ 上部中央を急いで撃て!!', 2.4); dirty = true;
+      }
+      else if (ev.type === 'hurry_up_hit') {
+        audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playMascotChime) audio.playMascotChime('fanfare');
+        haptic('jackpot'); showMascotCheer('🔥 一撃GET!!', 2.4);
+        showBanner('🔥 HURRY UP! 撃破!! 🔥', '+' + (ev.pts || 100000).toLocaleString() + ' PTS · +' + ev.value + '✦', 1.8, false);
+        dirty = true;
+      }
       else if (ev.type === 'ball_lost') {
         audio.playBallLost(); dirty = true;
         if (pinball.state.ballsLeft === 1) showMascotCheer('✦ ラスト1球!!', 2.0);
@@ -393,15 +444,16 @@
       else if (ev.type === 'game_over') {
         audio.playBallLost(); dirty = true;
         var tb = pinball.state.table;
+        var ptsEnd = pinball.state.score || 0;
         var sh = tb ? (tb.shards || 0) : 0;
         var al = tb ? (tb.altarHits || 0) : 0;
-        var isNewBest = sh > 0 && sh > (saveData.bestShards || 0);
+        var isNewBest = ptsEnd > 0 && ptsEnd >= (saveData.highScore || 0);
         var playTitle = tracker && tracker.recordFinish ? tracker.recordFinish(sh, pinball.state.maxCombo || 0, al) : '⚙ 工房の見習い職人';
         persistSave();
         var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
         var mSum = tracker ? tracker.getSummary() : { done: 0, total: 6, stars: 0 };
-        var rank = sh >= 1500 ? '★★★ RANK S' : (sh >= 600 ? '★★☆ RANK A' : (sh >= 200 ? '★☆☆ RANK B' : 'RANK C'));
-        showBanner((isNewBest ? '👑 NEW BEST! ' : '✦ ') + sh.toLocaleString() + ' 星のかけら', playTitle + '  ·  ' + rank + '  ·  ' + starsStr(mSum.stars) + '  ·  お宝 ' + col.owned + '/' + col.total + '  ·  ↻ タップでもういちど', 0, true);
+        var rank = ptsEnd >= 500000 ? '★★★ RANK S' : (ptsEnd >= 200000 ? '★★☆ RANK A' : (ptsEnd >= 60000 ? '★☆☆ RANK B' : 'RANK C'));
+        showBanner((isNewBest ? '👑 NEW BEST! ' : '') + ptsEnd.toLocaleString() + ' PTS', playTitle + '  ·  ' + rank + '  ·  ✦' + sh.toLocaleString() + '  ·  ' + starsStr(mSum.stars) + '  ·  お宝 ' + col.owned + '/' + col.total + '  ·  ↻ タップでもういちど', 0, true);
         if (isNewBest && audio.playMascotChime) audio.playMascotChime('fanfare');
         showMascotCheer(isNewBest ? '👑 ばんざーい!!' : '✦ おつかれさま!', 3.2);
       }
@@ -471,15 +523,12 @@
       var el = now - loadStart;
       var ready = !!(renderer && renderer.isArtReady && renderer.isArtReady());
       var texP = (renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0;
-      var targetPct = ready ? 100 : Math.min(92, Math.round(14 + (renderer ? 34 : 0) + texP * 44 + Math.min(18, el * 0.015)));
-      if (el >= 4500) targetPct = 100;
-      loadPct += (targetPct - loadPct) * 0.14;
-      if (targetPct === 100 && loadPct > 98.5) loadPct = 100;
-      var showPct = Math.min(100, Math.max(0, Math.round(loadPct)));
+      var showPct = ready ? 100 : Math.min(95, Math.round(20 + (renderer ? 35 : 0) + texP * 40));
       if (loadBarFill) loadBarFill.style.width = showPct + '%';
       if (loadPctEl) loadPctEl.textContent = showPct + '%';
       if (mascotWalker) mascotWalker.style.left = Math.max(8, Math.min(94, showPct)) + '%';
-      if (showPct >= 100 && el >= 1350) {
+      // ★v11.0 人工ウェイト完全撤去（準備完了しだい 0ms で即オープン！）
+      if (ready || el >= 3500) {
         loadDone = true;
         loadingOverlay.classList.add('done');
       }
