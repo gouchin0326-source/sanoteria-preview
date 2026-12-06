@@ -102,6 +102,7 @@
       zoomPulse: 0,
       idleSec: 0,
       gameOver: false,
+      ballSkin: 0,
       balls: [],
       bumpers: bumpers,
       slingshots: slingshots,
@@ -591,6 +592,8 @@
         rolloverMask: tRender.rolloverMask || 0,
         skillActive: tRender.skillActive || 0,
         midnightActive: tRender.midnightActive || 0,
+        wizardActive: tRender.wizardActive || 0,
+        ballSkin: state.ballSkin || 0,
         captiveZ: typeof tRender.captiveZ === 'number' ? tRender.captiveZ : 0.6,
         captiveFlash: tRender.captiveFlash || 0,
         orreryAng: tRender.orreryAng || 0,
@@ -610,6 +613,21 @@
       };
     }
 
+    function grantExtraBall(events) {
+      if (state.ballsLeft >= 5) return false;
+      state.ballsLeft = Math.min(5, state.ballsLeft + 1);
+      state.camShake = Math.max(state.camShake, 0.55);
+      state.zoomPulse = Math.max(state.zoomPulse, 0.45);
+      state.shockwave = Math.max(state.shockwave, 0.9);
+      if (events) events.push({ type: 'extra_ball', ballsLeft: state.ballsLeft, x: PLAY_CX, z: 4.0 });
+      return true;
+    }
+
+    function setBallSkin(idx) {
+      state.ballSkin = Math.max(0, Math.min(4, idx | 0));
+      return state.ballSkin;
+    }
+
     resetGame();
 
     return {
@@ -620,6 +638,8 @@
       step: step,
       launchPlunger: launchPlunger,
       nudge: nudge,
+      grantExtraBall: grantExtraBall,
+      setBallSkin: setBallSkin,
       getRenderState: getRenderState
     };
   }

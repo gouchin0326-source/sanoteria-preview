@@ -14,6 +14,7 @@ const FILES = [
   'assets/rabbit_mascot.webp',
   'core/audio_fx.js',
   'core/save_collection.js',
+  'core/table_registry.js',
   'game/pinball_core.js',
   'game/tables/clockwork_workshop.js',
   'gl/pinball_shader.js',

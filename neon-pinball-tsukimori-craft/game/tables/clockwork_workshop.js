@@ -108,8 +108,10 @@
         zoom: 0, targetZoom: 0, focusX: PLAY_CX, focusZ: -6.8,
         spotlight: 0, bannerText: '', bannerTimer: 0, hbTick: 0
       },
-      // ★① 機械式・月時計（1時〜12時→真夜中のからくり大解放ウィザードモード！）
+      // ★① 機械式・月時計（1時〜12時→皆既月食＆ウィザードモード！）
       moonClock: { hour: 0, displayHour: 0, midnightTimer: 0, midnightCount: 0 },
+      // ★v9.0 ウィザードモード『刻限のグランドフィナーレ』（25秒無敵3球＆全かけら3倍！）
+      wizard: { active: false, timer: 0, count: 0, jewelsCompleted: 0 },
       // ★② GI（盤面全体照明）暗転ライトショー
       gi: { level: 1.0, showTimer: 0, phase: 0 },
       // ★③ 上部3連ロールオーバーレーン（月・星・時）＆フリッパー連動レーンチェンジ＆発射スキルショット
@@ -150,6 +152,33 @@
       st.gi.phase = 0;
     }
 
+    function triggerWizardMode(events) {
+      if (st.wizard.active) return false;
+      st.wizard.active = true;
+      st.wizard.timer = 25.0;
+      st.wizard.count++;
+      st.moonClock.hour = 12;
+      st.moonClock.midnightTimer = Math.max(st.moonClock.midnightTimer, 25.0);
+      core.state.feverTimer = Math.max(core.state.feverTimer, 25.0);
+      core.state.ballSaveTimer = Math.max(core.state.ballSaveTimer, 25.0);
+      core.state.shockwave = 1.0; core.state.camShake = 0.95; core.state.zoomPulse = 0.65;
+      st.orrery.vel = Math.max(st.orrery.vel, 9.5);
+      st.kickback.lit = true; st.kickback.flash = 1.0;
+      st.starRailBoost = true; st.magnet.armed = true;
+      triggerDoors(3, events, PLAY_CX, -14.0);
+      triggerLightShow(3.2);
+      var spawned = 0;
+      while (core.state.balls.length < 3 && spawned < 2) {
+        var sx = PLAY_CX + (spawned === 0 ? -2.4 : 2.4);
+        core.spawnExtraBall(sx, -13.0, spawned === 0 ? -9.0 : 9.0, 16.5);
+        spawned++;
+      }
+      awardShards(200, PLAY_CX, 6.2, events, true);
+      activateChanceTime(PLAY_CX, 6.2, '👑 刻限のグランドフィナーレ!! (25秒 3倍無敵) 👑', events, 10.0);
+      if (events) events.push({ type: 'wizard_mode', count: st.wizard.count, x: PLAY_CX, z: 6.2 });
+      return true;
+    }
+
     function advanceClock(hours, events, x, z) {
       var mc = st.moonClock;
       if (mc.midnightTimer > 0) return;
@@ -174,8 +203,11 @@
           core.spawnExtraBall(sx, -13.0, spawned === 0 ? -8.5 : 8.5, 16.0);
           spawned++;
         }
-        activateChanceTime(PLAY_CX, 6.2, '✦ 12時到達!! 真夜中のからくり大解放!! ✦', events, 8.0);
+        activateChanceTime(PLAY_CX, 6.2, '✦ 12時到達!! 皆既月食・真夜中の大解放!! ✦', events, 8.0);
         if (events) events.push({ type: 'midnight_rush', count: mc.midnightCount, x: PLAY_CX, z: 6.2 });
+        if ((st.wizard.jewelsCompleted >= 1 || mc.midnightCount >= 2) && !st.wizard.active) {
+          triggerWizardMode(events);
+        }
       }
     }
 
@@ -217,11 +249,19 @@
     }
 
     function awardShards(amount, x, z, events, big) {
-      var n = Math.max(1, Math.round(amount));
+      var mult = st.wizard.active ? 3 : 1;
+      var n = Math.max(1, Math.round(amount * mult));
       st.shards += n;
       st.relicPool = Math.min(99999, st.relicPool + Math.max(5, Math.round(n * 0.25)));
       core.addScore(n * 20);
       if (events) events.push({ type: 'shard_burst', shards: n, total: st.shards, x: x, z: z, big: !!big });
+      return n;
+    }
+
+    function addBonusShards(amount) {
+      var n = Math.max(1, Math.round(amount || 0));
+      st.shards += n;
+      core.addScore(n * 20);
       return n;
     }
 
@@ -305,6 +345,7 @@
     function reset() {
       st.shards = 0; st.relicPool = 1500; st.altarHits = 0; st.starRailBoost = false; st.nearMissBoost = 0; st.doorGauge = 0;
       st.moonClock.hour = 0; st.moonClock.displayHour = 0; st.moonClock.midnightTimer = 0; st.moonClock.midnightCount = 0;
+      st.wizard.active = false; st.wizard.timer = 0; st.wizard.count = 0; st.wizard.jewelsCompleted = 0;
       st.gi.level = 1.0; st.gi.showTimer = 0; st.gi.phase = 0;
       st.rollovers.lanes = [false, true, false]; st.rollovers.cds = [0, 0, 0]; st.rollovers.skillWindow = 0; st.rollovers.skillTarget = 1;
       st.captiveBall.z = 0.6; st.captiveBall.vz = 0; st.captiveBall.flash = 0; st.captiveBall.hits = 0; st.captiveBall.cd = 0;
@@ -355,6 +396,11 @@
       if (mc.midnightTimer > 0) {
         mc.midnightTimer = Math.max(0, mc.midnightTimer - rawDt);
         if (mc.midnightTimer <= 0) { mc.hour = 0; }
+      }
+      if (st.wizard.active) {
+        st.wizard.timer = Math.max(0, st.wizard.timer - rawDt);
+        st.orrery.vel = Math.max(st.orrery.vel, 5.5);
+        if (st.wizard.timer <= 0) st.wizard.active = false;
       }
       // ② GI 暗転ライトショー（開始0.55秒スッと暗転→波打ち復活）
       if (st.gi.showTimer > 0) {
@@ -1005,10 +1051,14 @@
       }
       if (allJewels) {
         for (var jr = 0; jr < st.jewels.length; jr++) { st.jewels[jr].lit = false; st.jewels[jr].flash = 1.0; }
+        st.wizard.jewelsCompleted++;
         awardShards(250, PLAY_CX, 2.5, events, true);
         advanceClock(2, events, PLAY_CX, 2.5);
         triggerLightShow(1.6);
         events.push({ type: 'jewel_complete', x: PLAY_CX, z: 2.5 });
+        if (st.moonClock.midnightCount >= 1 && !st.wizard.active) {
+          triggerWizardMode(events);
+        }
       }
 
       // 12) ★v4.0 ④ 真鍮バウンスポスト＆発光ラバー（6本：カンッ！と小気味よい跳ね返り）
@@ -1058,6 +1108,7 @@
           rolloverMask: rMask,
           skillActive: st.rollovers.skillWindow > 0 ? 1 : 0,
           midnightActive: st.moonClock.midnightTimer > 0 ? 1 : 0,
+          wizardActive: st.wizard.active ? 1 : 0,
           captiveZ: st.captiveBall.z,
           captiveFlash: st.captiveBall.flash,
           orreryAng: st.orrery.angle,
@@ -1068,6 +1119,8 @@
       enterWorkshop: enterWorkshop,
       startTreasureShelf: startTreasureShelf,
       advanceClock: advanceClock,
+      triggerWizardMode: triggerWizardMode,
+      addBonusShards: addBonusShards,
       triggerLightShow: triggerLightShow,
       setCabinetTheme: setCabinetTheme,
       cycleCabinetTheme: cycleCabinetTheme

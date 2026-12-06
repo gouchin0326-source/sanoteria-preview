@@ -34,9 +34,16 @@
   body.in-shelf .shelf-controls{display:flex}
   .settings-modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(6,5,10,.78);backdrop-filter:blur(6px)}
   .settings-modal.open{display:flex}
-  .settings-card{width:min(90vw,320px);padding:20px;border-radius:20px;background:#120d18;border:1.5px solid rgba(232,192,104,.5);display:flex;flex-direction:column;gap:10px}
-  .settings-title{font-size:15px;font-weight:900;text-align:center;color:#ffe588;margin-bottom:4px;letter-spacing:.08em}
-  .setting-row{min-height:48px;border-radius:12px;border:1px solid rgba(232,192,104,.22);background:rgba(255,255,255,.05);color:#f6e6bc;font-size:13px;font-weight:800;cursor:pointer}
+  .settings-card{width:min(92vw,340px);max-height:86vh;overflow-y:auto;padding:18px;border-radius:20px;background:#120d18;border:1.5px solid rgba(232,192,104,.5);display:flex;flex-direction:column;gap:9px}
+  .settings-title{font-size:15px;font-weight:900;text-align:center;color:#ffe588;margin-bottom:2px;letter-spacing:.08em}
+  .setting-row{min-height:48px;border-radius:12px;border:1px solid rgba(232,192,104,.22);background:rgba(255,255,255,.05);color:#f6e6bc;font-size:13px;font-weight:800;cursor:pointer;padding:0 12px}
+  .mission-box{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(232,192,104,.24);display:flex;flex-direction:column;gap:5px}
+  .mission-head{font-size:12px;font-weight:900;color:#ffe588;display:flex;justify-content:space-between;letter-spacing:.05em}
+  .mission-item{font-size:11px;font-weight:700;color:rgba(242,226,184,.72);display:flex;justify-content:space-between;gap:6px}
+  .mission-item.done{color:#8effc8}
+  /* ★v9.0 上部中央ミッション・エクストラボール・スキン解放トースト（盤面視界を邪魔しないスリム帯） */
+  .mission-toast{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-16px);z-index:18;pointer-events:none;opacity:0;padding:7px 14px;border-radius:999px;background:rgba(16,11,26,.92);border:1.2px solid #ffe57f;color:#fff6cc;font-size:11.5px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.65);transition:opacity .24s ease,transform .24s ease}
+  .mission-toast.show{opacity:1;transform:translate(-50%,0)}
   /* ★v8.0 絵本級・月うさぎマスコット『とことこ歩き』＆ゴールド進捗ゲージ＋％表示 */
   .loading-overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 44%,#1b122c,#07050a 76%);transition:opacity .48s ease}
   .loading-overlay.done{opacity:0;pointer-events:none}
@@ -74,9 +81,10 @@
   <div class="hud">
     <div class="wing-left">
       <div id="scoreVal" class="score">✦ 0</div>
-      <div id="bestVal" class="best">お宝 0/12 · 祭壇 0回</div>
+      <div id="bestVal" class="best">☆☆☆ · お宝 0/12 · 祭壇 0回</div>
       <div id="ballDots" class="dots"></div>
     </div>
+    <div id="missionToast" class="mission-toast" role="status" aria-live="polite"></div>
     <div id="mascotCheer" class="mascot-cheer" aria-hidden="true">
       <img src="./assets/rabbit_mascot.webp" alt="">
       <div id="cheerText" class="cheer-bubble">✦ すごい!!</div>
@@ -86,7 +94,7 @@
       <button id="btnTrack" class="fw-btn" type="button" aria-label="クラシック楽曲切替">♫</button>
       <button id="themeTag" class="fw-btn" type="button" aria-label="筐体テーマ切替">◈</button>
       <button id="btnShelf" class="fw-btn" type="button" aria-label="月時計ミュージアム展示室">✦</button>
-      <button id="btnSettings" class="fw-btn" type="button" aria-label="せってい">⚙</button>
+      <button id="btnSettings" class="fw-btn" type="button" aria-label="せってい・ミッション">⚙</button>
     </div>
   </div>
 
@@ -101,9 +109,11 @@
     <button id="btnShelfNext" class="pill" type="button">▶</button>
   </div>
 
-  <div id="settingsModal" class="settings-modal" role="dialog" aria-label="せってい">
+  <div id="settingsModal" class="settings-modal" role="dialog" aria-label="せってい・ミッション">
     <div class="settings-card">
-      <div class="settings-title">TSUKIMORI CRAFT</div>
+      <div class="settings-title">TSUKIMORI CRAFT — 月時計の工房</div>
+      <div id="missionBox" class="mission-box"></div>
+      <button id="setBallSkin" class="setting-row" type="button">ボールスキン：⚪ クローム銀球</button>
       <button id="setSound" class="setting-row" type="button">サウンド：ON</button>
       <button id="setHaptics" class="setting-row" type="button">バイブ振動：ON</button>
       <button id="setClear" class="setting-row" type="button">セーブ初期化</button>
@@ -112,6 +122,7 @@
   </div>
 
   <script src="./core/save_collection.js"></script>
+  <script src="./core/table_registry.js"></script>
   <script src="./core/audio_fx.js"></script>
   <script src="./game/tables/clockwork_workshop.js"></script>
   <script src="./game/pinball_core.js"></script>

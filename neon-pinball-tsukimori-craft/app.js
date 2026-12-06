@@ -29,14 +29,27 @@
   var btnShelfNext = document.getElementById('btnShelfNext');
 
   var settingsModal = document.getElementById('settingsModal');
+  var missionBox = document.getElementById('missionBox');
+  var missionToast = document.getElementById('missionToast');
+  var setBallSkin = document.getElementById('setBallSkin');
   var setSound = document.getElementById('setSound');
   var setHaptics = document.getElementById('setHaptics');
   var setClear = document.getElementById('setClear');
   var setClose = document.getElementById('setClose');
+  var toastTimer = 0;
+  function showMissionToast(msg, dur) {
+    if (!missionToast) return;
+    missionToast.textContent = msg;
+    missionToast.classList.add('show');
+    toastTimer = dur || 2.4;
+  }
 
   var saveMod = window.TsukimoriCraftSave;
+  var regMod = window.TsukimoriTableRegistry;
+  var TABLE_ID = 'clockwork_workshop';
   var saveStore = saveMod ? saveMod.createSaveStore() : null;
-  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, items: {}, settings: { sound: true, haptics: true } };
+  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, items: {}, settings: { sound: true, haptics: true } };
+  var tracker = regMod ? regMod.createSessionTracker(TABLE_ID, saveData) : null;
 
   var pinball = window.TsukimoriCraftCore.createPinball(window.TsukimoriTableClockwork);
   var renderer = null;
@@ -50,6 +63,7 @@
   }, 60);
 
   if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
+  if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
   if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
 
   // 起動と同時に美しいピンボール台を即表示・即プレイ開始！
@@ -87,22 +101,40 @@
     bannerTimer = dur > 0 ? dur : 0;
   }
   function hideBanner() { banner.classList.remove('show', 'clickable'); bannerTimer = 0; }
+  function starsStr(n) { return (n >= 1 ? '★' : '☆') + (n >= 2 ? '★' : '☆') + (n >= 3 ? '★' : '☆'); }
 
   function syncTitleMeta() {}
   function syncSettingsUI() {
     var s = saveData.settings || {};
     setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
     setHaptics.textContent = 'バイブ振動：' + (s.haptics === false ? 'OFF' : 'ON');
+    if (setBallSkin && regMod) {
+      var curSk = regMod.BALL_SKINS[saveData.ballSkin || 0] || regMod.BALL_SKINS[0];
+      var unl = 0;
+      for (var si = 0; si < regMod.BALL_SKINS.length; si++) if (regMod.isSkinUnlocked(saveData, si)) unl++;
+      setBallSkin.textContent = 'ボール：' + curSk.icon + ' ' + curSk.name + ' (' + unl + '/' + regMod.BALL_SKINS.length + ')';
+    }
+    if (missionBox && tracker) {
+      var sum = tracker.getSummary();
+      var mh = '<div class="mission-head"><span>✦ 工房ミッション (' + sum.done + '/' + sum.total + ')</span><span>' + starsStr(sum.stars) + '</span></div>';
+      for (var mi = 0; mi < sum.missions.length; mi++) {
+        var m = sum.missions[mi];
+        mh += '<div class="mission-item' + (m.done ? ' done' : '') + '"><span>' + (m.done ? '✓ ' : '○ ') + m.icon + ' ' + m.title + '</span><span>+' + m.reward + '✦</span></div>';
+      }
+      missionBox.innerHTML = mh;
+    }
   }
   function syncHUD() {
     var tb = pinball.state.table;
     var shards = tb ? (tb.shards || 0) : 0;
     var altars = tb ? (tb.altarHits || 0) : 0;
     var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
+    var stars = tracker ? tracker.getSummary().stars : 0;
     scoreVal.textContent = '✦ ' + shards.toLocaleString();
-    bestVal.textContent = 'お宝 ' + col.owned + '/' + col.total + '  ·  祭壇 ' + altars + '回';
+    bestVal.textContent = starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total + ' · 祭壇 ' + altars + '回';
+    var maxDots = Math.max(3, pinball.state.ballsLeft);
     var html = '';
-    for (var i = 0; i < 3; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
+    for (var i = 0; i < maxDots; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
   }
   function setScreenMode(mode) {
@@ -112,7 +144,9 @@
     if (mode !== 'play') hideBanner();
   }
   function startPlay() {
-    ensureAudio(); pinball.resetGame(); setScreenMode('play'); syncHUD(); hideBanner();
+    ensureAudio(); pinball.resetGame();
+    if (tracker) tracker.resetSession();
+    setScreenMode('play'); syncHUD(); hideBanner();
     pendingLaunch = true;
   }
 
@@ -122,6 +156,21 @@
   btnShelfBack.addEventListener('click', function () { setScreenMode('play'); });
   btnSettings.addEventListener('click', function (e) { e.stopPropagation(); syncSettingsUI(); settingsModal.classList.add('open'); });
   setClose.addEventListener('click', function () { settingsModal.classList.remove('open'); });
+  if (setBallSkin && regMod) {
+    setBallSkin.addEventListener('click', function () {
+      var cur = saveData.ballSkin || 0;
+      for (var step = 1; step <= regMod.BALL_SKINS.length; step++) {
+        var nxt = (cur + step) % regMod.BALL_SKINS.length;
+        if (regMod.isSkinUnlocked(saveData, nxt)) {
+          saveData.ballSkin = pinball.setBallSkin ? pinball.setBallSkin(nxt) : nxt;
+          persistSave(); audio.playThemeShift(); haptic('bumper'); syncSettingsUI();
+          var sk = regMod.BALL_SKINS[nxt];
+          showMissionToast(sk.icon + ' ボール変更：' + sk.name, 1.8);
+          break;
+        }
+      }
+    });
+  }
   setSound.addEventListener('click', function () {
     saveData.settings.sound = saveData.settings.sound === false;
     if (saveData.settings.sound) { audio.enable(); btnAudio.classList.add('on'); }
@@ -129,7 +178,12 @@
     persistSave(); syncSettingsUI();
   });
   setHaptics.addEventListener('click', function () { saveData.settings.haptics = saveData.settings.haptics === false; persistSave(); syncSettingsUI(); });
-  setClear.addEventListener('click', function () { if (saveStore) saveData = saveStore.clear(); syncSettingsUI(); syncHUD(); });
+  setClear.addEventListener('click', function () {
+    if (saveStore) saveData = saveStore.clear();
+    if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
+    if (pinball.setBallSkin) pinball.setBallSkin(0);
+    syncSettingsUI(); syncHUD();
+  });
   btnAudio.addEventListener('click', function (e) {
     e.stopPropagation();
     if (audio.isEnabled()) { audio.disable(); btnAudio.classList.remove('on'); saveData.settings.sound = false; }
@@ -251,19 +305,66 @@
       else if (ev.type === 'rollover_hit') { audio.playTarget(); dirty = true; }
       else if (ev.type === 'rollover_clear') { audio.playSkillShot(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'midnight_rush') { audio.playMidnightChime(); audio.playShardShower(true); haptic('jackpot'); showMascotCheer('🌑 皆既月食!!', 3.0); dirty = true; }
+      else if (ev.type === 'wizard_mode') {
+        audio.playMidnightChime(); audio.playAltarLit(); audio.playShardShower(true);
+        haptic('jackpot'); showMascotCheer('👑 グランドフィナーレ!!', 3.4);
+        showMissionToast('👑 ウィザードモード発動!! 25秒3倍無敵!!', 3.2);
+        dirty = true;
+      }
+      else if (ev.type === 'extra_ball') {
+        audio.playAltarLit(); audio.playSkillShot(); haptic('jackpot');
+        showMascotCheer('✦ +1 BALL!!', 2.4);
+        showMissionToast('✦ EXTRA BALL 獲得!! (残球 ' + ev.ballsLeft + ')', 2.8);
+        dirty = true;
+      }
       else if (ev.type === 'captive_strike' || ev.type === 'jewel_complete') { audio.playSkillShot(); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'captive_hit' || ev.type === 'post_bounce') { audio.playBumper(3); }
       else if (ev.type === 'orrery_spin') { audio.playSpinner(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'jewel_hit') { audio.playTarget(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'ball_lost') { audio.playBallLost(); dirty = true; }
       else if (ev.type === 'game_over') {
-        audio.playBallLost(); dirty = true; persistSave();
+        audio.playBallLost(); dirty = true;
         var tb = pinball.state.table;
         var sh = tb ? (tb.shards || 0) : 0;
+        var isNewBest = sh > 0 && sh > (saveData.bestShards || 0);
+        persistSave();
         var al = tb ? (tb.altarHits || 0) : 0;
         var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
+        var mSum = tracker ? tracker.getSummary() : { done: 0, total: 6, stars: 0 };
         var rank = sh >= 1500 ? '★★★ RANK S' : (sh >= 600 ? '★★☆ RANK A' : (sh >= 200 ? '★☆☆ RANK B' : 'RANK C'));
-        showBanner('✦ ' + sh.toLocaleString() + ' 星のかけら', rank + '  ·  祭壇 ' + al + '回  ·  お宝 ' + col.owned + '/' + col.total + '  ·  ↻ タップでもういちど', 0, true);
+        showBanner((isNewBest ? '👑 NEW BEST! ' : '✦ ') + sh.toLocaleString() + ' 星のかけら', rank + '  ·  ' + starsStr(mSum.stars) + ' ミッション ' + mSum.done + '/' + mSum.total + '  ·  祭壇 ' + al + '回  ·  お宝 ' + col.owned + '/' + col.total + '  ·  ↻ タップでもういちど', 0, true);
+        showMascotCheer(isNewBest ? '👑 新記録!!' : '✦ おつかれさま!', 3.0);
+      }
+
+      // ★v9.0 標準イベントバス購読（ミッション・マスタリー★・エクストラボール・ボールスキン解放）
+      if (tracker && ev.type !== 'game_over') {
+        var curShards = pinball.state.table ? (pinball.state.table.shards || 0) : 0;
+        var curOwned = saveMod ? saveMod.getCollectionStats(saveData).owned : 0;
+        var res = tracker.onEvent(ev, curShards, curOwned);
+        if (res.missionClears && res.missionClears.length) {
+          for (var mc = 0; mc < res.missionClears.length; mc++) {
+            var mi = res.missionClears[mc].mission;
+            if (pinball.tableApi && pinball.tableApi.addBonusShards) pinball.tableApi.addBonusShards(mi.reward);
+            audio.playSkillShot(); haptic('jackpot');
+            showMissionToast('✦ MISSION CLEAR! ' + mi.icon + ' ' + mi.title + ' (+' + mi.reward + '✦)', 2.8);
+          }
+          persistSave(); dirty = true;
+        }
+        if (res.extraBall && pinball.grantExtraBall && ev.type !== 'extra_ball') {
+          var ebEvs = [];
+          if (pinball.grantExtraBall(ebEvs)) {
+            audio.playAltarLit(); audio.playSkillShot(); haptic('jackpot');
+            showMascotCheer('✦ +1 BALL!!', 2.4);
+            showMissionToast('✦ EXTRA BALL 獲得!! (残球 ' + pinball.state.ballsLeft + ')', 2.8);
+            dirty = true;
+          }
+        }
+        if (res.skinUnlocks && res.skinUnlocks.length) {
+          var skNew = res.skinUnlocks[0];
+          persistSave();
+          showMissionToast('✦ ボールスキン解放!! ' + skNew.icon + ' ' + skNew.name, 3.0);
+          showMascotCheer('✦ 新ボール解放!', 2.6);
+        }
       }
     }
     if (dirty) syncHUD();
@@ -308,6 +409,7 @@
     lastTs = now;
     if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) hideBanner(); }
     if (cheerTimer > 0) { cheerTimer -= dt; if (cheerTimer <= 0 && mascotCheer) mascotCheer.classList.remove('show'); }
+    if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0 && missionToast) missionToast.classList.remove('show'); }
 
     var evs = [];
     if (screenMode === 'play') {

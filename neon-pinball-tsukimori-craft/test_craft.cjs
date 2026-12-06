@@ -355,4 +355,45 @@ test('v7.3 physics bugfixes: 3-bumper gap >= 2.0, anti-stuck escape & single per
   assert(perfCount <= 1, `Single flip must emit at most 1 perfect_flip, got ${perfCount}`);
 });
 
+// 13) v9.0 究極1号台＆共通量産土台（TableRegistry・ミッション＆マスタリー★・ボールスキン5種・エクストラボール・ウィザードモード）
+test('v9.0 ultimate Table 1 & lean multi-table foundation: TableRegistry, Missions, Ball Skins, Extra Ball & Wizard Mode', () => {
+  const Reg = require(path.join(__dirname, 'core/table_registry.js'));
+  assert(Reg.BALL_SKINS.length === 5, 'Must define 5 GPU ball skins');
+  const tDef = Reg.getTable('clockwork_workshop');
+  assert(tDef && tDef.missions.length === 6, 'Table 1 TableDef must register 6 declarative missions');
+
+  const store = SaveMod.createSaveStore();
+  const sv = store.clear();
+  const tr = Reg.createSessionTracker('clockwork_workshop', sv);
+  // スキルショット + ジャスト3回 → ミッション2件達成 → マスタリー★1 & 純金ボール解放！
+  let r1 = tr.onEvent({ type: 'skill_shot' }, 100, 0);
+  assert(r1.missionClears.length === 1, 'skill_shot must clear mission 1');
+  tr.onEvent({ type: 'perfect_flip' }, 150, 0);
+  tr.onEvent({ type: 'perfect_flip' }, 200, 0);
+  let r2 = tr.onEvent({ type: 'perfect_flip' }, 250, 0);
+  assert(r2.missionClears.length === 1 && r2.masteryStars === 1, '2 missions cleared must grant Mastery ★1');
+  assert(Reg.isSkinUnlocked(sv, 2), 'Mastery ★1 must unlock Pure Gold ball skin');
+
+  // 400✦到達 → エクストラボール獲得＆残球増加！
+  let rEb = tr.onEvent({ type: 'bumper' }, 420, 0);
+  assert(rEb.extraBall === true, 'Reaching 400 shards must trigger Extra Ball');
+
+  const g = CoreMod.createPinball(Table1);
+  g.resetGame();
+  assert(g.state.ballsLeft === 3, 'Initial ballsLeft must be 3');
+  const ebEvs = [];
+  assert(g.grantExtraBall(ebEvs) && g.state.ballsLeft === 4, 'grantExtraBall must increment ballsLeft to 4');
+  assert(ebEvs.some((e) => e.type === 'extra_ball'), 'grantExtraBall must emit extra_ball event');
+  assert(g.setBallSkin(3) === 3 && g.getRenderState().ballSkin === 3, 'setBallSkin must propagate to renderState');
+
+  // ウィザードモード発動 → 25秒3球マルチボール・無敵・3倍かけら・wizardActive===1
+  const wEvs = [];
+  assert(g.tableApi.triggerWizardMode(wEvs), 'triggerWizardMode must activate Grand Eclipse Wizard Mode');
+  assert(wEvs.some((e) => e.type === 'wizard_mode'), 'Must emit wizard_mode event');
+  assert(g.getRenderState().wizardActive === 1, 'renderState.wizardActive must be 1');
+  assert(g.state.balls.length >= 3, 'Wizard Mode must launch 3-ball multiball');
+  let rWiz = tr.onEvent({ type: 'wizard_mode' }, 1000, 6);
+  assert(Reg.isSkinUnlocked(sv, 3) && Reg.isSkinUnlocked(sv, 4), 'Wizard + 6 treasures must unlock Ruby & Sapphire skins');
+});
+
 console.log(`\nALL ${passed}/${passed} CRAFT TESTS PASSED`);

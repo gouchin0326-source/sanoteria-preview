@@ -25,13 +25,16 @@
 
   function defaultSave() {
     return {
-      v: 1,
+      v: 2,
       highScore: 0,
       bestShards: 0,
       totalShards: 0,
       altarHits: 0,
       bestCombo: 0,
       cabinetTheme: 0,
+      ballSkin: 0,
+      unlockedSkins: { chrome: true, ceramic: true },
+      tables: {},
       items: {},
       settings: {
         sound: true,
@@ -40,6 +43,16 @@
         sensitivity: 1.0
       }
     };
+  }
+
+  function mergeSave(base, src) {
+    var d = src || {};
+    return Object.assign(base, d, {
+      items: Object.assign({}, d.items || {}),
+      unlockedSkins: Object.assign({ chrome: true, ceramic: true }, d.unlockedSkins || {}),
+      tables: Object.assign({}, d.tables || {}),
+      settings: Object.assign(base.settings, d.settings || {})
+    });
   }
 
   function createSaveStore(storageOverride) {
@@ -51,27 +64,20 @@
     function load() {
       var st = getStorage();
       var base = defaultSave();
-      if (!st) return Object.assign(base, mem, { items: Object.assign({}, mem.items || {}), settings: Object.assign(base.settings, mem.settings || {}) });
+      if (!st) return mergeSave(base, mem);
       try {
         var raw = st.getItem(SAVE_KEY);
         if (!raw) return base;
         var parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return base;
-        mem = Object.assign(base, parsed, {
-          items: Object.assign({}, parsed.items || {}),
-          settings: Object.assign(base.settings, parsed.settings || {})
-        });
+        mem = mergeSave(base, parsed);
         return mem;
       } catch (_) {
         return base;
       }
     }
     function save(data) {
-      var base = defaultSave();
-      mem = Object.assign(base, data || {}, {
-        items: Object.assign({}, (data && data.items) || {}),
-        settings: Object.assign(base.settings, (data && data.settings) || {})
-      });
+      mem = mergeSave(defaultSave(), data);
       var st = getStorage();
       if (st) { try { st.setItem(SAVE_KEY, JSON.stringify(mem)); } catch (_) {} }
       return mem;

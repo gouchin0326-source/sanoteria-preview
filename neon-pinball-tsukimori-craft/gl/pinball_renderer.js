@@ -133,6 +133,7 @@
         uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
         uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'), uFrameCol: gl.getUniformLocation(pS, 'uFrameCol'),
         uMetalCol: gl.getUniformLocation(pS, 'uMetalCol'), uThemeId: gl.getUniformLocation(pS, 'uThemeId'),
+        uBallSkin: gl.getUniformLocation(pS, 'uBallSkin'),
         uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBallVel: gl.getUniformLocation(pS, 'uBallVel[0]'),
         uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
         uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
@@ -222,6 +223,7 @@
       gl.uniform3fv(uS.uCamForward, cam.fwd); gl.uniform3fv(uS.uCamRight, cam.right); gl.uniform3fv(uS.uCamUp, cam.up);
       gl.uniform3fv(uS.uThemeColA, pal.a); gl.uniform3fv(uS.uThemeColB, pal.b); gl.uniform3fv(uS.uAccentCol, pal.acc);
       gl.uniform3fv(uS.uFrameCol, pal.frame); gl.uniform3fv(uS.uMetalCol, pal.metal); gl.uniform1f(uS.uThemeId, themeIdx);
+      gl.uniform1f(uS.uBallSkin, rs.ballSkin || 0);
       gl.uniform4fv(uS.uBalls, ballBuf); gl.uniform2fv(uS.uBallVel, ballVelBuf);
       gl.uniform4fv(uS.uBumpers, bumperBuf);
       gl.uniform3fv(uS.uBumperCols, bumperColBuf); gl.uniform4fv(uS.uFlippers, flipperBuf);
@@ -231,7 +233,7 @@
       gl.uniform4f(uS.uMechB, ws.ballPos ? ws.ballPos.x : 0, ws.ballPos ? ws.ballPos.z : 0, (ws.phase && ws.phase !== 'idle' && ws.ballPos) ? 1.0 : 0.0, ws.altarNear ? 1.0 : 0.0);
       gl.uniform4f(uS.uMechC, dropMask, (tb.kickback && tb.kickback.lit) ? 1.0 : 0.0, (tb.lockHole && tb.lockHole.lit) ? 1.0 : 0.0, magState);
       gl.uniform4f(uS.uMechD, tb.crossRamp ? tb.crossRamp.flash : 0, (ct.spotlight && !(tb.treasureShelf && tb.treasureShelf.active)) ? ct.spotlight : 0, ct.focusX || -0.9, ct.focusZ || -6.8);
-      gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0));
+      gl.uniform4f(uS.uMechE, rs.clockHour || 0, typeof rs.giLevel === 'number' ? rs.giLevel : 1.0, rs.rolloverMask || 0, (rs.skillActive ? 1.0 : 0.0) + (rs.midnightActive ? 2.0 : 0.0) + (rs.wizardActive ? 4.0 : 0.0));
       gl.uniform4f(uS.uMechF, typeof rs.captiveZ === 'number' ? rs.captiveZ : 0.6, rs.captiveFlash || 0, rs.orreryAng || 0, rs.jewelMask || 0);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texPf); gl.uniform1i(uS.uPlayfieldTex, 2);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texBb); gl.uniform1i(uS.uBackboxTex, 3);

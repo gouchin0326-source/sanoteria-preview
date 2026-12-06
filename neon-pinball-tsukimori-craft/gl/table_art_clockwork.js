@@ -345,7 +345,7 @@
       if (plP) {
         ctx.fillStyle = 'rgba(255, 238, 130, ' + (0.55 + 0.45 * Math.sin(nowT * 7.0)).toFixed(2) + ')';
         ctx.font = '900 12px -apple-system, "Hiragino Sans", system-ui, sans-serif';
-        ctx.fillText(rs.plungerCharge > 0.05 ? '引き具合 ' + Math.round(rs.plungerCharge * 100) + '%' : '▲ 長押し/TAPで発射', Math.min(w - 56, plP.x), plP.y - 24);
+        ctx.fillText(rs.plungerCharge > 0.05 ? '引き具合 ' + Math.round(rs.plungerCharge * 100) + '%' : '▲ 長押し/TAPで発射', Math.min(w - 76, plP.x), plP.y - 24);
         if (rs.plungerCharge > 0.02) {
           var gx = Math.min(w - 18, plP.x + 14), gy = plP.y - 8, gh = 54;
           ctx.fillStyle = 'rgba(10, 18, 42, 0.85)'; ctx.fillRect(gx - 3, gy, 6, gh);
