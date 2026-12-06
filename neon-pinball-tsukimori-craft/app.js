@@ -149,7 +149,8 @@
           e.stopPropagation();
           if (pinball.addGearMod) pinball.addGearMod(gItem.id);
           gearBar.style.display = 'none';
-          audio.playSkillShot(); haptic('jackpot');
+          if (audio.playGearPick) audio.playGearPick(); else audio.playSkillShot();
+          haptic('jackpot');
           showMascotCheer('⚙ 強化完了!!', 2.0);
           showMissionToast('⚙ ギア装着：' + gItem.icon + ' ' + gItem.name + '（' + gItem.desc + '）', 2.6);
         });
@@ -241,6 +242,7 @@
   if (setGameMode) {
     setGameMode.addEventListener('click', function () {
       gameMode = (gameMode + 1) % 3;
+      if (audio.playUiClick) audio.playUiClick();
       syncSettingsUI();
       startPlay();
       showMissionToast('🎮 モード切替：' + MODE_NAMES[gameMode], 2.2);
@@ -249,6 +251,7 @@
   if (setCamMode) {
     setCamMode.addEventListener('click', function () {
       camMode = (camMode + 1) % 3;
+      if (audio.playUiClick) audio.playUiClick();
       syncSettingsUI();
       showMissionToast('🎥 カメラ視点：' + CAM_NAMES[camMode], 1.8);
     });
@@ -270,6 +273,7 @@
   if (setMoonArt && regMod && regMod.MOON_ARTS) {
     setMoonArt.addEventListener('click', function () {
       selectedArtIdx = (selectedArtIdx + 1) % regMod.MOON_ARTS.length;
+      if (audio.playUiClick) audio.playUiClick();
       syncSettingsUI();
       var ma = regMod.MOON_ARTS[selectedArtIdx];
       showMissionToast('⚡ 必殺変更：' + ma.icon + ' ' + ma.name, 1.8);
@@ -500,20 +504,24 @@
       else if (ev.type === 'orrery_spin') { audio.playSpinner(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'jewel_hit') { audio.playTarget(pinball.state.combo); haptic('bumper'); dirty = true; }
       else if (ev.type === 'gate_hit') {
-        audio.playDoorOpen(); haptic('bumper');
+        if (audio.playGateHit) audio.playGateHit(); else audio.playDoorOpen();
+        haptic('bumper');
         showMissionToast('⚔ 城門ダメージ!! 残り装甲 ' + ev.hp + '/' + ev.maxHp, 1.3); dirty = true;
       }
       else if (ev.type === 'gate_break') {
-        audio.playAltarLit(); audio.playMidnightChime(); haptic('jackpot');
+        if (audio.playGateBreak) audio.playGateBreak(); else audio.playAltarLit();
+        audio.playMidnightChime(); haptic('jackpot');
         showMascotCheer('⚔ ボス出現!!', 2.6);
         showMissionToast('👑 城門破壊!! 守護者ボス LV.' + ev.bossLevel + ' 出現!!', 2.8); dirty = true;
       }
       else if (ev.type === 'boss_hit') {
-        audio.playCritical(); haptic('jackpot');
+        if (audio.playBossHit) audio.playBossHit(); else audio.playCritical();
+        haptic('jackpot');
         showMissionToast('💥 ボス直撃!! +50,000 (残HP ' + ev.hp + '/' + ev.maxHp + ')', 1.5); dirty = true;
       }
       else if (ev.type === 'boss_defeat') {
-        audio.playMidnightChime(); audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playBossDefeat) audio.playBossDefeat(); else audio.playAltarLit();
+        audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
         haptic('jackpot'); showMascotCheer('👑 ボス撃破!!', 3.2);
         showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆ギア強化選択!!', 2.0, false);
@@ -528,7 +536,8 @@
         dirty = true;
       }
       else if (ev.type === 'moon_art') {
-        audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playMoonArt) audio.playMoonArt(ev.kind); else audio.playAltarLit();
+        audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
         haptic('jackpot');
         var maNames = ['✦ 分身スプリット発動!!', '⏳ クロノス・スロー発動!!', '🧲 月光マグネット発動!!'];
@@ -537,20 +546,24 @@
         dirty = true;
       }
       else if (ev.type === 'cannon_load') {
-        audio.playMagnetHold(); haptic('jackpot');
+        if (audio.playCannonLoad) audio.playCannonLoad(); else audio.playMagnetHold();
+        haptic('jackpot');
         showMascotCheer('🎯 キャノン発射!', 2.2);
         showMissionToast('🎯 月光キャノン装填!! タイミングよくタップ発射!!', 2.6); dirty = true;
       }
       else if (ev.type === 'cannon_fire') {
-        audio.playMagnetRelease(); audio.playLaunch(); haptic('jackpot');
+        if (audio.playCannonFire) audio.playCannonFire(); else audio.playLaunch();
+        haptic('jackpot');
         showMissionToast('💥 キャノン発射!! +25,000', 1.4); dirty = true;
       }
       else if (ev.type === 'hurry_up_start') {
-        audio.playSkillShot(); haptic('bumper');
+        if (audio.playHurryUp) audio.playHurryUp(false); else audio.playSkillShot();
+        haptic('bumper');
         showMissionToast('🔥 HURRY UP! ' + ev.value + '✦ 上部中央を急いで撃て!!', 2.4); dirty = true;
       }
       else if (ev.type === 'hurry_up_hit') {
-        audio.playAltarLit(); audio.playShardShower(true);
+        if (audio.playHurryUp) audio.playHurryUp(true); else audio.playAltarLit();
+        audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
         haptic('jackpot'); showMascotCheer('🔥 一撃GET!!', 2.4);
         showBanner('🔥 HURRY UP! 撃破!! 🔥', '+' + (ev.pts || 100000).toLocaleString() + ' PTS · +' + ev.value + '✦', 1.8, false);
@@ -688,11 +701,12 @@
       var tbLoop = pinball.state.table;
       var chanceOn = !!(tbLoop && tbLoop.chanceTime && tbLoop.chanceTime.active);
       var wizardOn = !!(tbLoop && tbLoop.wizard && tbLoop.wizard.active);
+      var bossOn = !!(tbLoop && tbLoop.boss && tbLoop.boss.active);
       if (tbLoop && tbLoop.treasureShelf && tbLoop.treasureShelf.active && bannerTimer > 0) hideBanner();
-      audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.combo, chanceOn, wizardOn);
+      audio.setState(pinball.state.feverTimer > 0, pinball.state.gameOver, pinball.state.combo, chanceOn, wizardOn, bossOn);
     } else {
       if (!isPaused) pinball.state.time += dt;
-      audio.setState(false, true, 0, false, false);
+      audio.setState(false, true, 0, false, false, false);
     }
 
     var rs = pinball.getRenderState();

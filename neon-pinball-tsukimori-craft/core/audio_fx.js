@@ -16,9 +16,10 @@
     var enabled = false;
     var bgmTimer = null;
     var bgmStep = 0;
-    var trackIdx = 0; // 0: 月光のアリア, 1: 時計職人の夜想曲, 2: 星降る大聖堂のトッカータ
+    var trackIdx = 0; // 0:月光のアリア 1:夜想曲 2:トッカータ 3:黄金ワルツ 4:星屑オルゴール 5:真紅の守護者
     var isFever = false;
     var isChance = false;
+    var isBoss = false;
     var isGameOver = false;
     var comboLv = 0;
     var bgmTempoMs = 235;
@@ -26,7 +27,10 @@
     var TRACK_NAMES = [
       '♪ 月光のアリア — Ave Luna',
       '♪ 時計職人の夜想曲 — Nocturne',
-      '♪ 星降る大聖堂のトッカータ — Toccata'
+      '♪ 星降る大聖堂のトッカータ — Toccata',
+      '♪ 王宮の黄金ワルツ — Royal Waltz',
+      '♪ 星屑のオルゴール — Celestial Music Box',
+      '♪ 真紅の守護者 — Boss Requiem'
     ];
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
@@ -274,32 +278,89 @@
       74, 77, 82, 77, 74, 70,  73, 76, 79, 81, 85, 81
     ];
     var HARP_PAT = [0, 1, 2, 3, 2, 1];
+    // 曲3：『王宮の黄金ワルツ — Royal Waltz』（ト長調 華やかな3拍子宮廷舞曲）
+    var WAL_CHORDS = [
+      [55, 59, 62, 67], [50, 57, 62, 66], [48, 55, 60, 64], [50, 57, 60, 66],
+      [55, 59, 62, 67], [52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66]
+    ];
+    var WAL_NOTES = {
+      0: [79, 2], 2: [83, 2], 4: [86, 2], 6: [81, 3], 9: [78, 3],
+      12: [76, 2], 14: [79, 2], 16: [84, 2], 18: [81, 4], 22: [78, 2],
+      24: [79, 2], 26: [83, 2], 28: [86, 2], 30: [88, 3], 33: [83, 3],
+      36: [84, 2], 38: [81, 2], 40: [79, 2], 42: [78, 4], 46: [81, 2]
+    };
+    // 曲4：『星屑のオルゴール — Celestial Music Box』（変ホ長調 透明感チェレスタ幻想曲）
+    var BOX_CHORDS = [
+      [51, 58, 63, 67], [48, 55, 60, 63], [44, 51, 56, 60], [46, 53, 58, 62],
+      [51, 58, 63, 67], [43, 50, 55, 58], [44, 51, 56, 60], [46, 53, 58, 62]
+    ];
+    var BOX_MEL = [
+      87, 82, 79, 82, 87, 91,  84, 79, 75, 79, 84, 87,
+      80, 75, 72, 75, 80, 84,  82, 77, 74, 77, 82, 86,
+      87, 91, 94, 91, 87, 82,  86, 82, 79, 82, 86, 91,
+      84, 80, 75, 80, 84, 87,  82, 77, 74, 77, 82, 86
+    ];
+    // 曲5：『真紅の守護者 — Boss Requiem』（ホ短調 緊迫パイプオルガン＆ティンパニ連打）
+    var BOSS_CHORDS = [
+      [40, 47, 52, 55], [40, 47, 52, 55], [48, 52, 55, 60], [47, 51, 54, 59],
+      [45, 52, 57, 60], [43, 50, 55, 59], [48, 52, 55, 60], [47, 51, 54, 59]
+    ];
+    var BOSS_OST = [
+      64, 67, 71, 67, 76, 71,  64, 67, 71, 74, 71, 67,
+      72, 76, 79, 76, 72, 67,  71, 75, 78, 75, 71, 66,
+      69, 72, 76, 72, 81, 76,  67, 71, 74, 71, 79, 74,
+      72, 76, 79, 84, 79, 76,  71, 75, 78, 83, 78, 75
+    ];
+
+    function activeTrackIdx() { return isBoss ? 5 : trackIdx; }
 
     function getBaseTempo() {
-      var base = trackIdx === 2 ? 158 : (trackIdx === 1 ? 225 : 235);
+      var ti = activeTrackIdx();
+      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 4 ? 210 : (ti === 1 ? 225 : 235))));
       return isChance ? Math.round(base * 0.84) : (isFever ? Math.round(base * 0.89) : base);
     }
 
     function tickBgm() {
       if (!enabled || !ctx || ctx.state !== 'running' || isGameOver) return;
+      var ti = activeTrackIdx();
       var step = bgmStep % 48;
       var bar = Math.floor(step / 6);
       var beat = step % 6;
       bgmStep++;
-      var tr = isFever ? 2 : 0;
+      var tr = (isFever && ti !== 5) ? 2 : 0;
       var stepSec = bgmTempoMs / 1000.0;
-      var chords = trackIdx === 2 ? TOC_CHORDS : (trackIdx === 1 ? NOC_CHORDS : AVE_CHORDS);
+      var chords = ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS))));
       var ch = chords[bar];
 
       if (beat === 0) {
         var barDur = stepSec * 6.35;
-        playStringNote(ch[0] - 12 + tr, barDur, isFever ? 0.046 : 0.035);
-        playStringNote(ch[1] + tr, barDur, trackIdx === 2 ? 0.026 : 0.020);
-        playStringNote(ch[2] + tr, barDur, trackIdx === 2 ? 0.026 : 0.020);
+        playStringNote(ch[0] - 12 + tr, barDur, ti === 5 ? 0.052 : (isFever ? 0.046 : 0.035));
+        playStringNote(ch[1] + tr, barDur, (ti === 2 || ti === 5) ? 0.028 : 0.020);
+        playStringNote(ch[2] + tr, barDur, (ti === 2 || ti === 5) ? 0.028 : 0.020);
         playStringNote(ch[3] + tr, barDur, 0.019);
       }
 
-      if (trackIdx === 2) {
+      if (ti === 5) {
+        // 真紅の守護者：緊迫ボスオーケストラ（弦楽オステイナート＋ティンパニ轟音＋パイプオルガン）
+        var bNote = BOSS_OST[step];
+        playHarp(bNote, stepSec * 1.9, 0.030);
+        if (beat === 0 || beat === 3) {
+          playCantabile(bNote + 12, stepSec * 2.6, 0.034);
+          tone(midiHz(ch[0] - 12), 0.16, 'triangle', 0.068, midiHz(ch[0] - 12) * 0.82); // ティンパニ連打
+        }
+      } else if (ti === 4) {
+        // 星屑のオルゴール：透明な高音ベル＆チェレスタ結晶音
+        var mB = BOX_MEL[step] + tr;
+        tone(midiHz(mB), stepSec * 3.2, 'sine', 0.028, midiHz(mB) * 1.002);
+        tone(midiHz(mB + 12), stepSec * 1.4, 'triangle', 0.012);
+        if (beat === 0) playHarp(ch[0] + 12 + tr, stepSec * 4.5, 0.024);
+      } else if (ti === 3) {
+        // 王宮の黄金ワルツ：ズン・チャッ・チャッの優雅な3拍子＋華麗なバイオリン
+        if (beat === 0) playHarp(ch[0] + tr, stepSec * 3.0, 0.036);
+        else if (beat === 2 || beat === 4) { playHarp(ch[2] + tr, stepSec * 1.8, 0.022); playHarp(ch[3] + tr, stepSec * 1.8, 0.018); }
+        var wNote = WAL_NOTES[step];
+        if (wNote) playCantabile(wNote[0] + tr, stepSec * (wNote[1] * 1.08), isFever ? 0.036 : 0.030);
+      } else if (ti === 2) {
         // バッハ調オルガン・フーガ疾走！
         var fNote = TOC_FUGUE[step] + tr;
         playHarp(fNote, stepSec * 2.2, 0.026);
@@ -307,13 +368,13 @@
       } else {
         var hMidi = ch[HARP_PAT[beat]] + (beat === 3 ? 12 : 0) + tr;
         playHarp(hMidi, stepSec * 4.2, beat === 0 ? 0.034 : 0.022);
-        var map = trackIdx === 1 ? NOC_NOTES : AVE_NOTES;
+        var map = ti === 1 ? NOC_NOTES : AVE_NOTES;
         var note = map[step];
         if (note) {
           var mDur = stepSec * (note[1] * 1.05);
-          if (trackIdx === 1) {
+          if (ti === 1) {
             playHarp(note[0] + tr, mDur * 1.4, 0.036);
-            playCantabile(note[0] - 12 + tr, mDur, 0.022); // チェロ独奏が寄り添う
+            playCantabile(note[0] - 12 + tr, mDur, 0.022);
           } else {
             playCantabile(note[0] + tr, mDur, isFever ? 0.034 : 0.028);
           }
@@ -341,20 +402,21 @@
         setTempoMs(getBaseTempo());
         return TRACK_NAMES[trackIdx];
       },
-      getTrackName: function () { return TRACK_NAMES[trackIdx]; },
+      getTrackName: function () { return TRACK_NAMES[activeTrackIdx()]; },
       setBallSpeed: function (spd) {
         if (!enabled || !ctx || !rollGain || !rollFilter || isGameOver) return;
         var v = Math.min(1, Math.max(0, (spd || 0) / 42.0));
         rollGain.gain.setTargetAtTime(v > 0.08 ? v * 0.026 : 0.0001, ctx.currentTime, 0.06);
         rollFilter.frequency.setTargetAtTime(240 + v * 520, ctx.currentTime, 0.06);
       },
-      setState: function (fever, gameOver, combo, chanceActive, wizardActive) {
+      setState: function (fever, gameOver, combo, chanceActive, wizardActive, bossActive) {
         isFever = !!fever || !!wizardActive;
         isChance = !!chanceActive;
+        isBoss = !!bossActive;
         isGameOver = !!gameOver;
         comboLv = (combo || 0) + (wizardActive ? 6 : 0);
         var baseT = getBaseTempo();
-        setTempoMs(wizardActive ? Math.max(150, Math.round(baseT * 0.86)) : baseT);
+        setTempoMs(wizardActive ? Math.max(124, Math.round(baseT * 0.88)) : baseT);
       },
       playFlipper: function (charged) {
         playSolenoid(charged ? 118 : 88, charged ? 0.16 : 0.12);
@@ -488,6 +550,73 @@
       },
       playThemeShift: function () {
         [392, 523.25, 659.25, 783.99].forEach(function (f, i) { tone(f, 0.25, 'sine', 0.055, f * 1.01, i * 0.06); });
+      },
+      // ★v15.0 新アクション専用・豪華効果音一式（城門・ボス・キャノン・HURRY UP!・ムーンアーツ・ギア・UI）
+      playGateHit: function () {
+        playSolenoid(72, 0.18);
+        tone(220, 0.18, 'sawtooth', 0.075, 96);
+        tone(880, 0.14, 'triangle', 0.055, 640, 0.015);
+      },
+      playGateBreak: function () {
+        playHat(0.08);
+        tone(110, 0.48, 'sawtooth', 0.10, 38);
+        tone(293.66, 0.55, 'triangle', 0.075, 220, 0.03);
+        [587.33, 880, 1174.66, 1760].forEach(function (f, i) { tone(f, 0.34, 'sine', 0.055, f * 0.98, 0.05 + i * 0.04); });
+      },
+      playBossHit: function () {
+        playSolenoid(128, 0.16);
+        tone(310, 0.14, 'sawtooth', 0.08, 120);
+        tone(1320, 0.16, 'triangle', 0.062, 1980, 0.01);
+        tone(1760, 0.10, 'sine', 0.045, 2349, 0.03);
+      },
+      playBossDefeat: function () {
+        tone(140, 0.65, 'sawtooth', 0.095, 36);
+        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach(function (f, i) {
+          tone(f, 0.42, i % 2 ? 'triangle' : 'sine', 0.072, f * 1.01, 0.12 + i * 0.065);
+        });
+      },
+      playCannonLoad: function () {
+        playSolenoid(96, 0.14);
+        tone(220, 0.34, 'triangle', 0.062, 880);
+        tone(440, 0.34, 'sine', 0.045, 1320, 0.04);
+      },
+      playCannonFire: function () {
+        playHat(0.09);
+        tone(150, 0.36, 'sawtooth', 0.11, 38);
+        tone(680, 0.24, 'triangle', 0.075, 1840, 0.01);
+      },
+      playHurryUp: function (hit) {
+        if (hit) {
+          [659.25, 880, 1046.5, 1318.5, 1567.98, 2093.0].forEach(function (f, i) {
+            tone(f, 0.32, 'triangle', 0.074, f * 1.02, i * 0.042);
+          });
+        } else {
+          tone(987.77, 0.09, 'square', 0.045, 1174.66);
+          tone(1318.5, 0.12, 'square', 0.048, 1567.98, 0.10);
+        }
+      },
+      playMoonArt: function (kind) {
+        if (kind === 1) {
+          // クロノス・スロー：時間減速ワープ音
+          tone(460, 0.55, 'sine', 0.085, 88);
+          tone(920, 0.45, 'triangle', 0.055, 180, 0.04);
+        } else if (kind === 2) {
+          // 月光マグネット：磁力展開ハミング
+          tone(196, 0.42, 'sawtooth', 0.06, 587.33);
+          tone(392, 0.42, 'sine', 0.05, 1174.66, 0.04);
+        } else {
+          // 分身スプリット：クリスタル二重和音
+          [783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach(function (f, i) {
+            tone(f, 0.22, 'sine', 0.06, f * 1.04, i * 0.032);
+          });
+        }
+      },
+      playGearPick: function () {
+        [698.46, 880, 1046.5, 1396.91].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.062, f * 1.03, i * 0.036); });
+      },
+      playUiClick: function () {
+        tone(1480, 0.028, 'triangle', 0.042, 920);
+        tone(740, 0.032, 'sine', 0.026, 620, 0.01);
       },
       playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
     };
