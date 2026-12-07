@@ -299,7 +299,7 @@
     }
 
     function setThemePalettes(pals) {
-      if (Array.isArray(pals) && pals.length) activePalettes = pals;
+      activePalettes = (Array.isArray(pals) && pals.length) ? pals : THEME_PALETTES;
     }
 
     function setTableShader(tableChunk) {

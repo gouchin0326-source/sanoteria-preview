@@ -30,7 +30,8 @@
       '♪ 星降る大聖堂のトッカータ — Toccata',
       '♪ 王宮の黄金ワルツ — Royal Waltz',
       '♪ 星屑のオルゴール — Celestial Music Box',
-      '♪ 真紅の守護者 — Boss Requiem'
+      '♪ 真紅の守護者 — Boss Requiem',
+      '♪ 深海のノーチラス — Abyssal Nocturne'
     ];
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
@@ -312,11 +313,23 @@
       72, 76, 79, 84, 79, 76,  71, 75, 78, 83, 78, 75
     ];
 
+    // 曲6：『深海のノーチラス — Abyssal Nocturne』（ドビュッシー調・深海全音音階ハープ＆低音チェロ）
+    var ABYSS_CHORDS = [
+      [48, 54, 58, 62], [46, 52, 56, 60], [44, 50, 54, 58], [46, 52, 56, 62],
+      [48, 54, 58, 64], [43, 49, 53, 59], [44, 50, 56, 60], [46, 52, 58, 62]
+    ];
+    var ABYSS_MEL = [
+      74, 78, 82, 78, 76, 72,  74, 76, 80, 76, 74, 70,
+      72, 76, 80, 84, 80, 76,  74, 78, 82, 86, 82, 78,
+      76, 80, 84, 80, 78, 74,  72, 76, 78, 76, 72, 68,
+      70, 74, 78, 82, 78, 74,  76, 80, 84, 88, 84, 80
+    ];
+
     function activeTrackIdx() { return isBoss ? 5 : trackIdx; }
 
     function getBaseTempo() {
       var ti = activeTrackIdx();
-      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 4 ? 210 : (ti === 1 ? 225 : 235))));
+      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 4 ? 210 : (ti === 6 ? 218 : (ti === 1 ? 225 : 235)))));
       return isChance ? Math.round(base * 0.84) : (isFever ? Math.round(base * 0.89) : base);
     }
 
@@ -329,7 +342,7 @@
       bgmStep++;
       var tr = (isFever && ti !== 5) ? 2 : 0;
       var stepSec = bgmTempoMs / 1000.0;
-      var chords = ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS))));
+      var chords = ti === 6 ? ABYSS_CHORDS : (ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS)))));
       var ch = chords[bar];
 
       if (beat === 0) {
@@ -340,7 +353,12 @@
         playStringNote(ch[3] + tr, barDur, 0.019);
       }
 
-      if (ti === 5) {
+      if (ti === 6) {
+        // 深海のノーチラス：幻想的な深海ハープ＆チェロ残響
+        var aNote = ABYSS_MEL[step] + tr;
+        playHarp(aNote, stepSec * 4.0, beat === 0 ? 0.034 : 0.022);
+        if (beat === 0 || beat === 3) playCantabile(aNote - 24, stepSec * 3.4, 0.026);
+      } else if (ti === 5) {
         // 真紅の守護者：緊迫ボスオーケストラ（弦楽オステイナート＋ティンパニ轟音＋パイプオルガン）
         var bNote = BOSS_OST[step];
         playHarp(bNote, stepSec * 1.9, 0.030);
@@ -396,6 +414,11 @@
       enable: function () { enabled = true; ensure(); setTempoMs(getBaseTempo()); startBgm(); },
       disable: function () { enabled = false; stopBgm(); if (rollGain && ctx) rollGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05); },
       isEnabled: function () { return enabled; },
+      setTrack: function (idx) {
+        trackIdx = ((idx | 0) % TRACK_NAMES.length + TRACK_NAMES.length) % TRACK_NAMES.length;
+        bgmStep = 0; setTempoMs(getBaseTempo());
+        return TRACK_NAMES[trackIdx];
+      },
       cycleTrack: function () {
         trackIdx = (trackIdx + 1) % TRACK_NAMES.length;
         bgmStep = 0;
@@ -617,6 +640,15 @@
       playUiClick: function () {
         tone(1480, 0.028, 'triangle', 0.042, 920);
         tone(740, 0.032, 'sine', 0.026, 620, 0.01);
+      },
+      // ★2号台『アビス・ノーチラス』専用SE：深海ソナーPING＆水圧泡ジェット
+      playSonarPing: function () {
+        tone(1318.5, 0.55, 'sine', 0.085, 1308.0);
+        tone(2637.0, 0.28, 'sine', 0.035, 2616.0, 0.02);
+      },
+      playHydroLift: function () {
+        tone(240, 0.34, 'triangle', 0.075, 1180);
+        tone(480, 0.28, 'sine', 0.055, 1760, 0.04);
       },
       playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
     };
