@@ -31,7 +31,8 @@
       '♪ 王宮の黄金ワルツ — Royal Waltz',
       '♪ 星屑のオルゴール — Celestial Music Box',
       '♪ 真紅の守護者 — Boss Requiem',
-      '♪ 深海のノーチラス — Abyssal Nocturne'
+      '♪ 深海のノーチラス — Abyssal Nocturne',
+      '♪ 夜桜の雅 — Sakura Koto Elegy'
     ];
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
@@ -325,11 +326,23 @@
       70, 74, 78, 82, 78, 74,  76, 80, 84, 88, 84, 80
     ];
 
+    // 曲7：『夜桜の雅 — Sakura Koto Elegy』（日本都節音階・琴ハープ＆尺八風独奏）
+    var SAKURA_CHORDS = [
+      [45, 52, 53, 57], [41, 48, 52, 57], [40, 47, 52, 53], [45, 52, 57, 60],
+      [45, 52, 53, 57], [48, 52, 57, 60], [40, 47, 52, 53], [45, 52, 57, 64]
+    ];
+    var SAKURA_MEL = [
+      69, 76, 77, 76, 71, 69,  76, 77, 81, 77, 76, 71,
+      77, 76, 71, 69, 71, 76,  81, 83, 81, 77, 76, 71,
+      69, 71, 76, 77, 81, 83,  88, 83, 81, 77, 76, 71,
+      77, 76, 71, 69, 64, 69,  76, 81, 77, 76, 71, 69
+    ];
+
     function activeTrackIdx() { return isBoss ? 5 : trackIdx; }
 
     function getBaseTempo() {
       var ti = activeTrackIdx();
-      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 4 ? 210 : (ti === 6 ? 218 : (ti === 1 ? 225 : 235)))));
+      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 7 ? 196 : (ti === 4 ? 210 : (ti === 6 ? 218 : (ti === 1 ? 225 : 235))))));
       return isChance ? Math.round(base * 0.84) : (isFever ? Math.round(base * 0.89) : base);
     }
 
@@ -342,7 +355,7 @@
       bgmStep++;
       var tr = (isFever && ti !== 5) ? 2 : 0;
       var stepSec = bgmTempoMs / 1000.0;
-      var chords = ti === 6 ? ABYSS_CHORDS : (ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS)))));
+      var chords = ti === 7 ? SAKURA_CHORDS : (ti === 6 ? ABYSS_CHORDS : (ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS))))));
       var ch = chords[bar];
 
       if (beat === 0) {
@@ -353,7 +366,15 @@
         playStringNote(ch[3] + tr, barDur, 0.019);
       }
 
-      if (ti === 6) {
+      if (ti === 7) {
+        // 夜桜の雅：都節音階の琴ハープ＆和太鼓アクセント
+        var sNote = SAKURA_MEL[step] + tr;
+        playHarp(sNote, stepSec * 3.4, beat === 0 ? 0.038 : 0.025);
+        if (beat === 0) {
+          playCantabile(sNote - 12, stepSec * 3.6, 0.026);
+          tone(92, 0.14, 'triangle', 0.055, 58); // 雅な和太鼓アクセント
+        }
+      } else if (ti === 6) {
         // 深海のノーチラス：幻想的な深海ハープ＆チェロ残響
         var aNote = ABYSS_MEL[step] + tr;
         playHarp(aNote, stepSec * 4.0, beat === 0 ? 0.034 : 0.022);
@@ -649,6 +670,17 @@
       playHydroLift: function () {
         tone(240, 0.34, 'triangle', 0.075, 1180);
         tone(480, 0.28, 'sine', 0.055, 1760, 0.04);
+      },
+      // ★3号台『夜桜からくり城』専用SE：大太鼓轟音＆どんでん返し拍子木
+      playTaikoDrum: function () {
+        tone(118, 0.42, 'triangle', 0.12, 42);
+        tone(176, 0.24, 'sine', 0.075, 68, 0.01);
+        playHat(0.05);
+      },
+      playKarakuriFlip: function () {
+        tone(1680, 0.045, 'square', 0.055, 1240);
+        tone(1980, 0.055, 'triangle', 0.062, 1480, 0.065);
+        tone(380, 0.26, 'sine', 0.055, 1320, 0.09);
       },
       playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
     };

@@ -60,7 +60,8 @@
   var CAM_NAMES = ['全体固定', 'ダイナミック追従', 'ローアングル迫力'];
   var TABLE_LIST = [
     { id: 'clockwork_workshop', label: '1号台 月時計の工房', mod: window.TsukimoriTableClockwork, shader: window.TsukimoriShaderClockwork, pf: './assets/playfield_art.webp', bb: './assets/backbox_art.webp', track: 0 },
-    { id: 'abyss_nautilus', label: '2号台 深海潜水艦 アビス・ノーチラス', mod: window.TsukimoriTableAbyss, shader: window.TsukimoriShaderAbyss, pf: './assets/abyss_playfield.webp', bb: './assets/abyss_backbox.webp', track: 6 }
+    { id: 'abyss_nautilus', label: '2号台 深海潜水艦 アビス・ノーチラス', mod: window.TsukimoriTableAbyss, shader: window.TsukimoriShaderAbyss, pf: './assets/abyss_playfield.webp', bb: './assets/abyss_backbox.webp', track: 6 },
+    { id: 'sakura_castle', label: '3号台 夜桜からくり城 月影天守', mod: window.TsukimoriTableSakura, shader: window.TsukimoriShaderSakura, pf: './assets/sakura_playfield.webp', bb: './assets/sakura_backbox.webp', track: 7 }
   ];
   function showMissionToast(msg, dur) {
     if (!missionToast) return;
@@ -642,6 +643,19 @@
         if (audio.playHydroLift) audio.playHydroLift();
         haptic('bumper'); showMascotCheer('🌊 水圧リフト!!', 1.8);
         showMissionToast('🌊 深海水圧リフト急上昇!! +85✦', 1.8); dirty = true;
+      }
+      else if (ev.type === 'donden_warp') {
+        if (audio.playKarakuriFlip) audio.playKarakuriFlip();
+        haptic('jackpot'); showMascotCheer('🌸 どんでん返し!!', 2.0);
+        showMissionToast('🌸 隠し通路ワープ奇襲!! +28,000', 2.0); dirty = true;
+      }
+      else if (ev.type === 'shuriken_spin') {
+        audio.playSpinner(); haptic('bumper');
+        showMissionToast('🌀 金箔手裏剣スピン!! COMBO +2', 1.4); dirty = true;
+      }
+      else if (ev.type === 'taiko_hit') {
+        if (audio.playTaikoDrum) audio.playTaikoDrum();
+        haptic('heavy');
       }
       else if (ev.type === 'ball_lost') {
         audio.playBallLost(); dirty = true;
