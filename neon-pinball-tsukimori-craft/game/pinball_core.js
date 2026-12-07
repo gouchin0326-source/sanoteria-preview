@@ -103,6 +103,8 @@
       idleSec: 0,
       gameOver: false,
       ballSkin: 0,
+      ballSpeedMode: 0, // 0:通常 / 1:ハイスピード（早送りではなく玉の物理速度UP）
+      sideKickbacks: { left: { lit: true, flash: 0 }, right: { lit: true, flash: 0 } },
       balls: [],
       bumpers: bumpers,
       slingshots: slingshots,
@@ -197,7 +199,8 @@
           }
           if (Math.abs(f.angVel) > 4.0) {
             var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0 && (ball.perfectCd || 0) <= 0;
-            var boost = isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50);
+            var spdKick = state.ballSpeedMode === 1 ? 1.24 : 1.0;
+            var boost = (isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50)) * spdKick;
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
             var vt = relVx * (-nz) + relVz * nx;
@@ -222,7 +225,7 @@
 
     function launchPlunger(power, events) {
       var launched = false;
-      var spd = 46.0 + clamp(power, 0.25, 1.0) * 16.0;
+      var spd = (46.0 + clamp(power, 0.25, 1.0) * 16.0) * (state.ballSpeedMode === 1 ? 1.18 : 1.0);
       for (var i = 0; i < state.balls.length; i++) {
         var b = state.balls[i];
         if (b.inLane && b.z > 12.0) {
@@ -323,6 +326,8 @@
       for (var s = 0; s < slingshots.length; s++) slingshots[s].flash = 0;
       savePost.maxShield = 3;
       savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 0; savePost.active = true;
+      state.sideKickbacks.left.lit = true; state.sideKickbacks.left.flash = 0;
+      state.sideKickbacks.right.lit = true; state.sideKickbacks.right.flash = 0;
       if (tableInst && tableInst.reset) tableInst.reset();
       spawnBallInLane();
     }
@@ -409,12 +414,18 @@
       if (input.launchPulse) launchPlunger(0.92, events);
       if (input.nudgeX) nudge(input.nudgeX, events);
 
-      var subDt = simDt / SUBSTEPS;
-      var flipSpeed = 25.0;
+      state.sideKickbacks.left.flash = Math.max(0, state.sideKickbacks.left.flash - rawDt * 3.2);
+      state.sideKickbacks.right.flash = Math.max(0, state.sideKickbacks.right.flash - rawDt * 3.2);
+      var isHighSpeed = state.ballSpeedMode === 1;
+      var nSub = isHighSpeed ? 12 : SUBSTEPS;
+      var subDt = simDt / nSub;
+      var flipSpeed = isHighSpeed ? 30.0 : 25.0;
+      var maxSpd = isHighSpeed ? 82.0 : MAX_SPEED;
+      var kickSpeedMul = isHighSpeed ? 1.24 : 1.0;
       var fList = [flippers.left, flippers.right, flippers.upper];
       var tableHoldingPlayfield = !!(tableInst && tableInst.isHoldingPlayfield && tableInst.isHoldingPlayfield());
 
-      for (var stepIdx = 0; stepIdx < SUBSTEPS; stepIdx++) {
+      for (var stepIdx = 0; stepIdx < nSub; stepIdx++) {
         for (var fi = 0; fi < fList.length; fi++) {
           var fl = fList[fi];
           var targetA = fl.pressed ? fl.active : fl.rest;
@@ -433,9 +444,9 @@
             if (tableInst.onBallSubstep(b, subDt, events)) continue;
           }
 
-          // 重力＋顔微細傾き
+          // 重力＋顔微細傾き（ハイスピード時は玉の物理落下・反発速度を高速化、早送りではない）
           b.vx += state.gravTilt * 11.0 * subDt;
-          var gravMul = (state.element === 3 ? 0.85 : 1.0) * (state.gears && state.gears.chrono_sniper ? 0.88 : 1.0);
+          var gravMul = (state.element === 3 ? 0.85 : 1.0) * (state.gears && state.gears.chrono_sniper ? 0.88 : 1.0) * (isHighSpeed ? 1.35 : 1.0);
           b.vz += GRAV_Z * gravMul * subDt;
           if (state.magnetArtTimer > 0 && !b.inLane && b.z > 9.5 && b.vz > 0) {
             b.vz -= 62.0 * subDt;
@@ -448,7 +459,7 @@
             b.spin *= Math.max(0, 1.0 - 1.35 * subDt);
           }
           var spd = Math.hypot(b.vx, b.vz);
-          if (spd > MAX_SPEED) { var sc = MAX_SPEED / spd; b.vx *= sc; b.vz *= sc; }
+          if (spd > maxSpd) { var sc = maxSpd / spd; b.vx *= sc; b.vz *= sc; }
           b.x += b.vx * subDt;
           b.z += b.vz * subDt;
 
@@ -462,6 +473,21 @@
             if (b.x < WALL_L + BALL_R) { b.x = WALL_L + BALL_R; b.vx = Math.abs(b.vx) * 0.72; }
             if (b.z > -19.5 && b.x > LANE_X - BALL_R) { b.x = LANE_X - BALL_R; b.vx = -Math.abs(b.vx) * 0.72; }
             if (b.x > WALL_R - BALL_R) { b.x = WALL_R - BALL_R; b.vx = -Math.abs(b.vx) * 0.72; }
+
+            // ★[C09/F-13] 全台共通・左右サイドアウトレーン1回限定キックバック救済（実機ピンボール標準仕様：z 11.6〜15.2）
+            if (state.idleSec < 4.5 && b.z > 11.6 && b.z < 15.2 && b.vz > 0) {
+              if (state.sideKickbacks.left.lit && b.x < -9.55) {
+                b.vz = -52.0 * kickSpeedMul; b.vx = 4.2;
+                state.sideKickbacks.left.lit = false; state.sideKickbacks.left.flash = 1.0;
+                state.camShake = Math.max(state.camShake, 0.34);
+                events.push({ type: 'side_kickback', side: 'left', x: b.x, z: b.z, pts: addScore(800) });
+              } else if (state.sideKickbacks.right.lit && b.x > 7.75 && b.x < LANE_X) {
+                b.vz = -52.0 * kickSpeedMul; b.vx = -4.2;
+                state.sideKickbacks.right.lit = false; state.sideKickbacks.right.flash = 1.0;
+                state.camShake = Math.max(state.camShake, 0.34);
+                events.push({ type: 'side_kickback', side: 'right', x: b.x, z: b.z, pts: addScore(800) });
+              }
+            }
           }
           // 上部アーチ
           if (b.z < -20.5) {
@@ -484,7 +510,7 @@
             if (dist < minD && dist > 1e-5) {
               var nx = dx / dist, nz = dz / dist;
               b.x = bp.x + nx * minD; b.z = bp.z + nz * minD;
-              var kick = Math.max(21.0, Math.hypot(b.vx, b.vz) * 1.08);
+              var kick = Math.max(21.0 * kickSpeedMul, Math.hypot(b.vx, b.vz) * (isHighSpeed ? 1.14 : 1.08));
               var jit = (rand() - 0.5) * 0.28;
               var jx = nx - nz * jit, jz = nz + nx * jit;
               var jl = Math.hypot(jx, jz) || 1;
@@ -514,8 +540,8 @@
             if (distP < minP && distP > 1e-5) {
               var nxP = dxP / distP, nzP = dzP / distP;
               b.x = savePost.x + nxP * minP; b.z = savePost.z + nzP * minP;
-              b.vx = nxP * 15.0 + (rand() - 0.5) * 4.0;
-              b.vz = -Math.max(27.5, Math.abs(b.vz) * 1.18);
+              b.vx = nxP * 15.0 * kickSpeedMul + (rand() - 0.5) * 4.0;
+              b.vz = -Math.max(27.5 * kickSpeedMul, Math.abs(b.vz) * 1.18);
               savePost.flash = 1.0;
               if (state.feverTimer <= 0 && state.ballSaveTimer <= 0 && savePost.shield > 0) {
                 savePost.shield--;
@@ -529,7 +555,7 @@
           // スリングショット＆インレーンガイド＆3連フリッパー
           for (var sl = 0; sl < slingshots.length; sl++) {
             var sg = slingshots[sl];
-            if (collideSegment(b, sg.ax, sg.az, sg.bx, sg.bz, 0.82, 18.5)) {
+            if (collideSegment(b, sg.ax, sg.az, sg.bx, sg.bz, 0.82, 18.5 * kickSpeedMul)) {
               sg.flash = 1.0; state.combo++; state.comboTimer = 2.6; state.camShake = Math.max(state.camShake, 0.22);
               events.push({ type: 'slingshot', x: (sg.ax + sg.bx) * 0.5, z: (sg.az + sg.bz) * 0.5, pts: addScore(400) });
             }
@@ -601,6 +627,8 @@
                 state.gameOver = true;
                 events.push({ type: 'game_over', score: state.score });
               } else {
+                state.sideKickbacks.left.lit = true;
+                state.sideKickbacks.right.lit = true;
                 spawnBallInLane();
                 events.push({ type: 'ball_lost', ballsLeft: state.ballsLeft });
               }
@@ -654,6 +682,8 @@
         portalA: { x: 6.4, z: -19.2, r: 1.2, flash: 0 },
         spinner: tRender.spinner || { x: -8.6, z: -1.8, vel: 0, flash: 0 },
         savePost: savePost,
+        sideKickbacks: state.sideKickbacks,
+        ballSpeedMode: state.ballSpeedMode,
         flippers: flippers,
         table: state.table,
         chanceZoom: tRender.chanceZoom || 0,
@@ -759,6 +789,11 @@
       return true;
     }
 
+    function setBallSpeedMode(mode) {
+      state.ballSpeedMode = mode ? 1 : 0;
+      return state.ballSpeedMode;
+    }
+
     resetGame();
 
     return {
@@ -771,6 +806,7 @@
       nudge: nudge,
       grantExtraBall: grantExtraBall,
       setBallSkin: setBallSkin,
+      setBallSpeedMode: setBallSpeedMode,
       setElement: setElement,
       addGearMod: addGearMod,
       addArtsCharge: addArtsCharge,

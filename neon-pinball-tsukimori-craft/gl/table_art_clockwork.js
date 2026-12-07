@@ -267,6 +267,37 @@
       }
     }
 
+    // ★[C09/F-13] 左右サイドアウトレーン1回限定キックバック救済LED（点灯中は金＋シアンで発光）
+    if (rs.sideKickbacks) {
+      var skL = rs.sideKickbacks.left, skR = rs.sideKickbacks.right;
+      var skPts = [
+        { sk: skL, x: -10.55, z: 12.8 },
+        { sk: skR, x:   8.75, z: 12.8 }
+      ];
+      for (var ski = 0; ski < 2; ski++) {
+        var skItem = skPts[ski];
+        if (!skItem.sk) continue;
+        var sp = projFn(skItem.x, 0.45, skItem.z);
+        if (!sp) continue;
+        var lit = skItem.sk.lit;
+        var fls = skItem.sk.flash || 0;
+        var rr = Math.max(7, sp.s * 0.62);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, rr * (1 + fls * 0.6), 0, Math.PI * 2);
+        ctx.fillStyle = lit ? ('rgba(80, 238, 255, ' + (0.28 + 0.22 * Math.sin(nowT * 6.0) + fls * 0.4).toFixed(2) + ')') : (fls > 0.05 ? 'rgba(255, 224, 102, 0.55)' : 'rgba(255,255,255,0.06)');
+        ctx.fill();
+        ctx.lineWidth = lit ? 1.8 : 1.0;
+        ctx.strokeStyle = lit ? '#ffe680' : 'rgba(255,255,255,0.18)';
+        ctx.stroke();
+        if (lit || fls > 0.05) {
+          ctx.fillStyle = '#fff9d6';
+          ctx.font = '900 ' + Math.max(9, Math.round(rr * 1.15)) + 'px system-ui, sans-serif';
+          ctx.fillText('▲', sp.x, sp.y + 0.5);
+        }
+        ctx.restore();
+      }
+    }
+
     // ★v11.0 城門装甲・3D守護者ボス・月光キャノン照準・HURRY UP!ビーコン描画
     drawActionGimmicks(ctx, tb, projFn, nowT, w);
 

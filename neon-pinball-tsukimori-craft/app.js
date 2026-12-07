@@ -38,6 +38,7 @@
   var missionToast = document.getElementById('missionToast');
   var setTableSwitch = document.getElementById('setTableSwitch');
   var setGameMode = document.getElementById('setGameMode');
+  var setBallSpeed = document.getElementById('setBallSpeed');
   var setCamMode = document.getElementById('setCamMode');
   var setMoonArt = document.getElementById('setMoonArt');
   var setBallSkin = document.getElementById('setBallSkin');
@@ -147,6 +148,7 @@
   var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, daily: { dateKey: '', done: {}, stamps: 0 }, hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0 }, items: {}, settings: { sound: true, haptics: true, oneHandMode: false, ecoQuality: false, lang: 'ja' } };
   if (!saveData.settings) saveData.settings = {};
   var lang = saveData.settings.lang === 'en' ? 'en' : 'ja';
+  var ballSpeedMode = saveData.settings.ballSpeed ? 1 : 0;
   var tracker = regMod ? regMod.createSessionTracker(TABLE_ID, saveData) : null;
 
   var pinball = null;
@@ -270,6 +272,7 @@
     if (setQuality) setQuality.textContent = (isEn ? 'Quality: ' : '画質：') + (s.ecoQuality ? (isEn ? '🔋 Eco Fast' : '🔋 軽量エコ（省電力）') : (isEn ? '✨ Ultra PBR' : '✨ 最高品質'));
     if (setTableSwitch) setTableSwitch.textContent = '🏛 ' + (isEn ? 'Table: ' + curT.enLabel + ' ⇄' : 'プレイ台：' + curT.label + ' ⇄ 切替');
     if (setGameMode) setGameMode.textContent = (isEn ? 'Mode: ' + MODE_NAMES_EN[gameMode] : 'モード：' + MODE_NAMES[gameMode]);
+    if (setBallSpeed) setBallSpeed.textContent = (isEn ? 'Ball Speed: ' : '玉の速さ：') + (ballSpeedMode === 1 ? (isEn ? '⚡ High Speed' : '⚡ ハイスピード') : (isEn ? '⚪ Normal' : '⚪ 通常'));
     if (setCamMode) setCamMode.textContent = (isEn ? 'Camera: ' : 'カメラ視点：') + CAM_NAMES[camMode];
     if (setMoonArt && regMod && regMod.MOON_ARTS) {
       var ma = regMod.MOON_ARTS[selectedArtIdx] || regMod.MOON_ARTS[0];
@@ -315,7 +318,7 @@
     var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
     var stars = tracker ? tracker.getSummary().stars : 0;
     scoreVal.textContent = pts.toLocaleString();
-    var modeTag = gameMode === 1 ? ('⏱ ' + Math.ceil(blitzTimer) + 's · ') : (gameMode === 2 ? '⚔ BOSS · ' : '');
+    var modeTag = (ballSpeedMode === 1 ? '⚡FAST · ' : '') + (gameMode === 1 ? ('⏱ ' + Math.ceil(blitzTimer) + 's · ') : (gameMode === 2 ? '⚔ BOSS · ' : ''));
     bestVal.textContent = modeTag + '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · ' + (lang === 'en' ? 'Relics ' : 'お宝 ') + col.owned + '/' + col.total;
     var maxDots = Math.max(3, pinball.state.ballsLeft);
     var html = '';
@@ -325,11 +328,31 @@
   }
   var btnLang = document.getElementById('btnLang');
   var btnLobby = document.getElementById('btnLobby');
+  var btnLobbySpeed = document.getElementById('btnLobbySpeed');
   var btnLobbyPlay = document.getElementById('btnLobbyPlay');
   var btnLobbyShelf = document.getElementById('btnLobbyShelf');
   var btnLobbySettings = document.getElementById('btnLobbySettings');
   var lobbyTableCards = document.querySelectorAll('#modeLobby .table-card');
   var lobbyModeBtns = document.querySelectorAll('#modeLobby .mode-btn');
+
+  function toggleBallSpeed() {
+    ballSpeedMode = ballSpeedMode === 1 ? 0 : 1;
+    if (!saveData.settings) saveData.settings = {};
+    saveData.settings.ballSpeed = ballSpeedMode;
+    persistSave();
+    if (pinball && pinball.setBallSpeedMode) pinball.setBallSpeedMode(ballSpeedMode);
+    if (audio.playUiClick) audio.playUiClick();
+    syncLobbyUI();
+    syncSettingsUI();
+    syncHUD();
+  }
+  if (btnLobbySpeed) btnLobbySpeed.addEventListener('click', toggleBallSpeed);
+  if (setBallSpeed) {
+    setBallSpeed.addEventListener('click', function () {
+      toggleBallSpeed();
+      showMissionToast(ballSpeedMode === 1 ? (lang === 'en' ? '⚡ Ball Speed: High Speed!' : '⚡ 玉の速さ：ハイスピード！') : (lang === 'en' ? '⚪ Ball Speed: Normal' : '⚪ 玉の速さ：通常'), 1.8);
+    });
+  }
 
   function masteryRank(stars, bestShards, isEn) {
     if (stars >= 3 || bestShards >= 1500) return isEn ? 'Legend' : '伝説';
@@ -360,6 +383,11 @@
       var sEl = document.getElementById('modeSub' + m);
       if (tEl) tEl.textContent = mt[m];
       if (sEl) sEl.textContent = ms[m];
+    }
+    if (btnLobbySpeed) {
+      btnLobbySpeed.textContent = ballSpeedMode === 1 ? (isEn ? '⚡ Speed: FAST' : '⚡ 玉速：ハイスピード') : (isEn ? '⚪ Speed: Normal' : '⚪ 玉速：通常');
+      btnLobbySpeed.style.borderColor = ballSpeedMode === 1 ? '#ffe57f' : 'rgba(232,192,104,.4)';
+      btnLobbySpeed.style.background = ballSpeedMode === 1 ? 'rgba(66,44,14,.80)' : 'rgba(255,255,255,.06)';
     }
     if (btnLobbyShelf) btnLobbyShelf.textContent = isEn ? '✦ Relics' : '✦ お宝図鑑';
     if (btnLobbySettings) btnLobbySettings.textContent = isEn ? '⚙ Settings' : '⚙ せってい';
@@ -419,6 +447,7 @@
   }
   function startPlay() {
     if (!pinball) return;
+    if (pinball.setBallSpeedMode) pinball.setBallSpeedMode(ballSpeedMode);
     ensureAudio(); pinball.resetGame();
     if (tracker) tracker.resetSession();
     blitzTimer = 120.0;
@@ -974,6 +1003,14 @@
         if (audio.playStarChime) audio.playStarChime();
         haptic('bumper');
         showMissionToast((lang === 'en' ? '🌟 Astrolabe Orbit ' : '🌟 星環オービット ') + ev.count + '/3', 1.5); dirty = true;
+      }
+      else if (ev.type === 'side_kickback') {
+        if (audio.playSafeBounce) audio.playSafeBounce();
+        haptic('jackpot');
+        var sideTxt = ev.side === 'right' ? (lang === 'en' ? 'RIGHT' : '右') : (lang === 'en' ? 'LEFT' : '左');
+        showMascotCheer(lang === 'en' ? ('🛡 ' + sideTxt + ' KICKBACK!!') : ('🛡 ' + sideTxt + 'サイド救済!!'), 1.8);
+        showMissionToast(lang === 'en' ? ('🛡 ' + sideTxt + ' Outlane Kickback Save! (1x/ball)') : ('🛡 ' + sideTxt + 'サイドバンパー救済!!（各球1回）'), 1.8);
+        dirty = true;
       }
       else if (ev.type === 'ball_lost') {
         audio.playBallLost(); dirty = true;
