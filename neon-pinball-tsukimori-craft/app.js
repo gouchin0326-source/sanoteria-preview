@@ -82,12 +82,17 @@
   var fx = window.TsukimoriCraftFX ? window.TsukimoriCraftFX.createFX(fxCanvas) : null;
   var audio = window.TsukimoriCraftAudio.createAudio();
   setTimeout(function () {
-    if (window.NeonPinballRenderer) {
-      renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
-      if (renderer) {
-        if (renderer.setQuality && saveData.settings && saveData.settings.ecoQuality) renderer.setQuality(true);
-        renderer.resize(window.innerWidth, window.innerHeight);
+    try {
+      if (window.NeonPinballRenderer) {
+        renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
+        if (renderer) {
+          if (renderer.setQuality && saveData.settings && saveData.settings.ecoQuality) renderer.setQuality(true);
+          renderer.resize(window.innerWidth, window.innerHeight);
+        }
       }
+    } catch (err) {
+      renderer = null;
+      if (typeof console !== 'undefined' && console.warn) console.warn('WebGL2 init fallback:', err);
     }
   }, 0);
 
@@ -271,7 +276,7 @@
     startPlay();
     syncSettingsUI();
     showBanner('🏛 ' + tInfo.label, '完全オリジナル新ギミック搭載!!', 1.8, false);
-    showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : '⚙ 月時計の工房!', 2.2);
+    showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.2);
   }
   if (setTableSwitch) {
     setTableSwitch.addEventListener('click', function () {
@@ -748,7 +753,7 @@
       if (loadPctEl) loadPctEl.textContent = showPct + '%';
       if (mascotWalker) mascotWalker.style.left = Math.max(8, Math.min(94, showPct)) + '%';
       // ★v11.0 人工ウェイト完全撤去（準備完了しだい 0ms で即オープン！）
-      if (ready || el >= 3500) {
+      if (ready || el >= 1800) {
         loadDone = true;
         loadingOverlay.classList.add('done');
       }

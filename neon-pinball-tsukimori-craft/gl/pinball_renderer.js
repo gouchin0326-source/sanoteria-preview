@@ -48,13 +48,19 @@
 
   function createRenderer(canvas, Shaders) {
     var gl = canvas && canvas.getContext ? canvas.getContext('webgl2', {
-      antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false
+      antialias: false, alpha: false, powerPreference: 'default', preserveDrawingBuffer: false
     }) : null;
     if (!gl) return null;
 
-    var useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
-    var ecoQuality = false;
+    var rendererStr = '';
+    try {
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      rendererStr = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+    } catch (_) {}
+    var isSoftware = /swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(rendererStr);
+    var useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    var scale = isSoftware ? 0.72 : 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
+    var ecoQuality = isSoftware;
     var activePalettes = THEME_PALETTES;
     var pfAssetUrl = './assets/playfield_art.webp';
     var bbAssetUrl = './assets/backbox_art.webp';
@@ -127,7 +133,7 @@
     }
 
     function initGL() {
-      useHalf = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+      useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
       vao = gl.createVertexArray();
       pS = link(Shaders.VERT, Shaders.FRAG_SCENE);
       pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
@@ -177,9 +183,17 @@
 
     function resize(w, h) {
       lastW = w; lastH = h;
-      var maxDpr = ecoQuality ? 1.25 : 2.0;
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : 1.75);
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-      outW = Math.max(160, Math.round(w * dpr)); outH = Math.max(120, Math.round(h * dpr));
+      var rw = Math.max(160, Math.round(w * dpr));
+      var rh = Math.max(120, Math.round(h * dpr));
+      var maxPx = isSoftware ? 180000 : (ecoQuality ? 480000 : 850000);
+      if (rw * rh > maxPx) {
+        var k = Math.sqrt(maxPx / (rw * rh));
+        rw = Math.max(160, Math.round(rw * k));
+        rh = Math.max(120, Math.round(rh * k));
+      }
+      outW = rw; outH = rh;
       canvas.width = outW; canvas.height = outH;
       rebuild();
     }
@@ -305,7 +319,9 @@
     function setTableShader(tableChunk) {
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
       var src = Shaders.buildSceneShader(tableChunk);
-      var nextP = link(Shaders.VERT, src);
+      var nextP = null;
+      try { nextP = link(Shaders.VERT, src); } catch (e) { console.warn('setTableShader failed:', e); return false; }
+      if (!nextP) return false;
       if (pS) gl.deleteProgram(pS);
       pS = nextP;
       uS = {
