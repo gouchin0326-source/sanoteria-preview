@@ -17,6 +17,7 @@ const FILES = [
   'core/table_registry.js',
   'game/pinball_core.js',
   'game/tables/clockwork_workshop.js',
+  'gl/shader_table_clockwork.js',
   'gl/pinball_shader.js',
   'gl/pinball_renderer.js',
   'gl/table_art_clockwork.js',

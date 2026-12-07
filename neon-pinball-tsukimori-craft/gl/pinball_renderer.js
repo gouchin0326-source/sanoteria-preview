@@ -302,11 +302,43 @@
       if (Array.isArray(pals) && pals.length) activePalettes = pals;
     }
 
+    function setTableShader(tableChunk) {
+      if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
+      var src = Shaders.buildSceneShader(tableChunk);
+      var nextP = link(Shaders.VERT, src);
+      if (pS) gl.deleteProgram(pS);
+      pS = nextP;
+      uS = {
+        uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
+        uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
+        uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
+        uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
+        uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
+        uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
+        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'), uFrameCol: gl.getUniformLocation(pS, 'uFrameCol'),
+        uMetalCol: gl.getUniformLocation(pS, 'uMetalCol'), uThemeId: gl.getUniformLocation(pS, 'uThemeId'),
+        uBallSkin: gl.getUniformLocation(pS, 'uBallSkin'),
+        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBallVel: gl.getUniformLocation(pS, 'uBallVel[0]'),
+        uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
+        uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
+        uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
+        uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
+        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
+        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF'),
+        uActionA: gl.getUniformLocation(pS, 'uActionA'), uActionB: gl.getUniformLocation(pS, 'uActionB'),
+        uPlayfieldTex: gl.getUniformLocation(pS, 'uPlayfieldTex'),
+        uBackboxTex: gl.getUniformLocation(pS, 'uBackboxTex'),
+        uHasTex: gl.getUniformLocation(pS, 'uHasTex')
+      };
+      return true;
+    }
+
     return {
       resize: resize, render: render,
       setQuality: setQuality,
       loadTableAssets: loadTableAssets,
       setThemePalettes: setThemePalettes,
+      setTableShader: setTableShader,
       isArtReady: function () { return texLoaded[0] === 1 && texLoaded[1] === 1; },
       getLoadProgress: function () { return (texLoaded[0] + texLoaded[1]) * 0.5; }
     };
