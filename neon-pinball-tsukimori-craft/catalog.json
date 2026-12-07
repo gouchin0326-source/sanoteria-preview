@@ -2,7 +2,7 @@
   "app": "neon-pinball-tsukimori-craft",
   "band": "3D-CRAFT",
   "title": "TSUKIMORI CRAFT — Clockwork Workshop Pinball (3D-CRAFT: Museum WebP Art, WebGL2 PBR, Symphonic Orchestra BGM)",
-  "totalBytes": 2051274,
+  "totalBytes": 2059207,
   "imageBytes": 1599936,
   "files": [
     {
@@ -102,8 +102,8 @@
     },
     {
       "path": "game/tables/sky_astrolabe.js",
-      "bytes": 11490,
-      "sha256": "95660e6b7a0ed74221dc5a38f724bfb1c0d47a1fb51bd643be651d05863e0bd3"
+      "bytes": 19423,
+      "sha256": "dc6eb4198c2adae4cbb604971ac3170a0e0c4737dc3e083c8d6d539c6d8109a7"
     },
     {
       "path": "gl/shader_table_clockwork.js",
