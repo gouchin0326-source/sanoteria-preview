@@ -62,9 +62,44 @@
   .mascot-cheer img{width:46px;height:62px;object-fit:contain;animation:hopBob .36s ease-in-out infinite;filter:drop-shadow(0 3px 8px rgba(0,0,0,.85))}
   .cheer-bubble{padding:4px 9px;border-radius:12px 12px 12px 3px;background:rgba(18,12,28,.88);border:1px solid rgba(255,224,124,.62);color:#fff2b2;font-size:10.5px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.6)}
   @keyframes hopBob{0%,100%{transform:translateY(0) rotate(-3deg) scaleY(1)}50%{transform:translateY(-7px) rotate(3.5deg) scaleY(1.03)}}
+  /* ★[C05/F-09] 起動時モード＆3台セレクトロビー画面（PC横3列／スマホ縦コンパクト両対応） */
+  body.in-lobby .hud{opacity:0;pointer-events:none}
+  .mode-lobby{position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 30%,rgba(22,14,36,.84),rgba(6,5,11,.94) 78%)}
+  body.in-lobby .mode-lobby{display:flex}
+  .lobby-panel{width:min(96vw,880px);max-height:92vh;overflow-y:auto;padding:18px 18px 16px;border-radius:24px;background:linear-gradient(180deg,rgba(22,15,34,.92),rgba(11,8,18,.95));border:1.5px solid rgba(232,192,104,.55);box-shadow:0 18px 56px rgba(0,0,0,.82),inset 0 1px 0 rgba(255,236,176,.22);display:flex;flex-direction:column;gap:14px}
+  .lobby-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .lobby-brand{display:flex;align-items:center;gap:10px}
+  .lobby-brand img{width:44px;height:56px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(255,212,110,.35))}
+  .lobby-title{font-size:clamp(17px,3.2vw,23px);font-weight:900;letter-spacing:.12em;color:#ffe999;text-shadow:0 2px 14px rgba(255,208,90,.35)}
+  .lobby-sub{font-size:11px;font-weight:700;color:rgba(240,220,174,.78);letter-spacing:.06em;margin-top:2px}
+  .lobby-sec-label{font-size:11px;font-weight:900;letter-spacing:.12em;color:#e8c878;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+  .table-grid{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:720px){.table-grid{grid-template-columns:repeat(3,1fr);gap:12px}}
+  .table-card{min-height:84px;padding:10px;border-radius:16px;border:1.5px solid rgba(232,192,104,.24);background:rgba(255,255,255,.035);color:#f8edd2;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;transition:transform .14s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease}
+  @media(min-width:720px){.table-card{flex-direction:column;align-items:stretch;gap:9px;padding:10px 10px 12px}}
+  .table-card:active{transform:scale(.98)}
+  .table-card.selected{border-color:#ffe47a;background:linear-gradient(180deg,rgba(68,46,16,.58),rgba(28,18,40,.84));box-shadow:0 0 0 1px rgba(255,228,122,.45),0 10px 26px rgba(0,0,0,.55)}
+  .table-thumb{width:92px;height:66px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,224,132,.36);flex-shrink:0;background:#0a0812}
+  @media(min-width:720px){.table-thumb{width:100%;height:126px}}
+  .table-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+  .table-badge{font-size:10px;font-weight:900;letter-spacing:.08em;color:#ffdf78}
+  .table-name{font-size:14px;font-weight:900;color:#fff8dc;line-height:1.25}
+  .table-desc{font-size:10.5px;font-weight:700;color:rgba(236,220,188,.76);line-height:1.35}
+  .table-stat{margin-top:2px;font-size:10px;font-weight:800;color:#92ffd0;letter-spacing:.03em}
+  .mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .mode-btn{min-height:50px;padding:6px 8px;border-radius:14px;border:1.5px solid rgba(232,192,104,.24);background:rgba(255,255,255,.04);color:#efe0bc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .12s ease,border-color .15s ease,background .15s ease}
+  .mode-btn:active{transform:scale(.96)}
+  .mode-btn.selected{border-color:#ffe57f;background:rgba(66,44,14,.74);color:#fff6cf;box-shadow:0 0 16px rgba(255,212,92,.24)}
+  .mode-btn-t{font-size:11px;font-weight:900;line-height:1.15;white-space:nowrap}
+  .mode-btn-s{font-size:9.5px;font-weight:700;color:rgba(240,222,178,.72)}
+  .lobby-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .lobby-play-btn{flex:1 1 100%;min-height:54px;border-radius:16px;border:1.5px solid #fff0a8;background:linear-gradient(180deg,#f5cc58,#c68a1a);color:#1a1004;font-size:15.5px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 26px rgba(240,184,56,.42);transition:transform .12s ease,filter .15s ease}
+  .lobby-play-btn:active{transform:scale(.97);filter:brightness(1.06)}
+  .lobby-sub-btn{flex:1;min-height:50px;min-width:54px;padding:0 14px;border-radius:16px;border:1px solid rgba(232,192,104,.4);background:rgba(255,255,255,.06);color:#f6e6bc;font-size:12.5px;font-weight:800;cursor:pointer}
+  @media(min-width:720px){.lobby-play-btn{flex:1 1 auto;min-width:260px}.lobby-sub-btn{flex:0 0 auto;min-height:54px}}
 </style>
 </head>
-<body class="in-play">
+<body class="in-lobby">
   <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
     <div class="load-stage" aria-hidden="true">
       <div id="mascotWalker" class="mascot-walker">
@@ -90,12 +125,80 @@
       <div id="cheerText" class="cheer-bubble">✦ すごい!!</div>
     </div>
     <div class="wing-right">
+      <button id="btnLobby" class="fw-btn" type="button" aria-label="台・モード選択へもどる">🏛</button>
       <button id="btnArts" class="fw-btn" type="button" aria-label="必殺ムーンアーツ">⚡0%</button>
       <button id="btnAudio" class="fw-btn" type="button" aria-label="サウンド切替">♪</button>
       <button id="btnTrack" class="fw-btn" type="button" aria-label="クラシック楽曲切替">♫</button>
       <button id="themeTag" class="fw-btn" type="button" aria-label="筐体テーマ切替">◈</button>
       <button id="btnShelf" class="fw-btn" type="button" aria-label="月時計ミュージアム展示室">✦</button>
       <button id="btnSettings" class="fw-btn" type="button" aria-label="せってい・ミッション">⚙</button>
+    </div>
+  </div>
+
+  <div id="modeLobby" class="mode-lobby" role="dialog" aria-label="台・モード選択">
+    <div class="lobby-panel">
+      <div class="lobby-head">
+        <div class="lobby-brand">
+          <img src="./assets/rabbit_mascot.webp" alt="">
+          <div>
+            <div class="lobby-title">TSUKIMORI CRAFT</div>
+            <div class="lobby-sub">3つのからくり工房から台とモードを選んでスタート</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lobby-sec-label">🏛 プレイ台を選ぶ（全3台）</div>
+      <div class="table-grid" role="radiogroup" aria-label="プレイ台選択">
+        <button class="table-card selected" type="button" data-table="0">
+          <img class="table-thumb" src="./assets/backbox_art.webp" alt="1号台 月時計の工房">
+          <div class="table-info">
+            <span class="table-badge">TABLE 01 · 真鍮からくり</span>
+            <span class="table-name">月時計の工房</span>
+            <span class="table-desc">12時間月時計・3段階城門・守護者ボス＆月光キャノン</span>
+            <span id="lobbyStat0" class="table-stat">☆☆☆ · BEST 0</span>
+          </div>
+        </button>
+        <button class="table-card" type="button" data-table="1">
+          <img class="table-thumb" src="./assets/abyss_backbox.webp" alt="2号台 深海潜水艦 アビス・ノーチラス">
+          <div class="table-info">
+            <span class="table-badge">TABLE 02 · 深海スチーム</span>
+            <span class="table-name">深海潜水艦 アビス・ノーチラス</span>
+            <span class="table-desc">水圧ガラス管リフト・ソナー探査・3連魚雷＆クラーケン</span>
+            <span id="lobbyStat1" class="table-stat">☆☆☆ · BEST 0</span>
+          </div>
+        </button>
+        <button class="table-card" type="button" data-table="2">
+          <img class="table-thumb" src="./assets/sakura_backbox.webp" alt="3号台 夜桜からくり城 月影天守">
+          <div class="table-info">
+            <span class="table-badge">TABLE 03 · 蒔絵からくり</span>
+            <span class="table-name">夜桜からくり城 月影天守</span>
+            <span class="table-desc">どんでん返しワープ・金手裏剣・3連提灯＆巨大和太鼓</span>
+            <span id="lobbyStat2" class="table-stat">☆☆☆ · BEST 0</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="lobby-sec-label">🎮 モードを選ぶ</div>
+      <div class="mode-grid" role="radiogroup" aria-label="ゲームモード選択">
+        <button class="mode-btn selected" type="button" data-mode="0">
+          <span class="mode-btn-t">👑 クラシック</span>
+          <span class="mode-btn-s">王道3球スコアアタック</span>
+        </button>
+        <button class="mode-btn" type="button" data-mode="1">
+          <span class="mode-btn-t">⏱ 2分ブリッツ</span>
+          <span class="mode-btn-s">無限球・爽快タイム挑戦</span>
+        </button>
+        <button class="mode-btn" type="button" data-mode="2">
+          <span class="mode-btn-t">⚔ ボスラッシュ</span>
+          <span class="mode-btn-s">開幕から即ボス連戦！</span>
+        </button>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btnLobbyPlay" class="lobby-play-btn" type="button">▶ この台でプレイ開始！</button>
+        <button id="btnLobbyShelf" class="lobby-sub-btn" type="button">✦ お宝図鑑</button>
+        <button id="btnLobbySettings" class="lobby-sub-btn" type="button">⚙ せってい</button>
+      </div>
     </div>
   </div>
 
