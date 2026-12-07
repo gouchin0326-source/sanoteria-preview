@@ -647,10 +647,13 @@
     '    col += glowCol * exp(-dOut * 0.62) * (0.26 + 0.24 * uFever + 0.28 * wizardOn + 0.10 * sin(uTime * 2.5));',
     '  }',
     '',
-    '  // 8) ★v9.0 GPUボールスキン5種（クローム/白磁/純金/月蝕ルビー/星屑サファイア）＋マルチボール白磁＋黄金キャプティブ＋★v14.0 ボス浮遊コア球',
+    '  // 8) ★[C07/F-11] GPUボールスキン8種（クローム/白磁/純金/月蝕ルビー/星屑サファイア/深海アクア/夜桜クリスタル/星雲アストロラーベ）',
     '  if(abs(pApprox.x) < 13.5){',
     '    vec3 skinTint = vec3(1.0);',
-    '    if(uBallSkin > 3.5) skinTint = vec3(0.45, 0.80, 1.38);',
+    '    if(uBallSkin > 6.5) skinTint = mix(vec3(0.58, 0.92, 1.48), vec3(1.44, 1.12, 0.42), 0.5 + 0.5 * sin(uTime * 3.6));',
+    '    else if(uBallSkin > 5.5) skinTint = vec3(1.42, 0.72, 1.04);',
+    '    else if(uBallSkin > 4.5) skinTint = vec3(0.32, 1.28, 1.38);',
+    '    else if(uBallSkin > 3.5) skinTint = vec3(0.45, 0.80, 1.38);',
     '    else if(uBallSkin > 2.5) skinTint = vec3(1.34, 0.34, 0.40);',
     '    else if(uBallSkin > 1.5) skinTint = vec3(1.24, 0.96, 0.36);',
     '    else if(uBallSkin > 0.5) skinTint = vec3(1.24, 1.21, 1.28);',
@@ -739,13 +742,17 @@
     '}'
   ].join('\n');
 
-  // [C02] 共通PBR土台＋台別3D彫刻チャンクの動的結合（2号台以降は shader_table_<id>.js を差し込むだけで完成）
+  // [C02/C06] 共通PBR土台＋台別3D彫刻チャンクの動的結合（ecoFast時は軽量コンパイル分岐）
   var FRAG_SCENE_BASE = FRAG_SCENE;
-  function buildSceneShader(tableChunk) {
+  function buildSceneShader(tableChunk, ecoFast) {
     var ch = tableChunk || (typeof module === 'object' && module.exports ? require('./shader_table_clockwork.js') : (typeof globalThis === 'object' ? globalThis.TsukimoriShaderClockwork : null)) || {};
-    return FRAG_SCENE_BASE
+    var src = FRAG_SCENE_BASE
       .replace('    // __TABLE_MID_UPPER__', ch.MID_UPPER_GIMMICKS || '')
       .replace('    // __TABLE_SCULPTED__', ch.SCULPTED_GIMMICKS || '');
+    if (ecoFast) {
+      src = src.replace('if(hasHit && gP.y < 1.35){', 'if(false && hasHit && gP.y < 1.35){');
+    }
+    return src;
   }
   FRAG_SCENE = buildSceneShader();
 

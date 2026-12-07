@@ -221,7 +221,7 @@
       useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
       vao = gl.createVertexArray();
       shadersReady = false;
-      var sceneSrc = (activeTableChunk && Shaders.buildSceneShader) ? Shaders.buildSceneShader(activeTableChunk) : Shaders.FRAG_SCENE;
+      var sceneSrc = (activeTableChunk && Shaders.buildSceneShader) ? Shaders.buildSceneShader(activeTableChunk, ecoQuality) : Shaders.FRAG_SCENE;
       pendingInit = {
         s: startLink(Shaders.VERT, sceneSrc),
         b: startLink(Shaders.VERT, Shaders.FRAG_BLOOM),
@@ -380,7 +380,7 @@
     function setTableShader(tableChunk) {
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
       activeTableChunk = tableChunk;
-      var src = Shaders.buildSceneShader(tableChunk);
+      var src = Shaders.buildSceneShader(tableChunk, ecoQuality);
       shadersReady = false;
       pendingSwap = startLink(Shaders.VERT, src);
       if (!kParallel) pollReady();

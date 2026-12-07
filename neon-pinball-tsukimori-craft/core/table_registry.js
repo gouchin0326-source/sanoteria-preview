@@ -5,13 +5,16 @@
 }(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
 
-  // ★v9.0 全テーブル共通・GPUシェーダー駆動ボールスキン5種（テクスチャ0KB・FPS負荷0）
+  // ★[C07/F-11] 全テーブル共通・GPUシェーダー駆動ボールスキン8種（テクスチャ0KB・FPS負荷0）
   var BALL_SKINS = [
-    { id: 'chrome',   idx: 0, name: 'クローム銀球',     icon: '⚪', unlockText: '初期解放' },
-    { id: 'ceramic',  idx: 1, name: '白磁パワーボール', icon: '🌕', unlockText: '初期解放' },
-    { id: 'gold',     idx: 2, name: '純金ロイヤル球',   icon: '🟡', unlockText: 'マスタリー★1 または 累計500✦' },
-    { id: 'ruby',     idx: 3, name: '月蝕ルビー球',     icon: '🔴', unlockText: '皆既月食 または ウィザード発動' },
-    { id: 'sapphire', idx: 4, name: '星屑サファイア球', icon: '🔵', unlockText: 'お宝6種 または マスタリー★2' }
+    { id: 'chrome',         idx: 0, name: 'クローム銀球',       enName: 'Chrome Silver',    icon: '⚪', unlockText: '初期解放' },
+    { id: 'ceramic',        idx: 1, name: '白磁パワーボール',   enName: 'Porcelain Pearl',  icon: '🌕', unlockText: '初期解放' },
+    { id: 'gold',           idx: 2, name: '純金ロイヤル球',     enName: 'Royal Gold',       icon: '🟡', unlockText: 'マスタリー★1 または 累計500✦' },
+    { id: 'ruby',           idx: 3, name: '月蝕ルビー球',       enName: 'Eclipse Ruby',     icon: '🔴', unlockText: '皆既月食 または ウィザード発動' },
+    { id: 'sapphire',       idx: 4, name: '星屑サファイア球',   enName: 'Starlight Sapphire', icon: '🔵', unlockText: 'お宝6種 または マスタリー★2' },
+    { id: 'aqua_orb',       idx: 5, name: '深海アクアオーブ',   enName: 'Abyss Aqua Orb',   icon: '🌊', unlockText: '2号台プレイ または 累計1,200✦' },
+    { id: 'sakura_crystal', idx: 6, name: '夜桜クリスタル球',   enName: 'Sakura Crystal',   icon: '🌸', unlockText: '3号台プレイ または 累計2,000✦' },
+    { id: 'star_astrolabe', idx: 7, name: '星雲アストロラーベ', enName: 'Nebula Astrolabe', icon: '✨', unlockText: '4号台プレイ または 累計3,000✦' }
   ];
 
   // ★v12.0 ローグライク3択「工房ギア強化モジュール」（1プレイごとに最強台をビルド！）

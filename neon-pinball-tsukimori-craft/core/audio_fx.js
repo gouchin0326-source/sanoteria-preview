@@ -32,7 +32,8 @@
       '♪ 星屑のオルゴール — Celestial Music Box',
       '♪ 真紅の守護者 — Boss Requiem',
       '♪ 深海のノーチラス — Abyssal Nocturne',
-      '♪ 夜桜の雅 — Sakura Koto Elegy'
+      '♪ 夜桜の雅 — Sakura Koto Elegy',
+      '♪ 天空のワルツ — Celestial Waltz'
     ];
 
     function midiHz(m) { return 440.0 * Math.pow(2, (m - 69) / 12); }
@@ -338,11 +339,23 @@
       77, 76, 71, 69, 64, 69,  76, 81, 77, 76, 71, 69
     ];
 
+    // 曲8：『天空のワルツ — Celestial Waltz』（変ホ長調・3拍子ハープ＆天空フルート円舞曲）
+    var SKY_CHORDS = [
+      [51, 55, 58, 63], [48, 55, 60, 63], [53, 56, 60, 65], [50, 56, 58, 62],
+      [51, 55, 58, 63], [46, 53, 58, 62], [48, 55, 60, 63], [50, 56, 58, 65]
+    ];
+    var SKY_MEL = [
+      75, 79, 82, 87, 82, 79,  84, 79, 75, 79, 84, 87,
+      80, 77, 72, 77, 80, 84,  82, 77, 74, 77, 82, 86,
+      87, 91, 94, 91, 87, 82,  86, 82, 77, 82, 86, 89,
+      84, 79, 75, 79, 84, 87,  86, 82, 77, 79, 82, 87
+    ];
+
     function activeTrackIdx() { return isBoss ? 5 : trackIdx; }
 
     function getBaseTempo() {
       var ti = activeTrackIdx();
-      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 3 ? 188 : (ti === 7 ? 196 : (ti === 4 ? 210 : (ti === 6 ? 218 : (ti === 1 ? 225 : 235))))));
+      var base = ti === 5 ? 132 : (ti === 2 ? 158 : (ti === 8 ? 178 : (ti === 3 ? 188 : (ti === 7 ? 196 : (ti === 4 ? 210 : (ti === 6 ? 218 : (ti === 1 ? 225 : 235)))))));
       return isChance ? Math.round(base * 0.84) : (isFever ? Math.round(base * 0.89) : base);
     }
 
@@ -355,7 +368,7 @@
       bgmStep++;
       var tr = (isFever && ti !== 5) ? 2 : 0;
       var stepSec = bgmTempoMs / 1000.0;
-      var chords = ti === 7 ? SAKURA_CHORDS : (ti === 6 ? ABYSS_CHORDS : (ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS))))));
+      var chords = ti === 8 ? SKY_CHORDS : (ti === 7 ? SAKURA_CHORDS : (ti === 6 ? ABYSS_CHORDS : (ti === 5 ? BOSS_CHORDS : (ti === 4 ? BOX_CHORDS : (ti === 3 ? WAL_CHORDS : (ti === 2 ? TOC_CHORDS : (ti === 1 ? NOC_CHORDS : AVE_CHORDS)))))));
       var ch = chords[bar];
 
       if (beat === 0) {
@@ -366,7 +379,12 @@
         playStringNote(ch[3] + tr, barDur, 0.019);
       }
 
-      if (ti === 7) {
+      if (ti === 8) {
+        // 天空のワルツ：軽やかなハープ円舞曲＆星屑フルート独奏
+        var wNote = SKY_MEL[step] + tr;
+        playHarp(wNote, stepSec * 3.2, beat === 0 ? 0.036 : 0.023);
+        if (beat === 0 || beat === 3) playCantabile(wNote, stepSec * 2.8, 0.024);
+      } else if (ti === 7) {
         // 夜桜の雅：都節音階の琴ハープ＆和太鼓アクセント
         var sNote = SAKURA_MEL[step] + tr;
         playHarp(sNote, stepSec * 3.4, beat === 0 ? 0.038 : 0.025);
@@ -681,6 +699,16 @@
         tone(1680, 0.045, 'square', 0.055, 1240);
         tone(1980, 0.055, 'triangle', 0.062, 1480, 0.065);
         tone(380, 0.26, 'sine', 0.055, 1320, 0.09);
+      },
+      // ★4号台『天空の星時計・飛行船 スカイ・アストロラーベ』専用SE：上昇気流ジェット＆星環チャイム
+      playWindUpdraft: function () {
+        tone(310, 0.36, 'sine', 0.072, 1380);
+        tone(620, 0.30, 'triangle', 0.048, 1920, 0.03);
+      },
+      playStarChime: function () {
+        [783.99, 1046.5, 1318.5, 1567.98].forEach(function (f, i) {
+          tone(f, 0.22, 'sine', 0.055, f * 1.03, i * 0.038);
+        });
       },
       playBallLost: function () { tone(320, 0.35, 'sawtooth', 0.055, 95); }
     };

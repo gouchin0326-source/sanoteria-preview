@@ -52,17 +52,87 @@
   var isPaused = false;
   var bgAudioWasOn = false;
   var selectedArtIdx = 0;
-  var activeTableIdx = 0;
+  var activeTableIdx = -1;
   var gameMode = 0; // 0:クラシック3球 / 1:2分ブリッツ / 2:ボスラッシュ
   var blitzTimer = 120.0;
   var camMode = 0; // 0:全体固定 / 1:ダイナミック追従 / 2:ローアングル迫力
   var MODE_NAMES = ['👑 クラシック（3球）', '⏱ 2分間ブリッツ（無限球）', '⚔ ボスラッシュ（即ボス戦）'];
+  var MODE_NAMES_EN = ['👑 Classic (3 Balls)', '⏱ 2-Min Blitz (Unlimited)', '⚔ Boss Rush (Instant Boss)'];
   var CAM_NAMES = ['全体固定', 'ダイナミック追従', 'ローアングル迫力'];
   var TABLE_LIST = [
-    { id: 'clockwork_workshop', label: '1号台 月時計の工房', mod: window.TsukimoriTableClockwork, shader: window.TsukimoriShaderClockwork, pf: './assets/playfield_art.webp', bb: './assets/backbox_art.webp', track: 0 },
-    { id: 'abyss_nautilus', label: '2号台 深海潜水艦 アビス・ノーチラス', mod: window.TsukimoriTableAbyss, shader: window.TsukimoriShaderAbyss, pf: './assets/abyss_playfield.webp', bb: './assets/abyss_backbox.webp', track: 6 },
-    { id: 'sakura_castle', label: '3号台 夜桜からくり城 月影天守', mod: window.TsukimoriTableSakura, shader: window.TsukimoriShaderSakura, pf: './assets/sakura_playfield.webp', bb: './assets/sakura_backbox.webp', track: 7 }
+    {
+      id: 'clockwork_workshop', label: '1号台 月時計の工房', enLabel: 'Table 01 · Clockwork Moon',
+      desc: '12時間月時計・3段階城門・守護者ボス＆月光キャノン', enDesc: '12h Moon Clock · 3-Stage Gate · Guardian Boss & Moon Cannon',
+      cheer: '⚙ 月時計の工房!', enCheer: '⚙ Clockwork Workshop!',
+      modSrc: './game/tables/clockwork_workshop.js', modKey: 'TsukimoriTableClockwork',
+      shaderSrc: './gl/shader_table_clockwork.js', shaderKey: 'TsukimoriShaderClockwork',
+      pf: './assets/playfield_art.webp', bb: './assets/backbox_art.webp', track: 0, unlockSkin: null
+    },
+    {
+      id: 'abyss_nautilus', label: '2号台 深海潜水艦 アビス・ノーチラス', enLabel: 'Table 02 · Abyss Nautilus',
+      desc: '水圧ガラス管リフト・ソナー探査・3連魚雷＆クラーケン', enDesc: 'Hydro-Lift Tube · Sonar Ping · Torpedo Cannon & Kraken Boss',
+      cheer: '⚓ 深海へ潜航!!', enCheer: '⚓ Dive into the Abyss!!',
+      modSrc: './game/tables/abyss_nautilus.js', modKey: 'TsukimoriTableAbyss',
+      shaderSrc: './gl/shader_table_abyss.js', shaderKey: 'TsukimoriShaderAbyss',
+      pf: './assets/abyss_playfield.webp', bb: './assets/abyss_backbox.webp', track: 6, unlockSkin: 'aqua_orb'
+    },
+    {
+      id: 'sakura_castle', label: '3号台 夜桜からくり城 月影天守', enLabel: 'Table 03 · Sakura Castle',
+      desc: 'どんでん返しワープ・金手裏剣・3連提灯＆巨大和太鼓', enDesc: 'Secret Warp · Golden Shuriken · 3 Lanterns & Giant Taiko Boss',
+      cheer: '🌸 夜桜天守へ!!', enCheer: '🌸 Sakura Keep Awaits!!',
+      modSrc: './game/tables/sakura_castle.js', modKey: 'TsukimoriTableSakura',
+      shaderSrc: './gl/shader_table_sakura.js', shaderKey: 'TsukimoriShaderSakura',
+      pf: './assets/sakura_playfield.webp', bb: './assets/sakura_backbox.webp', track: 7, unlockSkin: 'sakura_crystal'
+    },
+    {
+      id: 'sky_astrolabe', label: '4号台 天空の星時計 スカイ・アストロラーベ', enLabel: 'Table 04 · Sky Astrolabe',
+      desc: '上昇気流・回転星環・3連星灯台＆飛空艇アルカディア号', enDesc: 'Updraft Tunnel · Astrolabe Ring · Star Cannon & Arcadia Boss',
+      cheer: '✨ 天空へ出航!!', enCheer: '✨ Set Sail for the Stars!!',
+      modSrc: './game/tables/sky_astrolabe.js', modKey: 'TsukimoriTableSky',
+      shaderSrc: './gl/shader_table_sky.js', shaderKey: 'TsukimoriShaderSky',
+      pf: './assets/sky_playfield.webp', bb: './assets/sky_backbox.webp', track: 8, unlockSkin: 'star_astrolabe'
+    }
   ];
+
+  var loadedScriptMap = {};
+  function loadScriptOnce(src, done) {
+    if (loadedScriptMap[src] === true) { done(); return; }
+    if (Array.isArray(loadedScriptMap[src])) { loadedScriptMap[src].push(done); return; }
+    loadedScriptMap[src] = [done];
+    var s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    var finish = function () {
+      var q = loadedScriptMap[src];
+      loadedScriptMap[src] = true;
+      if (Array.isArray(q)) { for (var i = 0; i < q.length; i++) q[i](); }
+    };
+    s.onload = finish;
+    s.onerror = finish;
+    document.head.appendChild(s);
+  }
+  function loadTableScripts(tInfo, done) {
+    var needMod = !window[tInfo.modKey];
+    var needSh = !window[tInfo.shaderKey];
+    var left = (needMod ? 1 : 0) + (needSh ? 1 : 0);
+    if (left === 0) {
+      tInfo.mod = window[tInfo.modKey];
+      tInfo.shader = window[tInfo.shaderKey];
+      done();
+      return;
+    }
+    var onOne = function () {
+      left--;
+      if (left <= 0) {
+        tInfo.mod = window[tInfo.modKey];
+        tInfo.shader = window[tInfo.shaderKey];
+        done();
+      }
+    };
+    if (needMod) loadScriptOnce(tInfo.modSrc, onOne);
+    if (needSh) loadScriptOnce(tInfo.shaderSrc, onOne);
+  }
+
   function showMissionToast(msg, dur) {
     if (!missionToast) return;
     missionToast.textContent = msg;
@@ -74,10 +144,12 @@
   var regMod = window.TsukimoriTableRegistry;
   var TABLE_ID = TABLE_LIST[0].id;
   var saveStore = saveMod ? saveMod.createSaveStore() : null;
-  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, daily: { dateKey: '', done: {}, stamps: 0 }, hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0 }, items: {}, settings: { sound: true, haptics: true, oneHandMode: false, ecoQuality: false } };
+  var saveData = saveStore ? saveStore.load() : { highScore: 0, bestShards: 0, totalShards: 0, altarHits: 0, cabinetTheme: 0, ballSkin: 0, unlockedSkins: { chrome: true, ceramic: true }, tables: {}, daily: { dateKey: '', done: {}, stamps: 0 }, hallOfFame: { plays: 0, maxCombo: 0, wizards: 0, liveCatches: 0 }, items: {}, settings: { sound: true, haptics: true, oneHandMode: false, ecoQuality: false, lang: 'ja' } };
+  if (!saveData.settings) saveData.settings = {};
+  var lang = saveData.settings.lang === 'en' ? 'en' : 'ja';
   var tracker = regMod ? regMod.createSessionTracker(TABLE_ID, saveData) : null;
 
-  var pinball = window.TsukimoriCraftCore.createPinball(TABLE_LIST[0].mod);
+  var pinball = null;
   var renderer = null;
   var rendererTableId = '';
   var fx = window.TsukimoriCraftFX ? window.TsukimoriCraftFX.createFX(fxCanvas) : null;
@@ -107,12 +179,7 @@
     return renderer;
   }
 
-  if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
-  if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
-  if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
-
-  // ★[C05/F-09] 起動時はモード＆3台セレクトロビー画面を表示（背景で3Dピンボールが美しく待機）
-  pinball.resetGame();
+  // ★[C05/C06] 起動時はコア9本のみで即ロビー表示（各台の物理・3D彫刻JSは選択時に動的ロード）
   var screenMode = 'lobby';
   var lobbyTableIdx = 0;
   var shelfReturnMode = 'play';
@@ -124,8 +191,10 @@
   var pendingNudgeX = 0;
 
   function persistSave() {
-    if (pinball.state.highScore > saveData.highScore) saveData.highScore = pinball.state.highScore;
-    if (pinball.state.table && pinball.state.table.shards > (saveData.bestShards || 0)) saveData.bestShards = pinball.state.table.shards;
+    if (pinball && pinball.state) {
+      if (pinball.state.highScore > saveData.highScore) saveData.highScore = pinball.state.highScore;
+      if (pinball.state.table && pinball.state.table.shards > (saveData.bestShards || 0)) saveData.bestShards = pinball.state.table.shards;
+    }
     if (saveStore) saveData = saveStore.save(saveData);
   }
   function haptic(kind) {
@@ -139,7 +208,7 @@
     }
   }
   function getThemeLabel() {
-    var idx = pinball.state.table ? (pinball.state.table.cabinetTheme || 0) : 0;
+    var idx = (pinball && pinball.state && pinball.state.table) ? (pinball.state.table.cabinetTheme || 0) : 0;
     return window.TsukimoriCraftTableArt ? window.TsukimoriCraftTableArt.getTheme(idx).label : '月時計・真鍮';
   }
   function showBanner(title, sub, dur, clickable) {
@@ -152,14 +221,14 @@
 
   function syncArtsButton() {
     if (!btnArts) return;
-    var pct = Math.floor(pinball.state.artsCharge || 0);
+    var pct = pinball ? Math.floor(pinball.state.artsCharge || 0) : 0;
     btnArts.textContent = pct >= 100 ? '⚡MAX' : ('⚡' + pct + '%');
     btnArts.classList.toggle('on', pct >= 100);
   }
 
   // ★v13.0 ゲームを一切止めない「ノンストップ・タップ選択ギアバー」
   function openGearSelect() {
-    if (!gearBar || !gearChoices || !regMod || !regMod.rollGearChoices) return;
+    if (!pinball || !gearBar || !gearChoices || !regMod || !regMod.rollGearChoices) return;
     var picks = regMod.rollGearChoices(pinball.state.gears);
     pinball.state.ballSaveTimer = Math.max(pinball.state.ballSaveTimer || 0, 6.0);
     gearChoices.innerHTML = '';
@@ -181,8 +250,8 @@
           gearBar.style.display = 'none';
           if (audio.playGearPick) audio.playGearPick(); else audio.playSkillShot();
           haptic('jackpot');
-          showMascotCheer('⚙ 強化完了!!', 2.0);
-          showMissionToast('⚙ ギア装着：' + gItem.icon + ' ' + gItem.name + '（' + gItem.desc + '）', 2.6);
+          showMascotCheer(lang === 'en' ? '⚙ Upgraded!!' : '⚙ 強化完了!!', 2.0);
+          showMissionToast('⚙ ' + gItem.icon + ' ' + gItem.name + '（' + gItem.desc + '）', 2.6);
         });
         gearChoices.appendChild(btn);
       })(picks[gi]);
@@ -193,27 +262,29 @@
   function syncTitleMeta() {}
   function syncSettingsUI() {
     var s = saveData.settings || {};
-    setSound.textContent = 'サウンド：' + (s.sound === false ? 'OFF' : 'ON');
-    setHaptics.textContent = 'バイブ振動：' + (s.haptics === false ? 'OFF' : 'ON');
-    if (setOneHand) setOneHand.textContent = '片手快適モード：' + (s.oneHandMode ? 'ON（親指操作）' : 'OFF');
-    if (setQuality) setQuality.textContent = '画質：' + (s.ecoQuality ? '🔋 軽量エコ（省電力）' : '✨ 最高品質');
-    if (setTableSwitch) setTableSwitch.textContent = '🏛 プレイ台：' + TABLE_LIST[activeTableIdx].label + ' ⇄ 切替';
-    if (setGameMode) setGameMode.textContent = 'モード：' + MODE_NAMES[gameMode];
-    if (setCamMode) setCamMode.textContent = 'カメラ視点：' + CAM_NAMES[camMode];
+    var isEn = lang === 'en';
+    var curT = TABLE_LIST[activeTableIdx >= 0 ? activeTableIdx : lobbyTableIdx] || TABLE_LIST[0];
+    setSound.textContent = (isEn ? 'Sound: ' : 'サウンド：') + (s.sound === false ? 'OFF' : 'ON');
+    setHaptics.textContent = (isEn ? 'Haptics: ' : 'バイブ振動：') + (s.haptics === false ? 'OFF' : 'ON');
+    if (setOneHand) setOneHand.textContent = (isEn ? 'One-Hand Mode: ' : '片手快適モード：') + (s.oneHandMode ? 'ON' : 'OFF');
+    if (setQuality) setQuality.textContent = (isEn ? 'Quality: ' : '画質：') + (s.ecoQuality ? (isEn ? '🔋 Eco Fast' : '🔋 軽量エコ（省電力）') : (isEn ? '✨ Ultra PBR' : '✨ 最高品質'));
+    if (setTableSwitch) setTableSwitch.textContent = '🏛 ' + (isEn ? 'Table: ' + curT.enLabel + ' ⇄' : 'プレイ台：' + curT.label + ' ⇄ 切替');
+    if (setGameMode) setGameMode.textContent = (isEn ? 'Mode: ' + MODE_NAMES_EN[gameMode] : 'モード：' + MODE_NAMES[gameMode]);
+    if (setCamMode) setCamMode.textContent = (isEn ? 'Camera: ' : 'カメラ視点：') + CAM_NAMES[camMode];
     if (setMoonArt && regMod && regMod.MOON_ARTS) {
       var ma = regMod.MOON_ARTS[selectedArtIdx] || regMod.MOON_ARTS[0];
-      setMoonArt.textContent = '必殺スキル：' + ma.icon + ' ' + ma.name;
+      setMoonArt.textContent = (isEn ? 'Moon Art: ' : '必殺スキル：') + ma.icon + ' ' + ma.name;
     }
     if (setBallSkin && regMod) {
       var curSk = regMod.BALL_SKINS[saveData.ballSkin || 0] || regMod.BALL_SKINS[0];
       var unl = 0;
       for (var si = 0; si < regMod.BALL_SKINS.length; si++) if (regMod.isSkinUnlocked(saveData, si)) unl++;
-      setBallSkin.textContent = 'ボール：' + curSk.icon + ' ' + curSk.name + ' (' + unl + '/' + regMod.BALL_SKINS.length + ')';
+      setBallSkin.textContent = (isEn ? 'Ball: ' : 'ボール：') + curSk.icon + ' ' + (isEn && curSk.enName ? curSk.enName : curSk.name) + ' (' + unl + '/' + regMod.BALL_SKINS.length + ')';
     }
     if (tracker) {
       var sum = tracker.getSummary();
       if (missionBox) {
-        var mh = '<div class="mission-head"><span>✦ 工房ミッション (' + sum.done + '/' + sum.total + ')</span><span>' + starsStr(sum.stars) + '</span></div>';
+        var mh = '<div class="mission-head"><span>✦ ' + (isEn ? 'Missions' : '工房ミッション') + ' (' + sum.done + '/' + sum.total + ')</span><span>' + starsStr(sum.stars) + '</span></div>';
         for (var mi = 0; mi < sum.missions.length; mi++) {
           var m = sum.missions[mi];
           mh += '<div class="mission-item' + (m.done ? ' done' : '') + '"><span>' + (m.done ? '✓ ' : '○ ') + m.icon + ' ' + m.title + '</span><span>+' + m.reward + '✦</span></div>';
@@ -221,7 +292,7 @@
         missionBox.innerHTML = mh;
       }
       if (dailyBox && sum.daily) {
-        var dh = '<div class="mission-head"><span>📅 デイリーお題 (' + sum.daily.done + '/' + sum.daily.total + ')</span><span>👑×' + sum.daily.stamps + '</span></div>';
+        var dh = '<div class="mission-head"><span>📅 ' + (isEn ? 'Daily' : 'デイリーお題') + ' (' + sum.daily.done + '/' + sum.daily.total + ')</span><span>👑×' + sum.daily.stamps + '</span></div>';
         for (var di = 0; di < sum.daily.items.length; di++) {
           var dm = sum.daily.items[di];
           dh += '<div class="mission-item' + (dm.done ? ' done' : '') + '"><span>' + (dm.done ? '✓ ' : '○ ') + dm.icon + ' ' + dm.title + '</span><span>+' + dm.reward + '✦</span></div>';
@@ -230,13 +301,14 @@
       }
       if (hofBox && sum.hallOfFame) {
         var hf = sum.hallOfFame;
-        hofBox.innerHTML = '<div class="mission-head"><span>🏛 工房殿堂レコード</span><span>' + (hf.bestTitle || '⚙ 見習い職人') + '</span></div>' +
-          '<div class="mission-item"><span>最高かけら ✦' + (saveData.bestShards || 0).toLocaleString() + '</span><span>最大コンボ ' + (hf.maxCombo || 0) + '</span></div>' +
-          '<div class="mission-item"><span>ウィザード ' + (hf.wizards || 0) + '回 · ライブキャッチ ' + (hf.liveCatches || 0) + '回</span><span>計' + (hf.plays || 0) + '戦</span></div>';
+        hofBox.innerHTML = '<div class="mission-head"><span>🏛 ' + (isEn ? 'Hall of Fame' : '工房殿堂レコード') + '</span><span>' + (hf.bestTitle || '⚙ 見習い職人') + '</span></div>' +
+          '<div class="mission-item"><span>BEST ✦' + (saveData.bestShards || 0).toLocaleString() + '</span><span>MAX COMBO ' + (hf.maxCombo || 0) + '</span></div>' +
+          '<div class="mission-item"><span>WIZARD ' + (hf.wizards || 0) + ' · CATCH ' + (hf.liveCatches || 0) + '</span><span>PLAYS ' + (hf.plays || 0) + '</span></div>';
       }
     }
   }
   function syncHUD() {
+    if (!pinball) return;
     var tb = pinball.state.table;
     var pts = pinball.state.score || 0;
     var shards = tb ? (tb.shards || 0) : 0;
@@ -244,13 +316,14 @@
     var stars = tracker ? tracker.getSummary().stars : 0;
     scoreVal.textContent = pts.toLocaleString();
     var modeTag = gameMode === 1 ? ('⏱ ' + Math.ceil(blitzTimer) + 's · ') : (gameMode === 2 ? '⚔ BOSS · ' : '');
-    bestVal.textContent = modeTag + '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · お宝 ' + col.owned + '/' + col.total;
+    bestVal.textContent = modeTag + '✦' + shards.toLocaleString() + ' · ' + starsStr(stars) + ' · ' + (lang === 'en' ? 'Relics ' : 'お宝 ') + col.owned + '/' + col.total;
     var maxDots = Math.max(3, pinball.state.ballsLeft);
     var html = '';
     for (var i = 0; i < maxDots; i++) html += '<span class="dot' + (i < pinball.state.ballsLeft ? '' : ' off') + '"></span>';
     ballDots.innerHTML = html;
     syncArtsButton();
   }
+  var btnLang = document.getElementById('btnLang');
   var btnLobby = document.getElementById('btnLobby');
   var btnLobbyPlay = document.getElementById('btnLobbyPlay');
   var btnLobbyShelf = document.getElementById('btnLobbyShelf');
@@ -258,7 +331,43 @@
   var lobbyTableCards = document.querySelectorAll('#modeLobby .table-card');
   var lobbyModeBtns = document.querySelectorAll('#modeLobby .mode-btn');
 
+  function masteryRank(stars, bestShards, isEn) {
+    if (stars >= 3 || bestShards >= 1500) return isEn ? 'Legend' : '伝説';
+    if (stars >= 2 || bestShards >= 600) return isEn ? 'Master' : '巨匠';
+    if (stars >= 1 || bestShards >= 150) return isEn ? 'Artisan' : '職人';
+    return isEn ? 'Novice' : '見習い';
+  }
+
+  function applyLangUI() {
+    var isEn = lang === 'en';
+    if (btnLang) btnLang.textContent = isEn ? '🌐 日本語' : '🌐 EN';
+    var elSub = document.getElementById('lobbySub');
+    var elTL = document.getElementById('lobbyTableLabel');
+    var elML = document.getElementById('lobbyModeLabel');
+    if (elSub) elSub.textContent = isEn ? 'Choose one of 4 handcrafted tables & mode to play' : '4つのからくり工房から台とモードを選んでスタート';
+    if (elTL) elTL.textContent = isEn ? '🏛 Select Table (4 Tables)' : '🏛 プレイ台を選ぶ（全4台）';
+    if (elML) elML.textContent = isEn ? '🎮 Select Mode' : '🎮 モードを選ぶ';
+    for (var i = 0; i < TABLE_LIST.length; i++) {
+      var nEl = document.getElementById('lobbyName' + i);
+      var dEl = document.getElementById('lobbyDesc' + i);
+      if (nEl) nEl.textContent = isEn ? TABLE_LIST[i].enLabel.replace(/^Table \d+\s*·\s*/, '') : TABLE_LIST[i].label.replace(/^\d+号台\s*/, '');
+      if (dEl) dEl.textContent = isEn ? TABLE_LIST[i].enDesc : TABLE_LIST[i].desc;
+    }
+    var mt = isEn ? ['👑 Classic', '⏱ 2-Min Blitz', '⚔ Boss Rush'] : ['👑 クラシック', '⏱ 2分ブリッツ', '⚔ ボスラッシュ'];
+    var ms = isEn ? ['3-Ball High Score', 'Unlimited Balls Timed', 'Instant Boss Battles!'] : ['王道3球スコアアタック', '無限球・爽快タイム挑戦', '開幕から即ボス連戦！'];
+    for (var m = 0; m < 3; m++) {
+      var tEl = document.getElementById('modeTitle' + m);
+      var sEl = document.getElementById('modeSub' + m);
+      if (tEl) tEl.textContent = mt[m];
+      if (sEl) sEl.textContent = ms[m];
+    }
+    if (btnLobbyShelf) btnLobbyShelf.textContent = isEn ? '✦ Relics' : '✦ お宝図鑑';
+    if (btnLobbySettings) btnLobbySettings.textContent = isEn ? '⚙ Settings' : '⚙ せってい';
+  }
+
   function syncLobbyUI() {
+    var isEn = lang === 'en';
+    applyLangUI();
     for (var i = 0; i < lobbyTableCards.length; i++) {
       var ti = parseInt(lobbyTableCards[i].getAttribute('data-table'), 10) || 0;
       lobbyTableCards[i].classList.toggle('selected', ti === lobbyTableIdx);
@@ -268,7 +377,7 @@
         var rec = (saveData.tables && saveData.tables[tid]) || null;
         var st = rec ? (rec.stars || 0) : 0;
         var bs = rec ? (rec.bestShards || 0) : (ti === 0 ? (saveData.bestShards || 0) : 0);
-        statEl.textContent = starsStr(st) + ' · BEST ✦' + bs.toLocaleString();
+        statEl.textContent = starsStr(st) + ' · ' + masteryRank(st, bs, isEn) + ' · ✦' + bs.toLocaleString();
       }
     }
     for (var m = 0; m < lobbyModeBtns.length; m++) {
@@ -276,8 +385,23 @@
       lobbyModeBtns[m].classList.toggle('selected', mi === gameMode);
     }
     if (btnLobbyPlay && TABLE_LIST[lobbyTableIdx]) {
-      btnLobbyPlay.textContent = '▶ ' + TABLE_LIST[lobbyTableIdx].label + ' でプレイ開始！';
+      btnLobbyPlay.textContent = isEn
+        ? ('▶ PLAY ' + TABLE_LIST[lobbyTableIdx].enLabel + '!')
+        : ('▶ ' + TABLE_LIST[lobbyTableIdx].label + ' でプレイ開始！');
     }
+  }
+
+  if (btnLang) {
+    btnLang.addEventListener('click', function () {
+      lang = lang === 'en' ? 'ja' : 'en';
+      if (!saveData.settings) saveData.settings = {};
+      saveData.settings.lang = lang;
+      persistSave();
+      if (audio.playUiClick) audio.playUiClick();
+      syncLobbyUI();
+      syncSettingsUI();
+      syncHUD();
+    });
   }
 
   function setScreenMode(mode) {
@@ -289,11 +413,12 @@
     if (mode === 'lobby') {
       isPaused = false;
       activePointers.clear();
-      lobbyTableIdx = activeTableIdx;
+      if (activeTableIdx >= 0) lobbyTableIdx = activeTableIdx;
       syncLobbyUI();
     }
   }
   function startPlay() {
+    if (!pinball) return;
     ensureAudio(); pinball.resetGame();
     if (tracker) tracker.resetSession();
     blitzTimer = 120.0;
@@ -342,7 +467,7 @@
     loadStart = performance.now();
     loadDisplayPct = 8;
     pendingPlayDone = onReady;
-    if (loadSubEl) loadSubEl.textContent = label + ' を準備中...';
+    if (loadSubEl) loadSubEl.textContent = lang === 'en' ? ('Preparing ' + label + '...') : (label + ' を準備中...');
     setLoadingVisual(8);
     if (loadingOverlay) loadingOverlay.classList.remove('done');
   }
@@ -363,32 +488,49 @@
     lobbyTableIdx = activeTableIdx;
     var tInfo = TABLE_LIST[activeTableIdx];
     TABLE_ID = tInfo.id;
-    pinball = window.TsukimoriCraftCore.createPinball(tInfo.mod);
-    if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
-    if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
-    if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
-    var needsCompile = (!renderer || rendererTableId !== tInfo.id);
+    var dispLabel = lang === 'en' ? tInfo.enLabel : tInfo.label;
+    var needsLoad = (!window[tInfo.modKey] || !window[tInfo.shaderKey] || !renderer || rendererTableId !== tInfo.id);
+
     var completeSwitch = function () {
+      if (tInfo.unlockSkin && saveData.unlockedSkins && !saveData.unlockedSkins[tInfo.unlockSkin]) {
+        saveData.unlockedSkins[tInfo.unlockSkin] = true;
+        persistSave();
+        showMissionToast(lang === 'en' ? ('✦ New Ball Skin Unlocked!') : ('✦ 台専用ボールスキン解放!!'), 2.8);
+      }
       if (audio.setTrack) audio.setTrack(tInfo.track);
       startPlay();
       syncSettingsUI();
-      showBanner('🏛 ' + tInfo.label, '完全オリジナル新ギミック搭載!!', 1.8, false);
-      showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.2);
+      showBanner('🏛 ' + dispLabel, lang === 'en' ? MODE_NAMES_EN[gameMode] : MODE_NAMES[gameMode], 1.8, false);
+      showMascotCheer(lang === 'en' ? tInfo.enCheer : tInfo.cheer, 2.2);
     };
-    if (needsCompile) {
-      beginTableLoading(tInfo.label, completeSwitch);
-      requestAnimationFrame(function () {
-        ensureRenderer(tInfo);
-        if (renderer && rendererTableId !== tInfo.id) {
-          if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
-          if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
-          else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
-          if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
-          rendererTableId = tInfo.id;
-        }
-        if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
+
+    var bootAfterScripts = function () {
+      pinball = window.TsukimoriCraftCore.createPinball(tInfo.mod);
+      if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
+      if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
+      if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
+      if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
+      ensureRenderer(tInfo);
+      if (renderer && rendererTableId !== tInfo.id) {
+        if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
+        if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
+        else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
+        if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
+        rendererTableId = tInfo.id;
+      }
+      if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
+    };
+
+    if (needsLoad) {
+      beginTableLoading(dispLabel, completeSwitch);
+      loadTableScripts(tInfo, function () {
+        requestAnimationFrame(bootAfterScripts);
       });
     } else {
+      pinball = window.TsukimoriCraftCore.createPinball(tInfo.mod);
+      if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
+      if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
+      if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
       completeSwitch();
     }
   }
@@ -413,27 +555,7 @@
     btnLobbyPlay.addEventListener('click', function () {
       ensureAudio();
       if (audio.playUiClick) audio.playUiClick();
-      if (lobbyTableIdx !== activeTableIdx) {
-        switchTable(lobbyTableIdx);
-      } else {
-        var tInfo = TABLE_LIST[activeTableIdx];
-        var completePlay = function () {
-          if (audio.setTrack && tInfo) audio.setTrack(tInfo.track);
-          startPlay();
-          syncSettingsUI();
-          if (tInfo) showBanner('🏛 ' + tInfo.label, MODE_NAMES[gameMode], 1.6, false);
-          showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.0);
-        };
-        if (!renderer) {
-          beginTableLoading(tInfo ? tInfo.label : '月時計の工房', completePlay);
-          requestAnimationFrame(function () {
-            ensureRenderer(tInfo);
-            if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
-          });
-        } else {
-          completePlay();
-        }
-      }
+      switchTable(lobbyTableIdx);
     });
   }
   setTimeout(function () { prefetchTableArt(lobbyTableIdx); }, 250);
@@ -843,6 +965,16 @@
         if (audio.playTaikoDrum) audio.playTaikoDrum();
         haptic('heavy');
       }
+      else if (ev.type === 'sky_updraft') {
+        if (audio.playWindUpdraft) audio.playWindUpdraft();
+        haptic('bumper'); showMascotCheer(lang === 'en' ? '✨ Updraft Boost!!' : '✨ 上昇気流!!', 1.8);
+        showMissionToast(lang === 'en' ? '✨ Sky Updraft Boost! +18,000' : '✨ 天空上昇気流ジェット!! +18,000', 1.6); dirty = true;
+      }
+      else if (ev.type === 'astrolabe_orbit') {
+        if (audio.playStarChime) audio.playStarChime();
+        haptic('bumper');
+        showMissionToast((lang === 'en' ? '🌟 Astrolabe Orbit ' : '🌟 星環オービット ') + ev.count + '/3', 1.5); dirty = true;
+      }
       else if (ev.type === 'ball_lost') {
         audio.playBallLost(); dirty = true;
         if (pinball.state.ballsLeft === 1) showMascotCheer('✦ ラスト1球!!', 2.0);
@@ -942,6 +1074,11 @@
     if (bannerTimer > 0 && !isPaused) { bannerTimer -= dt; if (bannerTimer <= 0) hideBanner(); }
     if (cheerTimer > 0) { cheerTimer -= dt; if (cheerTimer <= 0 && mascotCheer) mascotCheer.classList.remove('show'); }
     if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0 && missionToast) missionToast.classList.remove('show'); }
+
+    if (!pinball) {
+      if (fx && screenMode === 'shelf') fx.render({ time: now * 0.001 }, null, dt, saveData, shelfState);
+      return;
+    }
 
     var evs = [];
     if (screenMode === 'play' && !isPaused) {
