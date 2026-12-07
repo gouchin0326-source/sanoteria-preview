@@ -79,13 +79,23 @@
 
   var pinball = window.TsukimoriCraftCore.createPinball(TABLE_LIST[0].mod);
   var renderer = null;
+  var rendererTableId = '';
   var fx = window.TsukimoriCraftFX ? window.TsukimoriCraftFX.createFX(fxCanvas) : null;
   var audio = window.TsukimoriCraftAudio.createAudio();
-  setTimeout(function () {
+
+  function ensureRenderer(tInfo) {
+    if (renderer) return renderer;
     try {
       if (window.NeonPinballRenderer) {
-        renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders);
+        var opts = tInfo ? {
+          tableChunk: tInfo.shader || null,
+          pfUrl: tInfo.pf,
+          bbUrl: tInfo.bb,
+          palettes: (tInfo.mod && tInfo.mod.PALETTES) ? tInfo.mod.PALETTES : null
+        } : null;
+        renderer = window.NeonPinballRenderer.createRenderer(glCanvas, window.NeonPinballShaders, opts);
         if (renderer) {
+          rendererTableId = tInfo ? tInfo.id : TABLE_LIST[0].id;
           if (renderer.setQuality && saveData.settings && saveData.settings.ecoQuality) renderer.setQuality(true);
           renderer.resize(window.innerWidth, window.innerHeight);
         }
@@ -94,7 +104,8 @@
       renderer = null;
       if (typeof console !== 'undefined' && console.warn) console.warn('WebGL2 init fallback:', err);
     }
-  }, 0);
+    return renderer;
+  }
 
   if (pinball.tableApi && typeof saveData.cabinetTheme === 'number') pinball.tableApi.setCabinetTheme(saveData.cabinetTheme);
   if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
@@ -305,11 +316,13 @@
     if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
     if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
     if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
-    if (renderer) {
+    ensureRenderer(tInfo);
+    if (renderer && rendererTableId !== tInfo.id) {
       if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
       if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
       else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
       if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
+      rendererTableId = tInfo.id;
     }
     if (audio.setTrack) audio.setTrack(tInfo.track);
     startPlay();
@@ -337,15 +350,24 @@
     btnLobbyPlay.addEventListener('click', function () {
       ensureAudio();
       if (audio.playUiClick) audio.playUiClick();
-      if (lobbyTableIdx !== activeTableIdx) {
-        switchTable(lobbyTableIdx);
+      var launchNow = function () {
+        if (lobbyTableIdx !== activeTableIdx) {
+          switchTable(lobbyTableIdx);
+        } else {
+          var tInfo = TABLE_LIST[activeTableIdx];
+          ensureRenderer(tInfo);
+          if (audio.setTrack && tInfo) audio.setTrack(tInfo.track);
+          startPlay();
+          syncSettingsUI();
+          if (tInfo) showBanner('🏛 ' + tInfo.label, MODE_NAMES[gameMode], 1.6, false);
+          showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.0);
+        }
+      };
+      if (!renderer) {
+        btnLobbyPlay.textContent = '⏳ 3D台を準備中...';
+        requestAnimationFrame(function () { setTimeout(launchNow, 0); });
       } else {
-        var tInfo = TABLE_LIST[activeTableIdx];
-        if (audio.setTrack && tInfo) audio.setTrack(tInfo.track);
-        startPlay();
-        syncSettingsUI();
-        if (tInfo) showBanner('🏛 ' + tInfo.label, MODE_NAMES[gameMode], 1.6, false);
-        showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.0);
+        launchNow();
       }
     });
   }
@@ -828,28 +850,13 @@
   resize(); syncTitleMeta(); syncHUD();
 
   var loadingOverlay = document.getElementById('loadingOverlay');
-  var loadBarFill = document.getElementById('loadBarFill');
-  var loadPctEl = document.getElementById('loadPct');
-  var mascotWalker = document.getElementById('mascotWalker');
-  var loadStart = performance.now();
-  var loadPct = 0;
-  var loadDone = false;
+  if (loadingOverlay) loadingOverlay.classList.add('done');
   var lastTs = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
-    if (!loadDone && loadingOverlay) {
-      var el = now - loadStart;
-      var ready = !!(renderer && renderer.isArtReady && renderer.isArtReady());
-      var texP = (renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0;
-      var showPct = ready ? 100 : Math.min(95, Math.round(20 + (renderer ? 35 : 0) + texP * 40));
-      if (loadBarFill) loadBarFill.style.width = showPct + '%';
-      if (loadPctEl) loadPctEl.textContent = showPct + '%';
-      if (mascotWalker) mascotWalker.style.left = Math.max(8, Math.min(94, showPct)) + '%';
-      // ★v11.0 人工ウェイト完全撤去（準備完了しだい 0ms で即オープン！）
-      if (ready || el >= 1800) {
-        loadDone = true;
-        loadingOverlay.classList.add('done');
-      }
+    if (screenMode === 'lobby') {
+      lastTs = now;
+      return;
     }
     var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;

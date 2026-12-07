@@ -100,14 +100,14 @@
 </style>
 </head>
 <body class="in-lobby">
-  <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite">
+  <div id="loadingOverlay" class="loading-overlay done" role="status" aria-live="polite">
     <div class="load-stage" aria-hidden="true">
       <div id="mascotWalker" class="mascot-walker">
-        <img src="./assets/rabbit_mascot.webp" alt="">
+        <img src="./assets/rabbit_mascot.webp" alt="" decoding="async">
       </div>
     </div>
     <div class="load-bar-wrap" aria-hidden="true"><div id="loadBarFill" class="load-bar-fill"></div></div>
-    <div class="load-meta"><span class="load-label">NOW LOADING...</span><span id="loadPct" class="load-pct">0%</span></div>
+    <div class="load-meta"><span class="load-label">NOW LOADING...</span><span id="loadPct" class="load-pct">100%</span></div>
     <div class="load-sub">月時計の工房を準備中</div>
   </div>
   <canvas id="glCanvas" aria-label="TSUKIMORI CRAFT 3D Pinball"></canvas>
@@ -121,7 +121,7 @@
     </div>
     <div id="missionToast" class="mission-toast" role="status" aria-live="polite"></div>
     <div id="mascotCheer" class="mascot-cheer" aria-hidden="true">
-      <img src="./assets/rabbit_mascot.webp" alt="">
+      <img src="./assets/rabbit_mascot.webp" alt="" decoding="async">
       <div id="cheerText" class="cheer-bubble">✦ すごい!!</div>
     </div>
     <div class="wing-right">
@@ -139,7 +139,7 @@
     <div class="lobby-panel">
       <div class="lobby-head">
         <div class="lobby-brand">
-          <img src="./assets/rabbit_mascot.webp" alt="">
+          <img src="./assets/rabbit_mascot.webp" alt="" decoding="async">
           <div>
             <div class="lobby-title">TSUKIMORI CRAFT</div>
             <div class="lobby-sub">3つのからくり工房から台とモードを選んでスタート</div>
@@ -150,7 +150,7 @@
       <div class="lobby-sec-label">🏛 プレイ台を選ぶ（全3台）</div>
       <div class="table-grid" role="radiogroup" aria-label="プレイ台選択">
         <button class="table-card selected" type="button" data-table="0">
-          <img class="table-thumb" src="./assets/backbox_art.webp" alt="1号台 月時計の工房">
+          <img class="table-thumb" src="./assets/backbox_art.webp" alt="1号台 月時計の工房" decoding="async">
           <div class="table-info">
             <span class="table-badge">TABLE 01 · 真鍮からくり</span>
             <span class="table-name">月時計の工房</span>
@@ -159,7 +159,7 @@
           </div>
         </button>
         <button class="table-card" type="button" data-table="1">
-          <img class="table-thumb" src="./assets/abyss_backbox.webp" alt="2号台 深海潜水艦 アビス・ノーチラス">
+          <img class="table-thumb" src="./assets/abyss_backbox.webp" alt="2号台 深海潜水艦 アビス・ノーチラス" decoding="async">
           <div class="table-info">
             <span class="table-badge">TABLE 02 · 深海スチーム</span>
             <span class="table-name">深海潜水艦 アビス・ノーチラス</span>
@@ -168,7 +168,7 @@
           </div>
         </button>
         <button class="table-card" type="button" data-table="2">
-          <img class="table-thumb" src="./assets/sakura_backbox.webp" alt="3号台 夜桜からくり城 月影天守">
+          <img class="table-thumb" src="./assets/sakura_backbox.webp" alt="3号台 夜桜からくり城 月影天守" decoding="async">
           <div class="table-info">
             <span class="table-badge">TABLE 03 · 蒔絵からくり</span>
             <span class="table-name">夜桜からくり城 月影天守</span>
@@ -239,20 +239,20 @@
     <div id="gearChoices" style="display:flex;gap:6px;width:100%;justify-content:center;pointer-events:auto"></div>
   </div>
 
-  <script src="./core/save_collection.js"></script>
-  <script src="./core/table_registry.js"></script>
-  <script src="./core/audio_fx.js"></script>
-  <script src="./game/tables/clockwork_workshop.js"></script>
-  <script src="./game/tables/abyss_nautilus.js"></script>
-  <script src="./game/tables/sakura_castle.js"></script>
-  <script src="./game/pinball_core.js"></script>
-  <script src="./gl/shader_table_clockwork.js"></script>
-  <script src="./gl/shader_table_abyss.js"></script>
-  <script src="./gl/shader_table_sakura.js"></script>
-  <script src="./gl/pinball_shader.js"></script>
-  <script src="./gl/pinball_renderer.js"></script>
-  <script src="./gl/table_art_clockwork.js"></script>
-  <script src="./gl/fx_overlay.js"></script>
-  <script src="./app.js"></script>
+  <script defer src="./core/save_collection.js"></script>
+  <script defer src="./core/table_registry.js"></script>
+  <script defer src="./core/audio_fx.js"></script>
+  <script defer src="./game/tables/clockwork_workshop.js"></script>
+  <script defer src="./game/tables/abyss_nautilus.js"></script>
+  <script defer src="./game/tables/sakura_castle.js"></script>
+  <script defer src="./game/pinball_core.js"></script>
+  <script defer src="./gl/shader_table_clockwork.js"></script>
+  <script defer src="./gl/shader_table_abyss.js"></script>
+  <script defer src="./gl/shader_table_sakura.js"></script>
+  <script defer src="./gl/pinball_shader.js"></script>
+  <script defer src="./gl/pinball_renderer.js"></script>
+  <script defer src="./gl/table_art_clockwork.js"></script>
+  <script defer src="./gl/fx_overlay.js"></script>
+  <script defer src="./app.js"></script>
 </body>
 </html>

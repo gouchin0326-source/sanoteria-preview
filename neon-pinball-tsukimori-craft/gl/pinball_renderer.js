@@ -46,12 +46,13 @@
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 
-  function createRenderer(canvas, Shaders) {
+  function createRenderer(canvas, Shaders, opts) {
     var gl = canvas && canvas.getContext ? canvas.getContext('webgl2', {
       antialias: false, alpha: false, powerPreference: 'default', preserveDrawingBuffer: false
     }) : null;
     if (!gl) return null;
 
+    var o = opts || {};
     var rendererStr = '';
     try {
       var dbg = gl.getExtension('WEBGL_debug_renderer_info');
@@ -61,9 +62,10 @@
     var useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
     var scale = isSoftware ? 0.72 : 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
     var ecoQuality = isSoftware;
-    var activePalettes = THEME_PALETTES;
-    var pfAssetUrl = './assets/playfield_art.webp';
-    var bbAssetUrl = './assets/backbox_art.webp';
+    var activePalettes = (Array.isArray(o.palettes) && o.palettes.length) ? o.palettes : THEME_PALETTES;
+    var activeTableChunk = o.tableChunk || null;
+    var pfAssetUrl = o.pfUrl || './assets/playfield_art.webp';
+    var bbAssetUrl = o.bbUrl || './assets/backbox_art.webp';
     var dtSum = 0, dtCount = 0, drsCooldown = 0;
     var vao = null, tScene = null, tA = null, tB = null;
     var texPf = null, texBb = null, texLoaded = [0, 0];
@@ -97,6 +99,7 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       if (typeof Image !== 'undefined') {
         var img = new Image();
+        img.decoding = 'async';
         img.onload = function () {
           if (contextLost) return;
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -135,7 +138,8 @@
     function initGL() {
       useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
       vao = gl.createVertexArray();
-      pS = link(Shaders.VERT, Shaders.FRAG_SCENE);
+      var sceneSrc = (activeTableChunk && Shaders.buildSceneShader) ? Shaders.buildSceneShader(activeTableChunk) : Shaders.FRAG_SCENE;
+      pS = link(Shaders.VERT, sceneSrc);
       pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
       pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
       pC = link(Shaders.VERT, Shaders.FRAG_COMP);
