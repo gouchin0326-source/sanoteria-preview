@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:;">
+<title>TSUKIMORI CRAFT 2号台モック — 深海カラクリ潜水艦『アビス・ノーチラス』</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+  body{background:radial-gradient(circle at 50% 20%,#092438 0%,#030d18 65%,#01060d 100%);color:#e6f9ff;font-family:-apple-system,"Hiragino Sans",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px;overflow:hidden}
+  .hdr{display:flex;align-items:center;justify-content:space-between;width:min(96vw,430px);padding:8px 14px;border-radius:14px;background:rgba(6,24,42,.88);border:1.5px solid rgba(90,224,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .title{font-size:13px;font-weight:900;letter-spacing:.06em;color:#7ef4ff}
+  .sub{font-size:10px;color:#b8d8e8;opacity:.85}
+  .score{font-size:18px;font-weight:900;color:#ffd97d;text-align:right;font-variant-numeric:tabular-nums}
+  .stage{position:relative;width:min(96vw,430px);aspect-ratio:9/15;max-height:74vh;border-radius:22px;overflow:hidden;border:3px solid #b57b42;box-shadow:0 0 36px rgba(32,210,255,.22),inset 0 0 28px rgba(0,0,0,.85)}
+  canvas{width:100%;height:100%;display:block;touch-action:none}
+  .toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgba(4,20,36,.92);border:1.5px solid #5ef2ff;color:#fff4b8;font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s}
+  .toast.show{opacity:1}
+  .demos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(96vw,430px)}
+  .btn{min-height:44px;border-radius:12px;border:1.5px solid rgba(126,244,255,.4);background:linear-gradient(180deg,rgba(14,52,78,.95),rgba(6,26,44,.95));color:#dffaff;font-size:10.5px;font-weight:800;cursor:pointer;padding:4px 3px;line-height:1.2;transition:transform .08s,border-color .15s}
+  .btn:active{transform:scale(.96);border-color:#ffd97d}
+  .hint{font-size:10.5px;color:#9cc8dc;text-align:center}
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <div class="title">⚓ TABLE 2 MOCK：アビス・ノーチラス</div>
+      <div class="sub">深海カラクリ潜水艦（ORVIA 1枚HTMLモック・新ギミック4種）</div>
+    </div>
+    <div id="sc" class="score">0</div>
+  </div>
+  <div class="stage">
+    <canvas id="cv" width="360" height="600"></canvas>
+    <div id="toast" class="toast">📡 SONAR PING!!</div>
+  </div>
+  <div class="demos">
+    <button class="btn" id="bLift">🌊 水圧リフト<br>急上昇</button>
+    <button class="btn" id="bSonar">📡 ソナー<br>波紋探知</button>
+    <button class="btn" id="bBoss">🐙 クラーケン<br>ボス浮上</button>
+    <button class="btn" id="bTorp">🚀 3連魚雷<br>マルチ発射</button>
+  </div>
+  <div class="hint">操作：画面左/右タップ（または ← / → キー）でフリッパー · 上部ボタンで新ギミック即体験</div>
+
+<script>
+(function(){
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const scEl = document.getElementById('sc'), toastEl = document.getElementById('toast');
+  const W = 360, H = 600;
+  let score = 0, t = 0, toastT = 0;
+  let leftDown = false, rightDown = false;
+  let flL = 0.42, flR = Math.PI - 0.42;
+
+  // 新ギミック4種のモック状態
+  let sonarAng = 0, sonarWave = 0, sonarTreasure = { active: false, x: 180, y: 205, timer: 0 };
+  let liftGlow = 0;
+  let tentacles = [
+    { x: 112, y: 170, r: 22, hp: 1, flash: 0 },
+    { x: 180, y: 128, r: 24, hp: 1, flash: 0 },
+    { x: 248, y: 170, r: 22, hp: 1, flash: 0 }
+  ];
+  let kraken = { active: false, hp: 5, maxHp: 5, flash: 0, x: 180, y: 220 };
+  let torpCharge = 0;
+  let bubbles = Array.from({length: 26}, () => ({ x: 18 + Math.random() * 26, y: Math.random() * H, r: 1.5 + Math.random() * 3.2, s: 40 + Math.random() * 65 }));
+  let balls = [{ x: 332, y: 520, vx: -1.4, vy: -14.2, r: 9, color: '#e6f9ff' }];
+
+  // 超軽量 WebAudio（ソナーPING・魚雷・泡ヒット）
+  let ac = null;
+  function beep(f, d, type, g, f2){
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), gn = ac.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, ac.currentTime);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + d);
+      gn.gain.setValueAtTime(g || 0.08, ac.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+      o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch(_){}
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg; toastEl.classList.add('show'); toastT = 2.1;
+  }
+  function addPts(n){ score += n; scEl.textContent = score.toLocaleString(); }
+
+  function triggerSonar(){
+    sonarWave = 1.0;
+    sonarTreasure = { active: true, x: 115 + Math.random() * 130, y: 255 + Math.random() * 65, timer: 8.0 };
+    beep(1320, 0.45, 'sine', 0.09, 1280);
+    showToast('📡 SONAR PING!! 沈没船トレジャー探知!!');
+    addPts(15000);
+  }
+  function triggerKraken(){
+    kraken.active = true; kraken.hp = kraken.maxHp; kraken.flash = 1.0;
+    beep(140, 0.55, 'sawtooth', 0.11, 55);
+    showToast('🐙 深海クラーケン浮上!! 中央を撃ち抜け!!');
+  }
+  function triggerTorpedo(){
+    for (let i = 0; i < 2; i++) {
+      if (balls.length < 4) balls.push({ x: 180 + (i ? 22 : -22), y: 420, vx: (i ? 2.4 : -2.4), vy: -12.5, r: 9, color: '#7ef4ff' });
+    }
+    beep(240, 0.32, 'sawtooth', 0.11, 68);
+    showToast('🚀 3連魚雷マルチボール一斉発射!!');
+    addPts(30000);
+  }
+  function triggerLift(){
+    liftGlow = 1.0;
+    const b = balls[0]; b.x = 30; b.y = 430; b.vx = 0.2; b.vy = -16.5;
+    beep(320, 0.35, 'triangle', 0.09, 980);
+    showToast('🌊 深海水圧リフト!! 艦橋へ急上昇!!');
+    addPts(12000);
+  }
+
+  document.getElementById('bLift').onclick = triggerLift;
+  document.getElementById('bSonar').onclick = triggerSonar;
+  document.getElementById('bBoss').onclick = triggerKraken;
+  document.getElementById('bTorp').onclick = triggerTorpedo;
+
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect();
+    if ((e.clientX - r.left) < r.width * 0.5) leftDown = true; else rightDown = true;
+    beep(180, 0.05, 'triangle', 0.05, 95);
+  });
+  window.addEventListener('pointerup', () => { leftDown = false; rightDown = false; });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') leftDown = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') rightDown = true;
+    if (e.key === ' ') { balls[0].x = 332; balls[0].y = 520; balls[0].vx = -1.6; balls[0].vy = -14.8; }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') leftDown = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') rightDown = false;
+  });
+
+  function stepFlipper(b, px, py, ang, len, up){
+    const ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len;
+    const dx = ex - px, dy = ey - py, l2 = dx*dx + dy*dy;
+    const u = Math.max(0, Math.min(1, ((b.x - px)*dx + (b.y - py)*dy) / l2));
+    const cx = px + dx*u, cy = py + dy*u;
+    const nx = b.x - cx, ny = b.y - cy, d = Math.hypot(nx, ny);
+    if (d < b.r + 7 && d > 0.01) {
+      const ux = nx/d, uy = ny/d;
+      b.x = cx + ux*(b.r + 7.5); b.y = cy + uy*(b.r + 7.5);
+      const boost = up ? 12.2 : 4.2;
+      b.vx = ux * boost + (Math.random() - 0.5) * 1.4;
+      b.vy = -Math.abs(uy * boost) - (up ? 4.2 : 1.0);
+      if (up) beep(420, 0.07, 'triangle', 0.06, 760);
+    }
+  }
+
+  function loop(){
+    requestAnimationFrame(loop);
+    t += 0.016;
+    sonarAng = (sonarAng + 0.025) % (Math.PI * 2);
+    if (sonarWave > 0) sonarWave = Math.max(0, sonarWave - 0.018);
+    if (liftGlow > 0) liftGlow = Math.max(0, liftGlow - 0.02);
+    if (kraken.flash > 0) kraken.flash = Math.max(0, kraken.flash - 0.06);
+    if (toastT > 0) { toastT -= 0.016; if (toastT <= 0) toastEl.classList.remove('show'); }
+    if (sonarTreasure.active) { sonarTreasure.timer -= 0.016; if (sonarTreasure.timer <= 0) sonarTreasure.active = false; }
+
+    flL += ((leftDown ? -0.45 : 0.42) - flL) * 0.42;
+    flR += ((rightDown ? Math.PI + 0.45 : Math.PI - 0.42) - flR) * 0.42;
+
+    for (let bi = balls.length - 1; bi >= 0; bi--) {
+      const b = balls[bi];
+      b.vy += 0.28;
+      // ① 左外周：深海水圧リフト（気泡ジェット急上昇）
+      if (b.x < 46 && b.y > 120 && b.y < 470 && b.vy > -12) {
+        b.vy -= 0.92; liftGlow = 0.85;
+      }
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < 16 + b.r) { b.x = 16 + b.r; b.vx = Math.abs(b.vx) * 0.82; }
+      if (b.x > W - 16 - b.r) { b.x = W - 16 - b.r; b.vx = -Math.abs(b.vx) * 0.82; }
+      if (b.y < 42 + b.r) { b.y = 42 + b.r; b.vy = Math.abs(b.vy) * 0.82; }
+
+      // ② クラーケン触手バンパー
+      for (const tc of tentacles) {
+        if (tc.flash > 0) tc.flash = Math.max(0, tc.flash - 0.05);
+        const dx = b.x - tc.x, dy = b.y - tc.y, d = Math.hypot(dx, dy);
+        if (d < b.r + tc.r && d > 0.01) {
+          b.vx = (dx/d) * 9.5; b.vy = (dy/d) * 9.5;
+          tc.flash = 1.0; addPts(5000); beep(580, 0.09, 'triangle', 0.07, 920);
+          torpCharge++;
+          if (torpCharge === 4) { triggerSonar(); }
+          if (torpCharge >= 7 && !kraken.active) { torpCharge = 0; triggerKraken(); }
+        }
+      }
+      // ③ ソナー探知トレジャー
+      if (sonarTreasure.active && Math.hypot(b.x - sonarTreasure.x, b.y - sonarTreasure.y) < b.r + 18) {
+        sonarTreasure.active = false; addPts(50000); beep(1046, 0.25, 'sine', 0.09, 1568);
+        showToast('💎 沈没船トレジャー獲得!! +50,000');
+      }
+      // ④ クラーケンボス直撃
+      if (kraken.active && Math.hypot(b.x - kraken.x, b.y - kraken.y) < b.r + 30) {
+        const dx = b.x - kraken.x, dy = b.y - kraken.y, d = Math.hypot(dx, dy) || 1;
+        b.vx = (dx/d) * 11; b.vy = (dy/d) * 11;
+        kraken.hp--; kraken.flash = 1.0; addPts(40000); beep(240, 0.14, 'sawtooth', 0.09, 110);
+        if (kraken.hp <= 0) { kraken.active = false; triggerTorpedo(); addPts(200000); showToast('👑 クラーケン撃破!! +200,000 & 3連魚雷!!'); }
+      }
+
+      // 下部フリッパー
+      stepFlipper(b, 84, 526, flL, 76, leftDown);
+      stepFlipper(b, 276, 526, flR, 76, rightDown);
+
+      // 落下リスポーン（モックなので永遠に遊べる）
+      if (b.y > H + 20) {
+        if (balls.length > 1) { balls.splice(bi, 1); }
+        else { b.x = 332; b.y = 520; b.vx = -1.5; b.vy = -14.5; }
+      }
+    }
+
+    // 描画：深海潜水艦キャビネット
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#072238'); bg.addColorStop(0.55, '#041425'); bg.addColorStop(1, '#020b15');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    // ブロンズ潜水艦リベット外枠
+    ctx.strokeStyle = '#c88c4b'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W-10, H-10);
+    ctx.fillStyle = '#f2c17d';
+    for (let ry = 28; ry < H - 20; ry += 42) {
+      ctx.beginPath(); ctx.arc(8, ry, 2.2, 0, 6.28); ctx.arc(W-8, ry, 2.2, 0, 6.28); ctx.fill();
+    }
+
+    // ① 左・深海水圧リフトレーン
+    ctx.fillStyle = `rgba(40, 220, 255, ${0.10 + liftGlow * 0.25})`;
+    ctx.fillRect(14, 90, 34, 390);
+    ctx.strokeStyle = 'rgba(110, 240, 255, 0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(48, 120); ctx.lineTo(48, 470); ctx.stroke();
+    ctx.fillStyle = 'rgba(160, 248, 255, 0.72)';
+    for (const bb of bubbles) {
+      bb.y -= bb.s * 0.016; if (bb.y < 95) bb.y = 475;
+      ctx.beginPath(); ctx.arc(bb.x, bb.y, bb.r, 0, 6.28); ctx.fill();
+    }
+    ctx.fillStyle = '#8ef4ff'; ctx.font = '900 9px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('LIFT', 31, 108);
+
+    // ③ 中央ソナー波紋レーダー
+    ctx.save();
+    ctx.translate(180, 310);
+    ctx.strokeStyle = 'rgba(62, 240, 200, 0.26)'; ctx.lineWidth = 1.4;
+    for (const rr of [34, 64, 94]) { ctx.beginPath(); ctx.arc(0, 0, rr, 0, 6.28); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(62, 245, 205, 0.14)';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 94, sonarAng - 0.45, sonarAng); ctx.closePath(); ctx.fill();
+    if (sonarWave > 0) {
+      ctx.strokeStyle = `rgba(110, 255, 220, ${sonarWave})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, (1 - sonarWave) * 145, 0, 6.28); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 探知された沈没船トレジャー
+    if (sonarTreasure.active) {
+      ctx.beginPath(); ctx.arc(sonarTreasure.x, sonarTreasure.y, 16 + Math.sin(t*12)*3, 0, 6.28);
+      ctx.fillStyle = 'rgba(255, 215, 90, 0.28)'; ctx.fill();
+      ctx.strokeStyle = '#ffe57a'; ctx.lineWidth = 2.4; ctx.stroke();
+      ctx.fillStyle = '#fff5c0'; ctx.font = '900 12px system-ui'; ctx.fillText('💎', sonarTreasure.x, sonarTreasure.y + 4);
+    }
+
+    // ② 巨大クラーケン3連触手バンパー
+    for (const tc of tentacles) {
+      ctx.beginPath(); ctx.arc(tc.x, tc.y, tc.r + tc.flash * 4, 0, 6.28);
+      ctx.fillStyle = tc.flash > 0.1 ? '#fff4c8' : '#b83254'; ctx.fill();
+      ctx.strokeStyle = '#f0b868'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.fillStyle = '#ffe0a8'; ctx.font = '900 11px system-ui'; ctx.fillText('🐙', tc.x, tc.y + 4);
+    }
+
+    // クラーケン深海ボス
+    if (kraken.active) {
+      const pulse = 1 + Math.sin(t * 9) * 0.08;
+      ctx.beginPath(); ctx.arc(kraken.x, kraken.y, 30 * pulse, 0, 6.28);
+      ctx.fillStyle = kraken.flash > 0.1 ? '#ffffff' : 'rgba(225, 36, 78, 0.88)'; ctx.fill();
+      ctx.strokeStyle = '#ffcf6e'; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 10px system-ui';
+      ctx.fillText(`🐙 KRAKEN HP ${kraken.hp}/${kraken.maxHp}`, kraken.x, kraken.y - 36);
+    }
+
+    // 下部ブロンズ＆アクア・フリッパー
+    function drawFlip(px, py, ang, len){
+      ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+      ctx.fillStyle = '#d99a4e'; ctx.strokeStyle = '#5ef2ff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-8, -7, len + 16, 14, 7); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    drawFlip(84, 526, flL, 76);
+    drawFlip(276, 526, flR, 76);
+
+    // 鋼球（深海発光トレイル付き）
+    for (const b of balls) {
+      const gr = ctx.createRadialGradient(b.x - 3, b.y - 3, 1, b.x, b.y, b.r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.55, b.color); gr.addColorStop(1, '#265c78');
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fillStyle = gr; ctx.fill();
+    }
+  }
+  loop();
+})();
+</script>
+</body>
+</html>
