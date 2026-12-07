@@ -307,6 +307,57 @@
     pendingLaunch = true;
   }
 
+  var prefetchedUrls = {};
+  function prefetchTableArt(idx) {
+    var tInfo = TABLE_LIST[idx];
+    if (!tInfo || typeof Image === 'undefined') return;
+    if (tInfo.pf && !prefetchedUrls[tInfo.pf]) {
+      prefetchedUrls[tInfo.pf] = true;
+      var im = new Image();
+      im.decoding = 'async';
+      try { im.fetchPriority = 'low'; } catch (_) {}
+      im.src = tInfo.pf;
+    }
+  }
+
+  var loadingOverlay = document.getElementById('loadingOverlay');
+  var loadBarFill = document.getElementById('loadBarFill');
+  var loadPctEl = document.getElementById('loadPct');
+  var loadSubEl = loadingOverlay ? loadingOverlay.querySelector('.load-sub') : null;
+  var mascotWalker = document.getElementById('mascotWalker');
+  var loadingActive = false;
+  var loadStart = 0;
+  var loadDisplayPct = 0;
+  var pendingPlayDone = null;
+
+  function setLoadingVisual(pct) {
+    var p = Math.max(0, Math.min(100, Math.round(pct)));
+    if (loadBarFill) loadBarFill.style.width = p + '%';
+    if (loadPctEl) loadPctEl.textContent = p + '%';
+    if (mascotWalker) mascotWalker.style.left = Math.max(8, Math.min(94, p)) + '%';
+  }
+
+  function beginTableLoading(label, onReady) {
+    loadingActive = true;
+    loadStart = performance.now();
+    loadDisplayPct = 8;
+    pendingPlayDone = onReady;
+    if (loadSubEl) loadSubEl.textContent = label + ' を準備中...';
+    setLoadingVisual(8);
+    if (loadingOverlay) loadingOverlay.classList.remove('done');
+  }
+
+  function finishTableLoading() {
+    loadingActive = false;
+    setLoadingVisual(100);
+    var cb = pendingPlayDone;
+    pendingPlayDone = null;
+    if (cb) cb();
+    setTimeout(function () {
+      if (loadingOverlay && !loadingActive) loadingOverlay.classList.add('done');
+    }, 120);
+  }
+
   function switchTable(idx) {
     activeTableIdx = ((idx | 0) % TABLE_LIST.length + TABLE_LIST.length) % TABLE_LIST.length;
     lobbyTableIdx = activeTableIdx;
@@ -316,19 +367,30 @@
     if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
     if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
     if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
-    ensureRenderer(tInfo);
-    if (renderer && rendererTableId !== tInfo.id) {
-      if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
-      if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
-      else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
-      if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
-      rendererTableId = tInfo.id;
+    var needsCompile = (!renderer || rendererTableId !== tInfo.id);
+    var completeSwitch = function () {
+      if (audio.setTrack) audio.setTrack(tInfo.track);
+      startPlay();
+      syncSettingsUI();
+      showBanner('🏛 ' + tInfo.label, '完全オリジナル新ギミック搭載!!', 1.8, false);
+      showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.2);
+    };
+    if (needsCompile) {
+      beginTableLoading(tInfo.label, completeSwitch);
+      requestAnimationFrame(function () {
+        ensureRenderer(tInfo);
+        if (renderer && rendererTableId !== tInfo.id) {
+          if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
+          if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
+          else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
+          if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
+          rendererTableId = tInfo.id;
+        }
+        if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
+      });
+    } else {
+      completeSwitch();
     }
-    if (audio.setTrack) audio.setTrack(tInfo.track);
-    startPlay();
-    syncSettingsUI();
-    showBanner('🏛 ' + tInfo.label, '完全オリジナル新ギミック搭載!!', 1.8, false);
-    showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.2);
   }
 
   for (var lc = 0; lc < lobbyTableCards.length; lc++) {
@@ -336,6 +398,7 @@
       lobbyTableIdx = parseInt(this.getAttribute('data-table'), 10) || 0;
       if (audio.playUiClick) audio.playUiClick();
       syncLobbyUI();
+      prefetchTableArt(lobbyTableIdx);
     });
   }
   for (var lm = 0; lm < lobbyModeBtns.length; lm++) {
@@ -350,27 +413,30 @@
     btnLobbyPlay.addEventListener('click', function () {
       ensureAudio();
       if (audio.playUiClick) audio.playUiClick();
-      var launchNow = function () {
-        if (lobbyTableIdx !== activeTableIdx) {
-          switchTable(lobbyTableIdx);
-        } else {
-          var tInfo = TABLE_LIST[activeTableIdx];
-          ensureRenderer(tInfo);
+      if (lobbyTableIdx !== activeTableIdx) {
+        switchTable(lobbyTableIdx);
+      } else {
+        var tInfo = TABLE_LIST[activeTableIdx];
+        var completePlay = function () {
           if (audio.setTrack && tInfo) audio.setTrack(tInfo.track);
           startPlay();
           syncSettingsUI();
           if (tInfo) showBanner('🏛 ' + tInfo.label, MODE_NAMES[gameMode], 1.6, false);
           showMascotCheer(activeTableIdx === 1 ? '⚓ 深海へ潜航!!' : (activeTableIdx === 2 ? '🌸 夜桜天守へ!!' : '⚙ 月時計の工房!'), 2.0);
+        };
+        if (!renderer) {
+          beginTableLoading(tInfo ? tInfo.label : '月時計の工房', completePlay);
+          requestAnimationFrame(function () {
+            ensureRenderer(tInfo);
+            if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
+          });
+        } else {
+          completePlay();
         }
-      };
-      if (!renderer) {
-        btnLobbyPlay.textContent = '⏳ 3D台を準備中...';
-        requestAnimationFrame(function () { setTimeout(launchNow, 0); });
-      } else {
-        launchNow();
       }
     });
   }
+  setTimeout(function () { prefetchTableArt(lobbyTableIdx); }, 250);
   if (btnLobby) {
     btnLobby.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -849,11 +915,24 @@
   window.addEventListener('resize', resize);
   resize(); syncTitleMeta(); syncHUD();
 
-  var loadingOverlay = document.getElementById('loadingOverlay');
   if (loadingOverlay) loadingOverlay.classList.add('done');
   var lastTs = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
+    if (loadingActive) {
+      var el = Math.max(0, now - loadStart);
+      var realP = (renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0;
+      var ready = !!(renderer && renderer.isReady && renderer.isReady());
+      if (ready || el >= 8000) {
+        finishTableLoading();
+      } else {
+        var smoothTarget = Math.min(96, Math.max(10, Math.round(10 + realP * 68 + (1 - realP) * (1 - Math.exp(-el / 1100)) * 78)));
+        if (smoothTarget > loadDisplayPct) loadDisplayPct = Math.min(96, loadDisplayPct + Math.max(1, (smoothTarget - loadDisplayPct) * 0.25));
+        setLoadingVisual(loadDisplayPct);
+      }
+      lastTs = now;
+      return;
+    }
     if (screenMode === 'lobby') {
       lastTs = now;
       return;

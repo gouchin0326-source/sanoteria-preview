@@ -76,17 +76,53 @@
     var bumperBuf = new Float32Array(6 * 4);
     var bumperColBuf = new Float32Array(6 * 3);
     var flipperBuf = new Float32Array(3 * 4);
+    var kParallel = gl.getExtension('KHR_parallel_shader_compile');
+    var pendingInit = null;
+    var pendingSwap = null;
+    var shadersReady = false;
 
-    function compile(type, src) {
-      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { var l = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(l); }
-      return s;
-    }
-    function link(vs, fs) {
-      var v = compile(gl.VERTEX_SHADER, vs), f = compile(gl.FRAGMENT_SHADER, fs);
+    function startLink(vs, fs) {
+      var v = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(v, vs); gl.compileShader(v);
+      var f = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(f, fs); gl.compileShader(f);
       var p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { var l = gl.getProgramInfoLog(p); gl.deleteProgram(p); throw new Error(l); }
-      gl.deleteShader(v); gl.deleteShader(f); return p;
+      return { p: p, v: v, f: f, done: false };
+    }
+    function finishLink(job) {
+      if (job.done) return job.p;
+      if (kParallel && !gl.getProgramParameter(job.p, kParallel.COMPLETION_STATUS_KHR)) return null;
+      job.done = true;
+      var ok = gl.getProgramParameter(job.p, gl.LINK_STATUS);
+      if (!ok) {
+        var pl = gl.getProgramInfoLog(job.p) || gl.getShaderInfoLog(job.f) || gl.getShaderInfoLog(job.v) || 'link failed';
+        gl.deleteShader(job.v); gl.deleteShader(job.f); gl.deleteProgram(job.p);
+        throw new Error(pl);
+      }
+      gl.deleteShader(job.v); gl.deleteShader(job.f);
+      return job.p;
+    }
+    function bindSceneUniforms(prog) {
+      return {
+        uResolution: gl.getUniformLocation(prog, 'uResolution'), uTime: gl.getUniformLocation(prog, 'uTime'),
+        uFov: gl.getUniformLocation(prog, 'uFov'), uFever: gl.getUniformLocation(prog, 'uFever'),
+        uFeverGauge: gl.getUniformLocation(prog, 'uFeverGauge'), uPlunger: gl.getUniformLocation(prog, 'uPlunger'),
+        uCamPos: gl.getUniformLocation(prog, 'uCamPos'), uCamForward: gl.getUniformLocation(prog, 'uCamForward'),
+        uCamRight: gl.getUniformLocation(prog, 'uCamRight'), uCamUp: gl.getUniformLocation(prog, 'uCamUp'),
+        uThemeColA: gl.getUniformLocation(prog, 'uThemeColA'), uThemeColB: gl.getUniformLocation(prog, 'uThemeColB'),
+        uAccentCol: gl.getUniformLocation(prog, 'uAccentCol'), uFrameCol: gl.getUniformLocation(prog, 'uFrameCol'),
+        uMetalCol: gl.getUniformLocation(prog, 'uMetalCol'), uThemeId: gl.getUniformLocation(prog, 'uThemeId'),
+        uBallSkin: gl.getUniformLocation(prog, 'uBallSkin'),
+        uBalls: gl.getUniformLocation(prog, 'uBalls[0]'), uBallVel: gl.getUniformLocation(prog, 'uBallVel[0]'),
+        uBumpers: gl.getUniformLocation(prog, 'uBumpers[0]'),
+        uBumperCols: gl.getUniformLocation(prog, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(prog, 'uFlippers[0]'),
+        uSlingFlash: gl.getUniformLocation(prog, 'uSlingFlash'), uSavePost: gl.getUniformLocation(prog, 'uSavePost'),
+        uMechA: gl.getUniformLocation(prog, 'uMechA'), uMechB: gl.getUniformLocation(prog, 'uMechB'),
+        uMechC: gl.getUniformLocation(prog, 'uMechC'), uMechD: gl.getUniformLocation(prog, 'uMechD'),
+        uMechE: gl.getUniformLocation(prog, 'uMechE'), uMechF: gl.getUniformLocation(prog, 'uMechF'),
+        uActionA: gl.getUniformLocation(prog, 'uActionA'), uActionB: gl.getUniformLocation(prog, 'uActionB'),
+        uPlayfieldTex: gl.getUniformLocation(prog, 'uPlayfieldTex'),
+        uBackboxTex: gl.getUniformLocation(prog, 'uBackboxTex'),
+        uHasTex: gl.getUniformLocation(prog, 'uHasTex')
+      };
     }
 
     function mkImgTex(url, idx) {
@@ -109,6 +145,7 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           texLoaded[idx] = 1;
         };
+        img.onerror = function () { texLoaded[idx] = 1; };
         img.src = url;
       }
       return tex;
@@ -135,48 +172,68 @@
       tScene = mkT(sw, sh); tA = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1)); tB = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1));
     }
 
+    function pollReady() {
+      if (contextLost) return false;
+      if (pendingInit) {
+        try {
+          var jS = finishLink(pendingInit.s);
+          var jB = finishLink(pendingInit.b);
+          var jBl = finishLink(pendingInit.bl);
+          var jC = finishLink(pendingInit.c);
+          if (jS && jB && jBl && jC) {
+            pS = jS; pB = jB; pBl = jBl; pC = jC;
+            uS = bindSceneUniforms(pS);
+            uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
+            uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
+            uC = {
+              uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
+              uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave'),
+              uSlowMo: gl.getUniformLocation(pC, 'uSlowMo')
+            };
+            pendingInit = null;
+            shadersReady = true;
+          }
+        } catch (e) {
+          console.warn('Shader init failed:', e);
+          pendingInit = null;
+        }
+      }
+      if (pendingSwap) {
+        try {
+          var nextP = finishLink(pendingSwap);
+          if (nextP) {
+            if (pS) gl.deleteProgram(pS);
+            pS = nextP;
+            uS = bindSceneUniforms(pS);
+            pendingSwap = null;
+            shadersReady = true;
+          }
+        } catch (e) {
+          console.warn('setTableShader failed:', e);
+          pendingSwap = null;
+          shadersReady = !!pS;
+        }
+      }
+      return shadersReady;
+    }
+
     function initGL() {
       useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
       vao = gl.createVertexArray();
+      shadersReady = false;
       var sceneSrc = (activeTableChunk && Shaders.buildSceneShader) ? Shaders.buildSceneShader(activeTableChunk) : Shaders.FRAG_SCENE;
-      pS = link(Shaders.VERT, sceneSrc);
-      pB = link(Shaders.VERT, Shaders.FRAG_BLOOM);
-      pBl = link(Shaders.VERT, Shaders.FRAG_BLUR);
-      pC = link(Shaders.VERT, Shaders.FRAG_COMP);
+      pendingInit = {
+        s: startLink(Shaders.VERT, sceneSrc),
+        b: startLink(Shaders.VERT, Shaders.FRAG_BLOOM),
+        bl: startLink(Shaders.VERT, Shaders.FRAG_BLUR),
+        c: startLink(Shaders.VERT, Shaders.FRAG_COMP)
+      };
       texLoaded = [0, 0];
       texPf = mkImgTex(pfAssetUrl, 0);
       texBb = mkImgTex(bbAssetUrl, 1);
-      uS = {
-        uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
-        uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
-        uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
-        uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
-        uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
-        uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
-        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'), uFrameCol: gl.getUniformLocation(pS, 'uFrameCol'),
-        uMetalCol: gl.getUniformLocation(pS, 'uMetalCol'), uThemeId: gl.getUniformLocation(pS, 'uThemeId'),
-        uBallSkin: gl.getUniformLocation(pS, 'uBallSkin'),
-        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBallVel: gl.getUniformLocation(pS, 'uBallVel[0]'),
-        uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
-        uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
-        uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
-        uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
-        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
-        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF'),
-        uActionA: gl.getUniformLocation(pS, 'uActionA'), uActionB: gl.getUniformLocation(pS, 'uActionB'),
-        uPlayfieldTex: gl.getUniformLocation(pS, 'uPlayfieldTex'),
-        uBackboxTex: gl.getUniformLocation(pS, 'uBackboxTex'),
-        uHasTex: gl.getUniformLocation(pS, 'uHasTex')
-      };
-      uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
-      uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
-      uC = {
-        uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
-        uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave'),
-        uSlowMo: gl.getUniformLocation(pC, 'uSlowMo')
-      };
       tScene = null; tA = null; tB = null;
       rebuild();
+      if (!kParallel) pollReady();
     }
 
     initGL();
@@ -204,7 +261,7 @@
 
     function render(rs, dt) {
       var cam = calcCamera(outW, outH, rs);
-      if (contextLost || !tScene) return cam;
+      if (contextLost || !tScene || !pollReady() || !pS) return cam;
 
       if (dt > 0 && dt < 0.25) {
         dtSum += dt; dtCount++; drsCooldown = Math.max(0, drsCooldown - dt);
@@ -322,35 +379,25 @@
 
     function setTableShader(tableChunk) {
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
+      activeTableChunk = tableChunk;
       var src = Shaders.buildSceneShader(tableChunk);
-      var nextP = null;
-      try { nextP = link(Shaders.VERT, src); } catch (e) { console.warn('setTableShader failed:', e); return false; }
-      if (!nextP) return false;
-      if (pS) gl.deleteProgram(pS);
-      pS = nextP;
-      uS = {
-        uResolution: gl.getUniformLocation(pS, 'uResolution'), uTime: gl.getUniformLocation(pS, 'uTime'),
-        uFov: gl.getUniformLocation(pS, 'uFov'), uFever: gl.getUniformLocation(pS, 'uFever'),
-        uFeverGauge: gl.getUniformLocation(pS, 'uFeverGauge'), uPlunger: gl.getUniformLocation(pS, 'uPlunger'),
-        uCamPos: gl.getUniformLocation(pS, 'uCamPos'), uCamForward: gl.getUniformLocation(pS, 'uCamForward'),
-        uCamRight: gl.getUniformLocation(pS, 'uCamRight'), uCamUp: gl.getUniformLocation(pS, 'uCamUp'),
-        uThemeColA: gl.getUniformLocation(pS, 'uThemeColA'), uThemeColB: gl.getUniformLocation(pS, 'uThemeColB'),
-        uAccentCol: gl.getUniformLocation(pS, 'uAccentCol'), uFrameCol: gl.getUniformLocation(pS, 'uFrameCol'),
-        uMetalCol: gl.getUniformLocation(pS, 'uMetalCol'), uThemeId: gl.getUniformLocation(pS, 'uThemeId'),
-        uBallSkin: gl.getUniformLocation(pS, 'uBallSkin'),
-        uBalls: gl.getUniformLocation(pS, 'uBalls[0]'), uBallVel: gl.getUniformLocation(pS, 'uBallVel[0]'),
-        uBumpers: gl.getUniformLocation(pS, 'uBumpers[0]'),
-        uBumperCols: gl.getUniformLocation(pS, 'uBumperCols[0]'), uFlippers: gl.getUniformLocation(pS, 'uFlippers[0]'),
-        uSlingFlash: gl.getUniformLocation(pS, 'uSlingFlash'), uSavePost: gl.getUniformLocation(pS, 'uSavePost'),
-        uMechA: gl.getUniformLocation(pS, 'uMechA'), uMechB: gl.getUniformLocation(pS, 'uMechB'),
-        uMechC: gl.getUniformLocation(pS, 'uMechC'), uMechD: gl.getUniformLocation(pS, 'uMechD'),
-        uMechE: gl.getUniformLocation(pS, 'uMechE'), uMechF: gl.getUniformLocation(pS, 'uMechF'),
-        uActionA: gl.getUniformLocation(pS, 'uActionA'), uActionB: gl.getUniformLocation(pS, 'uActionB'),
-        uPlayfieldTex: gl.getUniformLocation(pS, 'uPlayfieldTex'),
-        uBackboxTex: gl.getUniformLocation(pS, 'uBackboxTex'),
-        uHasTex: gl.getUniformLocation(pS, 'uHasTex')
-      };
+      shadersReady = false;
+      pendingSwap = startLink(Shaders.VERT, src);
+      if (!kParallel) pollReady();
       return true;
+    }
+
+    function getLoadProgress() {
+      pollReady();
+      var texP = (texLoaded[0] + texLoaded[1]) * 0.5;
+      var shP = 1.0;
+      if (pendingInit) {
+        var doneC = (pendingInit.s.done ? 1 : 0) + (pendingInit.b.done ? 1 : 0) + (pendingInit.bl.done ? 1 : 0) + (pendingInit.c.done ? 1 : 0);
+        shP = doneC * 0.25;
+      } else if (pendingSwap) {
+        shP = pendingSwap.done ? 1.0 : 0.0;
+      }
+      return Math.min(1.0, shP * 0.65 + texP * 0.35);
     }
 
     return {
@@ -359,8 +406,10 @@
       loadTableAssets: loadTableAssets,
       setThemePalettes: setThemePalettes,
       setTableShader: setTableShader,
+      pollReady: pollReady,
+      isReady: function () { return pollReady() && texLoaded[0] === 1 && texLoaded[1] === 1; },
       isArtReady: function () { return texLoaded[0] === 1 && texLoaded[1] === 1; },
-      getLoadProgress: function () { return (texLoaded[0] + texLoaded[1]) * 0.5; }
+      getLoadProgress: getLoadProgress
     };
   }
 
