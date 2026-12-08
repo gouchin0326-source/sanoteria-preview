@@ -249,9 +249,25 @@
       <button id="setQuality" class="setting-row" type="button">画質：✨ 最高品質</button>
       <button id="setSound" class="setting-row" type="button">サウンド：ON</button>
       <button id="setHaptics" class="setting-row" type="button">バイブ振動：ON</button>
+      <button id="setTransfer" class="setting-row" type="button">💾 セーブ引継ぎ（コード保存／復元）</button>
       <button id="setRestart" class="setting-row" type="button">↻ はじめからやり直す</button>
       <button id="setClear" class="setting-row" type="button">セーブ初期化</button>
       <button id="setClose" class="setting-row" type="button">とじる（プレイ再開）</button>
+    </div>
+  </div>
+
+  <div id="resultModal" class="settings-modal" role="dialog" aria-label="プレイ結果">
+    <div class="settings-card" style="text-align:center;gap:12px">
+      <div id="resBadge" style="font-size:12px;font-weight:900;letter-spacing:.12em;color:#ffdf78">RESULT</div>
+      <div id="resScore" style="font-size:32px;font-weight:900;color:#fff6d0;text-shadow:0 3px 14px rgba(255,204,76,.45);line-height:1.1">0</div>
+      <div id="resRank" style="font-size:15px;font-weight:900;color:#8cf8ff">RANK B · ⚙ 見習い職人</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0">
+        <div style="padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(232,192,104,.24)"><div style="font-size:10px;color:rgba(240,222,178,.72)">MAX COMBO</div><div id="resCombo" style="font-size:16px;font-weight:900;color:#ffe885">0</div></div>
+        <div style="padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(232,192,104,.24)"><div style="font-size:10px;color:rgba(240,222,178,.72)">SHARDS</div><div id="resShards" style="font-size:16px;font-weight:900;color:#8cf8ff">✦ 0</div></div>
+        <div style="padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(232,192,104,.24)"><div style="font-size:10px;color:rgba(240,222,178,.72)">RELICS</div><div id="resRelics" style="font-size:16px;font-weight:900;color:#ffb8e0">0/12</div></div>
+      </div>
+      <button id="btnResReplay" class="lobby-play-btn" type="button">▶ もう1回プレイ！</button>
+      <button id="btnResLobby" class="setting-row" type="button" style="text-align:center">🏛 別の台・モードを選ぶ</button>
     </div>
   </div>
 

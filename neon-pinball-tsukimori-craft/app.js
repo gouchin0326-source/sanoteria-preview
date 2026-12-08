@@ -727,7 +727,34 @@
     settingsModal.classList.add('open');
   });
   setClose.addEventListener('click', function () { isPaused = false; settingsModal.classList.remove('open'); });
-  if (setRestart) setRestart.addEventListener('click', function () { startPlay(); showMissionToast('↻ 新しいゲームを開始しました', 1.6); });
+  var setTransfer = document.getElementById('setTransfer');
+  var resultModal = document.getElementById('resultModal');
+  var btnResReplay = document.getElementById('btnResReplay');
+  var btnResLobby = document.getElementById('btnResLobby');
+  if (btnResReplay) btnResReplay.addEventListener('click', function () { if (resultModal) resultModal.classList.remove('open'); startPlay(); });
+  if (btnResLobby) btnResLobby.addEventListener('click', function () { if (resultModal) resultModal.classList.remove('open'); setScreenMode('lobby'); });
+  if (setTransfer) {
+    setTransfer.addEventListener('click', function () {
+      try {
+        var code = 'TSK1:' + btoa(unescape(encodeURIComponent(JSON.stringify(saveData))));
+        var msg = lang === 'en'
+          ? 'Save Transfer Code (copy to backup, or paste a code to restore):'
+          : 'セーブ引継ぎコード（このままコピーして保存／別端末のコードを貼り付けてOKで復元）:';
+        var input = window.prompt(msg, code);
+        if (input && input !== code && input.indexOf('TSK1:') === 0) {
+          var parsed = JSON.parse(decodeURIComponent(escape(atob(input.slice(5).trim()))));
+          if (parsed && typeof parsed === 'object') {
+            saveData = Object.assign(saveData, parsed);
+            persistSave(); syncLobbyUI(); syncSettingsUI(); syncHUD();
+            showMissionToast(lang === 'en' ? '💾 Save restored!' : '💾 セーブデータを復元しました！', 2.4);
+          }
+        }
+      } catch (_) {
+        showMissionToast(lang === 'en' ? '⚠ Invalid transfer code' : '⚠ 引継ぎコードの形式が正しくありません', 2.2);
+      }
+    });
+  }
+  if (setRestart) setRestart.addEventListener('click', function () { if (resultModal) resultModal.classList.remove('open'); startPlay(); showMissionToast('↻ 新しいゲームを開始しました', 1.6); });
   if (setOneHand) {
     setOneHand.addEventListener('click', function () {
       saveData.settings.oneHandMode = !saveData.settings.oneHandMode;
@@ -1102,7 +1129,20 @@
         var col = saveMod ? saveMod.getCollectionStats(saveData) : { owned: 0, total: 12 };
         var mSum = tracker ? tracker.getSummary() : { done: 0, total: 6, stars: 0 };
         var rank = ptsEnd >= 500000 ? '★★★ RANK S' : (ptsEnd >= 200000 ? '★★☆ RANK A' : (ptsEnd >= 60000 ? '★☆☆ RANK B' : 'RANK C'));
-        showBanner((isNewBest ? '👑 NEW BEST! ' : '') + ptsEnd.toLocaleString() + ' PTS', playTitle + '  ·  ' + rank + '  ·  ✦' + sh.toLocaleString() + '  ·  ' + starsStr(mSum.stars) + '  ·  お宝 ' + col.owned + '/' + col.total + '  ·  ↻ タップでもういちど', 0, true);
+        showBanner((isNewBest ? '👑 NEW BEST! ' : '') + ptsEnd.toLocaleString() + ' PTS', playTitle + '  ·  ' + rank, 1.4, false);
+        if (resultModal) {
+          var rB = document.getElementById('resBadge'), rS = document.getElementById('resScore'), rR = document.getElementById('resRank');
+          var rC = document.getElementById('resCombo'), rSh = document.getElementById('resShards'), rRel = document.getElementById('resRelics');
+          if (rB) rB.textContent = isNewBest ? (lang === 'en' ? '👑 NEW HIGH SCORE!!' : '👑 ハイスコア更新!!') : (lang === 'en' ? 'GAME RESULT' : 'プレイ結果');
+          if (rS) rS.textContent = ptsEnd.toLocaleString() + ' PTS';
+          if (rR) rR.textContent = rank + ' · ' + playTitle;
+          if (rC) rC.textContent = String(pinball.state.maxCombo || 0);
+          if (rSh) rSh.textContent = '✦ ' + sh.toLocaleString();
+          if (rRel) rRel.textContent = col.owned + '/' + col.total;
+          if (btnResReplay) btnResReplay.textContent = lang === 'en' ? '▶ PLAY AGAIN!' : '▶ もう1回プレイ！';
+          if (btnResLobby) btnResLobby.textContent = lang === 'en' ? '🏛 CHOOSE ANOTHER TABLE' : '🏛 別の台・モードを選ぶ';
+          setTimeout(function () { if (pinball && pinball.state.gameOver && screenMode === 'play') resultModal.classList.add('open'); }, 550);
+        }
         if (isNewBest && audio.playMascotChime) audio.playMascotChime('fanfare');
         showMascotCheer(isNewBest ? '👑 ばんざーい!!' : '✦ おつかれさま!', 3.2);
       }

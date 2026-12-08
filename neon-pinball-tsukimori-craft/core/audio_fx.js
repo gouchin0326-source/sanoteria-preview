@@ -481,10 +481,19 @@
         setTempoMs(wizardActive ? Math.max(124, Math.round(baseT * 0.88)) : baseT);
       },
       playFlipper: function (charged) {
-        playSolenoid(charged ? 118 : 88, charged ? 0.16 : 0.12);
-        tone(charged ? 260 : 185, charged ? 0.10 : 0.042, charged ? 'sawtooth' : 'triangle', 0.045, charged ? 640 : 72);
+        ensure();
+        playSolenoid(charged ? 124 : 94, charged ? 0.19 : 0.14);
+        playHat(charged ? 0.055 : 0.038);
+        tone(charged ? 310 : 215, 0.036, 'triangle', 0.052, charged ? 720 : 88);
+        tone(charged ? 1480 : 1120, 0.018, 'sine', 0.026, 620, 0.004);
       },
-      playLaunch: function () { tone(180, 0.24, 'sawtooth', 0.06, 720); },
+      playLaunch: function () {
+        ensure();
+        playSolenoid(110, 0.16);
+        playHat(0.05);
+        tone(160, 0.22, 'triangle', 0.068, 680);
+        tone(520, 0.14, 'sine', 0.032, 1280, 0.03);
+      },
       playClockTick: function () {
         tone(1980, 0.045, 'triangle', 0.048, 1620);
         tone(990, 0.06, 'sine', 0.032, 880, 0.02);
@@ -505,17 +514,26 @@
         }
       },
       playBumper: function (combo) {
+        ensure();
         var f = PENTA[Math.min(PENTA.length - 1, Math.max(0, (combo || 1) - 1))];
-        playHat(0.026);
-        tone(f, 0.14, 'triangle', 0.074, f * 1.06);
+        playSolenoid(138, 0.15);
+        playHat(0.034);
+        tone(f, 0.13, 'triangle', 0.072, f * 1.05);
         tone(f * 2.0, 0.08, 'sine', 0.036);
         tone(f * 3.12, 0.032, 'sine', 0.022);
       },
       playNudge: function (warn) {
-        tone(warn ? 140 : 92, warn ? 0.16 : 0.08, warn ? 'sawtooth' : 'triangle', 0.085, 42);
+        ensure();
+        playSolenoid(warn ? 130 : 78, 0.18);
+        tone(warn ? 140 : 92, warn ? 0.16 : 0.08, warn ? 'sawtooth' : 'triangle', 0.075, 42);
         if (warn) tone(210, 0.14, 'square', 0.04, 120, 0.06);
       },
-      playSlingshot: function () { tone(420, 0.09, 'sawtooth', 0.055, 860); },
+      playSlingshot: function () {
+        ensure();
+        playSolenoid(112, 0.14);
+        playHat(0.036);
+        tone(340, 0.085, 'triangle', 0.062, 780);
+      },
       playTarget: function (combo) {
         var sc = [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0, 1046.5];
         var f = sc[Math.min(sc.length - 1, Math.max(0, (combo || 0) % sc.length))];
