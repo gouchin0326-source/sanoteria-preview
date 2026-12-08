@@ -837,7 +837,17 @@
         showBanner('✦ BALL BONUS +' + ev.total.toLocaleString() + ' ✦', '基本 ' + ev.base + ' × ' + ev.mult + '倍 ＋ 祭壇 +' + ev.altarBonus, 1.5, false);
         dirty = true;
       }
-      else if (ev.type === 'post_save' || ev.type === 'kickback_save') { audio.playSafeBounce(); haptic('jackpot'); dirty = true; }
+      else if (ev.type === 'close_save') {
+        audio.playCritical(); audio.playSafeBounce();
+        if (audio.playMascotChime) audio.playMascotChime('happy');
+        haptic('jackpot'); showMascotCheer('🔥 ナイスセーブ!!', 1.8);
+        dirty = true;
+      }
+      else if (ev.type === 'post_save' || ev.type === 'kickback_save' || ev.type === 'side_kickback') {
+        audio.playSafeBounce(); haptic('jackpot');
+        if (ev.type === 'side_kickback' || ev.type === 'post_save') showMascotCheer('🛡 セーフ!!', 1.4);
+        dirty = true;
+      }
       else if (ev.type === 'orbit_loop') { audio.playRamp(); haptic('bumper'); dirty = true; }
       else if (ev.type === 'lock_enter' || ev.type === 'ball_locked') { audio.playMagnetHold(); haptic('jackpot'); dirty = true; }
       else if (ev.type === 'multiball_rush') { audio.playAltarLit(); audio.playShardShower(true); haptic('jackpot'); showMascotCheer('✦ マルチボール!!', 2.4); dirty = true; }

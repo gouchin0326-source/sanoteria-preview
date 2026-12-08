@@ -21,6 +21,7 @@
 
   function calcCamera(outW, outH, rs) {
     var aspect = outW / Math.max(1, outH);
+    var isPortrait = aspect < 0.72;
     var sh = (rs && rs.camShake ? rs.camShake : 0) * 0.36;
     var time = (rs && rs.time) || 0;
     var czAmt = Math.max(0, Math.min(1, (rs && rs.chanceZoom) || 0));
@@ -31,18 +32,27 @@
     if (camMode === 1 && rs && rs.balls && rs.balls.length) {
       dynX = Math.max(-4.5, Math.min(4.5, rs.balls[0].x * 0.28));
       dynZ = Math.max(-5.5, Math.min(4.5, rs.balls[0].z * 0.22));
+    } else if (isPortrait && rs && rs.balls && rs.balls.length && !rs.balls[0].inLane) {
+      // ★[C10/F-14] スマホ大画面スマートパン：上段バンパー帯で少しだけ上へ寄り、下段フリッパーは常時画面内に完全固定！
+      var bz = rs.balls[0].z || 0;
+      if (bz < -10.0) dynZ = Math.max(-1.6, (bz + 10.0) * 0.10);
     }
     var lowY = camMode === 2 ? -9.5 : 0;
     var lowZ = camMode === 2 ? 7.2 : 0;
+    // ★[C10/F-14] 縦スマホ大画面フレーミング：見下ろし角を少し立てて歪みを抑え、盤面横96%・縦79%まで拡大＆下段フリッパー常時完全表示！
+    var baseY = isPortrait ? 51.5 : 45.2;
+    var baseZ = isPortrait ? 20.5 : 29.2;
+    var baseTgtZ = isPortrait ? -3.6 : -1.4;
     var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt + dynX * 0.65;
-    var camY = 48.5 - 11.0 * czAmt + lowY - (camMode === 1 ? 3.5 : 0);
-    var camZ = 31.2 - 6.5 * czAmt + sh * Math.cos(time * 53.0) + lowZ + dynZ * 0.55;
+    var camY = baseY - 10.0 * czAmt + lowY - (camMode === 1 ? 3.5 : 0);
+    var camZ = baseZ - 6.0 * czAmt + sh * Math.cos(time * 53.0) + lowZ + dynZ * 0.50;
     var tgtX = fx * 0.55 * czAmt + dynX * 0.5;
-    var tgtZ = -0.6 + (fz - (-0.6)) * 0.58 * czAmt + dynZ * 0.7 - (camMode === 2 ? 2.5 : 0);
+    var tgtZ = baseTgtZ + (fz - baseTgtZ) * 0.58 * czAmt + dynZ * 0.65 - (camMode === 2 ? 2.5 : 0);
     var fwd = normalize(tgtX - camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));
-    var fov = Math.min(1.04, (0.49 * aspect) / 0.255) * (1.0 + 0.14 * czAmt + (camMode === 2 ? 0.08 : 0));
+    var baseFov = isPortrait ? Math.min(0.95, (0.53 * aspect) / 0.255) : Math.min(1.08, (0.52 * aspect) / 0.255);
+    var fov = baseFov * (1.0 + 0.14 * czAmt + (camMode === 2 ? 0.08 : 0));
     return { cx: camX, cy: camY, cz: camZ, fwd: fwd, right: right, up: up, fov: fov };
   }
 

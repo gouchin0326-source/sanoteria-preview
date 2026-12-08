@@ -182,6 +182,7 @@
         var relVz = ball.vz - surfVz;
         var vn = relVx * nx + relVz * nz;
         if (vn < 0) {
+          var prevVz = ball.vz;
           var isCounter = state.moonCharge >= 0.72 && Math.abs(f.angVel) > 4.0;
           var isCradle = f.pressed && Math.abs(f.angVel) < 1.2;
           // ★v10.0 実機プロ技「ライブキャッチ」（上がり切った直後に強打球を柔らかく受け止める）
@@ -199,13 +200,21 @@
           }
           if (Math.abs(f.angVel) > 4.0) {
             var isPerfect = !isCounter && t > 0.60 && Math.abs(f.angVel) > 10.0 && (ball.perfectCd || 0) <= 0;
+            var isCloseSave = f.pz > 10.0 && ball.z > 13.8 && prevVz > 4.5 && t > 0.52 && (ball.closeSaveCd || 0) <= 0;
             var spdKick = state.ballSpeedMode === 1 ? 1.24 : 1.0;
             var boost = (isCounter ? 0.82 : (isPerfect ? 0.68 : 0.50)) * spdKick;
             ball.vx += surfVx * boost;
             ball.vz += surfVz * boost;
             var vt = relVx * (-nz) + relVz * nx;
             ball.spin = clamp((ball.spin || 0) * 0.35 + vt * 0.14 + f.angVel * (t - 0.5) * 0.65, -18.0, 18.0);
-            if (isPerfect) {
+            if (isCloseSave && ball.vz < -8.0) {
+              ball.closeSaveCd = 1.4;
+              state.hitStop = Math.max(state.hitStop, 0.020);
+              state.shockwave = Math.max(state.shockwave, 0.52);
+              state.camShake = Math.max(state.camShake, 0.34);
+              state.zoomPulse = Math.max(state.zoomPulse, 0.42);
+              if (events) events.push({ type: 'close_save', x: cx, z: cz, pts: addScore(5000) });
+            } else if (isPerfect) {
               ball.perfectCd = 0.38;
               ball.vx *= 1.16; ball.vz *= 1.16;
               state.hitStop = Math.max(state.hitStop, 0.022);
@@ -530,7 +539,7 @@
             if (dist < minD && dist > 1e-5) {
               var nx = dx / dist, nz = dz / dist;
               b.x = bp.x + nx * minD; b.z = bp.z + nz * minD;
-              var kick = Math.max(21.0 * kickSpeedMul, Math.hypot(b.vx, b.vz) * (isHighSpeed ? 1.14 : 1.08));
+              var kick = Math.max(24.5 * kickSpeedMul, Math.hypot(b.vx, b.vz) * (isHighSpeed ? 1.16 : 1.10));
               var jit = (rand() - 0.5) * 0.28;
               var jx = nx - nz * jit, jz = nz + nx * jit;
               var jl = Math.hypot(jx, jz) || 1;
@@ -538,7 +547,8 @@
               bp.flash = 1.0;
               state.combo++; state.comboTimer = 3.0;
               state.artsCharge = Math.min(100, (state.artsCharge || 0) + 12);
-              state.camShake = Math.max(state.camShake, 0.22);
+              state.camShake = Math.max(state.camShake, state.combo >= 3 ? 0.28 : 0.22);
+              if (state.combo >= 3) state.hitStop = Math.max(state.hitStop, 0.012);
               var chainOn = state.element === 2 || !!(state.gears && state.gears.lightning_chain);
               if (chainOn) {
                 for (var cj = 0; cj < bumpers.length; cj++) bumpers[cj].flash = Math.max(bumpers[cj].flash, 0.85);
@@ -592,6 +602,7 @@
       for (var wi = 0; wi < state.balls.length; wi++) {
         var wb = state.balls[wi];
         if (wb.perfectCd > 0) wb.perfectCd = Math.max(0, wb.perfectCd - rawDt);
+        if (wb.closeSaveCd > 0) wb.closeSaveCd = Math.max(0, wb.closeSaveCd - rawDt);
         if (wb.holdByTable && !tableHoldingPlayfield) {
           wb.holdSec = (wb.holdSec || 0) + rawDt;
           if (wb.holdSec > 4.5) {

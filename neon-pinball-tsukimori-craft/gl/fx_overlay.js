@@ -61,12 +61,72 @@
         var sx = pt ? pt.x : w * 0.5, sy = pt ? pt.y : h * 0.42;
 
         if (ev.type === 'bumper') {
-          spawnBurst(sx, sy, 14, '#7cf7ff', 220, 0.36); spawnBurst(sx, sy, 8, '#fff7cc', 320, 0.22); spawnRing(sx, sy, 64, '#ffe570', 0.28);
-        } else if (ev.type === 'slingshot' || ev.type === 'post_save') {
-          spawnBurst(sx, sy, 16, '#7af4ff', 230, 0.36); spawnBurst(sx, sy, 8, '#fff4c2', 310, 0.22); spawnRing(sx, sy, 76, '#7af4ff', 0.32);
-          if (ev.type === 'post_save') spawnPop(sx, sy - 16, '安心セーブ! 🛡' + ev.shield, '#9fe8ff', false);
+          var c = ev.combo || 1;
+          spawnBurst(sx, sy, c >= 3 ? 22 : 16, c >= 5 ? '#ffe85c' : '#7cf7ff', c >= 3 ? 290 : 240, 0.40);
+          spawnBurst(sx, sy, 10, '#fff7cc', 340, 0.24);
+          spawnRing(sx, sy, c >= 3 ? 96 : 74, c >= 5 ? '#ff78c8' : '#ffe570', 0.32);
+          if (c >= 3 && (c === 3 || c === 5 || c % 4 === 0)) {
+            spawnPop(sx, sy - 18, c >= 5 ? ('🔥 ' + c + ' COMBO!!') : ('⚡ ' + c + ' HIT!'), c >= 5 ? '#ffe85c' : '#8cf8ff', c >= 5);
+          }
+        } else if (ev.type === 'slingshot') {
+          spawnBurst(sx, sy, 18, '#7af4ff', 250, 0.36); spawnBurst(sx, sy, 8, '#fff4c2', 320, 0.22); spawnRing(sx, sy, 84, '#7af4ff', 0.32);
+        } else if (ev.type === 'post_save') {
+          spawnBurst(sx, sy, 26, '#7af4ff', 300, 0.46); spawnBurst(sx, sy, 14, '#ffe875', 360, 0.30);
+          spawnRing(sx, sy, 130, '#7af4ff', 0.42); spawnRing(sx, sy, 88, '#ffe875', 0.30);
+          spawnPop(sx, sy - 22, '🛡 センターガード!! (残×' + ev.shield + ')', '#9ff6ff', true);
+          screenFlash = Math.max(screenFlash, 0.36);
+        } else if (ev.type === 'side_kickback') {
+          spawnBurst(sx, sy, 32, '#ffe052', 360, 0.54); spawnBurst(sx, sy, 16, '#7cf7ff', 320, 0.38);
+          spawnRing(sx, sy, 145, '#ffe875', 0.46);
+          spawnPop(ev.side === 'left' ? Math.max(88, sx + 48) : Math.min(w - 88, sx - 48), sy - 26, '🛡 サイド救済キックバック!!', '#fff080', true);
+          screenFlash = Math.max(screenFlash, 0.48);
+        } else if (ev.type === 'close_save') {
+          spawnBurst(sx, sy, 34, '#ff9052', 360, 0.54); spawnBurst(sx, sy, 18, '#fff490', 400, 0.34);
+          spawnRing(sx, sy, 150, '#ff8844', 0.46);
+          spawnPop(w * 0.5, sy - 34, '🔥 CLOSE SAVE!! +5,000 🔥', '#fff278', true);
+          screenFlash = Math.max(screenFlash, 0.52);
         } else if (ev.type === 'perfect_flip') {
           spawnBurst(sx, sy, 22, '#ffe570', 280, 0.44); spawnPop(sx, sy - 18, '✦ ジャスト返し!!', '#ffe875', false);
+        } else if (ev.type === 'sonar_ping') {
+          spawnRing(sx, sy, 165, '#38f0e8', 0.55); spawnRing(sx, sy, 105, '#80fffa', 0.38);
+          spawnBurst(sx, sy, 20, '#44f4ea', 240, 0.44);
+          spawnPop(w * 0.5, h * 0.30, '🌊 深海ソナー探知!! ターゲット点灯!!', '#7cf8ff', true);
+        } else if (ev.type === 'hydro_lift') {
+          spawnBurst(sx, sy, 26, '#64f6ff', 320, 0.50); spawnRing(sx, sy, 125, '#40e8ff', 0.42);
+          spawnPop(sx, sy - 20, '🫧 水流ジェット上昇!!', '#8cfaff', false);
+        } else if (ev.type === 'donden_warp') {
+          spawnBurst(sx, sy, 34, '#ff78b8', 340, 0.56); spawnRing(sx, sy, 160, '#ff98cc', 0.48);
+          spawnPop(w * 0.5, h * 0.30, '🌸 どんでん返しワープ!! 🌸', '#ffb4dc', true);
+          screenFlash = Math.max(screenFlash, 0.48);
+        } else if (ev.type === 'shuriken_spin') {
+          spawnBurst(sx, sy, 16, '#ffd268', 260, 0.34); spawnRing(sx, sy, 85, '#ff88b8', 0.28);
+          spawnPop(sx, sy - 16, '✦ 手裏剣スピン ×' + (ev.spins || 1), '#ffd880', false);
+        } else if (ev.type === 'taiko_hit') {
+          spawnBurst(sx, sy, 28, '#ff6852', 320, 0.46); spawnRing(sx, sy, 145, '#ffe568', 0.42);
+          spawnPop(sx, sy - 22, '🥁 太鼓轟音アタック!!', '#ffe878', true);
+        } else if (ev.type === 'sky_updraft') {
+          spawnBurst(sx, sy, 26, '#80e8ff', 330, 0.48); spawnRing(sx, sy, 130, '#ffe875', 0.42);
+          spawnPop(sx, sy - 20, '🌪 天空の上昇気流!!', '#9ff6ff', false);
+        } else if (ev.type === 'astrolabe_orbit') {
+          spawnBurst(sx, sy, 34, '#ffe868', 350, 0.56); spawnRing(sx, sy, 165, '#88d8ff', 0.50);
+          spawnPop(w * 0.5, h * 0.30, '✨ 星時計オービット ×' + (ev.count || 1) + '!! ✨', '#fff288', true);
+          screenFlash = Math.max(screenFlash, 0.46);
+        } else if (ev.type === 'cannon_fire') {
+          spawnBurst(sx, sy, 36, '#ffe85c', 380, 0.56); spawnRing(sx, sy, 155, '#ff8844', 0.44);
+          spawnPop(sx, sy - 22, '💥 必殺キャノン発射!!', '#fff078', true);
+          screenFlash = Math.max(screenFlash, 0.52);
+        } else if (ev.type === 'gate_break') {
+          spawnBurst(sx, sy, 48, '#ffe85c', 400, 0.72); spawnRing(sx, sy, 200, '#ff7890', 0.62);
+          spawnPop(w * 0.5, h * 0.26, '⚡ 門扉撃破!! BOSS 出現!! ⚡', '#fff480', true);
+          screenFlash = Math.max(screenFlash, 0.75);
+        } else if (ev.type === 'boss_hit') {
+          spawnBurst(sx, sy, 24, '#ff7868', 300, 0.42); spawnRing(sx, sy, 115, '#ffe568', 0.36);
+          spawnPop(sx, sy - 18, '⚔ BOSS HIT! 残HP ' + ev.hp, '#ffd878', false);
+        } else if (ev.type === 'boss_defeat') {
+          spawnBurst(w * 0.5, h * 0.38, 76, '#ffe85c', 460, 0.96); spawnRing(w * 0.5, h * 0.38, 280, '#7af4ff', 0.84);
+          spawnPop(w * 0.5, h * 0.22, '👑 BOSS 撃破!! +' + (ev.pts || 250000).toLocaleString() + '!! 👑', '#fff690', true);
+          screenFlash = 1.0;
+          if (shardShower) shardShower.spawn(w * 0.5, h * 0.38, 60, 1.28);
         } else if (ev.type === 'skill_shot') {
           spawnBurst(sx, sy, 44, '#ffe85c', 360, 0.68); spawnRing(sx, sy, 190, '#ffe85c', 0.55);
           spawnPop(w * 0.5, h * 0.28, '✦ SKILL SHOT!! +5,000 & ×' + (ev.mult || 2) + ' ✦', '#fff480', true);
@@ -114,7 +174,7 @@
           spawnPop(w * 0.5, h * 0.30, '✦ 狙い撃ち解放!! 月の扉OPEN!! ✦', '#ffe875', true);
         } else if (ev.type === 'kickback_save') {
           spawnBurst(sx, sy, 36, '#ffe052', 360, 0.58); spawnRing(sx, sy, 150, '#ffe875', 0.48);
-          spawnPop(sx + 38, sy - 24, '✦ キックバック生還!! ✦', '#fff080', true);
+          spawnPop(Math.max(92, sx + 38), sy - 24, '🛡 サイド救済生還!!', '#fff080', true);
           screenFlash = Math.max(screenFlash, 0.55);
         } else if (ev.type === 'orbit_loop') {
           spawnBurst(sx, sy, 22, '#5ef2ff', 280, 0.45);
@@ -122,9 +182,9 @@
         } else if (ev.type === 'ball_locked') {
           spawnBurst(sx, sy, 30, '#d28aff', 320, 0.55); spawnRing(sx, sy, 140, '#e0a8ff', 0.48);
           spawnPop(w * 0.5, h * 0.32, '✦ ロック ' + ev.count + '/2 完了！あと1球でラッシュ!! ✦', '#e6b8ff', true);
-        } else if (ev.type === 'multiball_rush') {
+        } else if (ev.type === 'multiball_rush' || ev.type === 'multiball_start') {
           spawnBurst(w * 0.5, h * 0.38, 72, '#ffe85c', 440, 0.95); spawnRing(w * 0.5, h * 0.38, 280, '#d28aff', 0.85);
-          spawnPop(w * 0.5, h * 0.25, '✦ クロックワーク・マルチボール発動!! ✦', '#fff480', true);
+          spawnPop(w * 0.5, h * 0.25, '✦ マルチボール大解放!! ✦', '#fff480', true);
           screenFlash = 1.0;
           if (shardShower) shardShower.spawn(w * 0.5, h * 0.40, 48, 1.25);
         } else if (ev.type === 'gauge_full') {
@@ -184,6 +244,8 @@
       }
     }
 
+    var dangerGlow = 0;
+
     function render(rs, cam, dt, saveData, shelfState) {
       if (!ctx) return;
       ctx.save();
@@ -193,6 +255,27 @@
       var projFn = function (tx, ty, tz) { return projectTable(tx, ty, tz, cam); };
 
       if (TableArt && TableArt.renderBoard) TableArt.renderBoard(ctx, rs, projFn, w, h);
+
+      // ★[C10/F-14] ① 落下ドキドキ演出：玉がドレイン圏(z>11.5)へ速く落ちる瞬間、画面下端に鼓動する警告グロー！
+      var inDanger = false;
+      if (rs && rs.balls && !rs.gameOver) {
+        for (var bi = 0; bi < rs.balls.length; bi++) {
+          var bl = rs.balls[bi];
+          if (!bl.inLane && !bl.holdByTable && bl.z > 11.5 && bl.z < 18.2 && (bl.vz || 0) > 5.0) {
+            inDanger = true; break;
+          }
+        }
+      }
+      dangerGlow = inDanger ? Math.min(1, dangerGlow + dt * 7.5) : Math.max(0, dangerGlow - dt * 4.5);
+      if (dangerGlow > 0.02) {
+        var pulse = 0.65 + 0.35 * Math.sin((rs && rs.time ? rs.time : 0) * 18.0);
+        var dgA = dangerGlow * pulse * 0.34;
+        var dgGrad = ctx.createLinearGradient(0, h * 0.70, 0, h);
+        dgGrad.addColorStop(0, 'rgba(255, 62, 72, 0)');
+        dgGrad.addColorStop(1, 'rgba(255, 58, 72, ' + dgA.toFixed(3) + ')');
+        ctx.fillStyle = dgGrad;
+        ctx.fillRect(0, h * 0.70, w, h * 0.30);
+      }
 
       // パーティクル＆リング
       ctx.globalCompositeOperation = 'lighter';
