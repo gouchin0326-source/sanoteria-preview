@@ -1,6 +1,6 @@
 'use strict';
 // TSUKIMORI CRAFT — Offline-First Local Cache Service Worker (Same-Origin Cache Only)
-var CACHE_NAME = 'tsukimori-craft-v11';
+var CACHE_NAME = 'tsukimori-craft-v12';
 var CORE_URLS = [
   './',
   './index.html',
@@ -34,6 +34,11 @@ var CORE_URLS = [
   './gl/shader_table_sky.js'
 ];
 
+var CORE_PATHS = Object.create(null);
+for (var i = 0; i < CORE_URLS.length; i++) {
+  try { CORE_PATHS[new URL(CORE_URLS[i], self.location.href).pathname] = true; } catch (_) {}
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
@@ -57,10 +62,11 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Only intercept URLs guaranteed to be in CORE_URLS; pass everything else through natively
+  if (!CORE_PATHS[url.pathname]) return;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (cached) {
-      if (cached) return cached;
-      return Response.error();
+      return cached || Response.error();
     })
   );
 });

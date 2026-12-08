@@ -1162,6 +1162,7 @@
       return;
     }
     if (screenMode === 'lobby') {
+      if (renderer && renderer.pollReady) renderer.pollReady();
       lastTs = now;
       return;
     }

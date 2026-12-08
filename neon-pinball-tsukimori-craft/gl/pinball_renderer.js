@@ -414,9 +414,16 @@
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
       activeTableChunk = tableChunk;
       var key = shaderKeyFor(tableChunk);
-      if (programCache[key]) {
+      if (pendingSwap && !pendingSwap.done) {
+        try {
+          if (pendingSwap.p) gl.deleteProgram(pendingSwap.p);
+          if (pendingSwap.v) gl.deleteShader(pendingSwap.v);
+          if (pendingSwap.f) gl.deleteShader(pendingSwap.f);
+        } catch (_) {}
         pendingSwap = null;
         pendingSwapKey = null;
+      }
+      if (programCache[key]) {
         pS = programCache[key].prog;
         uS = programCache[key].uS;
         shadersReady = !pendingInit;
