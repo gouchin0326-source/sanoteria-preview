@@ -395,10 +395,16 @@
     };
   }
 
+  var GUIDES = [
+    { ax: -10.2, az: -6.8, bx: -6.5, bz: -3.2, col: '#ffe575' },
+    { ax:   8.4, az: -6.8, bx:  4.7, bz: -3.2, col: '#ffe575' }
+  ];
+
   return {
     id: 'sky_astrolabe',
     WORLD_PRESET: WORLD_PRESET,
     BUMPERS: BUMPERS,
+    GUIDES: GUIDES,
     PALETTES: PALETTES,
     createTable: createTable
   };

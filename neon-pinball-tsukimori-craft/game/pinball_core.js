@@ -45,6 +45,8 @@
       { ax: WALL_L, az: 11.8, bx: -6.6, bz: 16.4 },
       { ax: LANE_X, az: 11.8, bx:  4.8, bz: 16.4 }
     ];
+    var extraGuides = (tableModule && Array.isArray(tableModule.GUIDES)) ? tableModule.GUIDES : [];
+    for (var eg = 0; eg < extraGuides.length; eg++) guides.push(extraGuides[eg]);
     var savePost = { x: PLAY_CX, z: 16.5, r: 1.16, active: true, shield: 3, maxShield: 3, regenCd: 0, flash: 0 };
     var flippers = {
       left:  { px: -5.3, pz: 15.2, len: 3.45, r: 0.40, rest: 0.46, active: -0.58, ang: 0.46, angVel: 0, pressed: false },
@@ -751,6 +753,7 @@
         combo: state.combo,
         maxBallSpeed: maxSpeed,
         aimGuide: aimGuide,
+        extraGuides: extraGuides,
         ballInLane: state.balls.some(function (b) { return b.inLane; })
       };
     }

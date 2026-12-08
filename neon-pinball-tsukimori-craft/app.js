@@ -458,6 +458,12 @@
     isPaused = false; settingsModal.classList.remove('open');
     if (gearBar) gearBar.style.display = 'none';
     setScreenMode('play'); syncHUD(); hideBanner();
+    var th = document.getElementById('touchHint');
+    if (th && !window.__tsukimoriHintDismissed) {
+      th.textContent = lang === 'en' ? '◀ LEFT FLIPPER  |  RIGHT FLIPPER ▶' : '◀ 左フリッパー ｜ 右フリッパー ▶';
+      th.style.opacity = '1';
+      setTimeout(function () { if (th) th.style.opacity = '0'; }, 4200);
+    }
     pendingLaunch = true;
   }
 
@@ -480,6 +486,7 @@
   var loadSubEl = loadingOverlay ? loadingOverlay.querySelector('.load-sub') : null;
   var mascotWalker = document.getElementById('mascotWalker');
   var loadingActive = false;
+  var scriptsReadyForLoad = false;
   var loadStart = 0;
   var loadDisplayPct = 0;
   var pendingPlayDone = null;
@@ -493,6 +500,7 @@
 
   function beginTableLoading(label, onReady) {
     loadingActive = true;
+    scriptsReadyForLoad = false;
     loadStart = performance.now();
     loadDisplayPct = 8;
     pendingPlayDone = onReady;
@@ -503,6 +511,7 @@
 
   function finishTableLoading() {
     loadingActive = false;
+    scriptsReadyForLoad = false;
     setLoadingVisual(100);
     var cb = pendingPlayDone;
     pendingPlayDone = null;
@@ -529,8 +538,8 @@
       if (audio.setTrack) audio.setTrack(tInfo.track);
       startPlay();
       syncSettingsUI();
-      showBanner('🏛 ' + dispLabel, lang === 'en' ? MODE_NAMES_EN[gameMode] : MODE_NAMES[gameMode], 1.8, false);
-      showMascotCheer(lang === 'en' ? tInfo.enCheer : tInfo.cheer, 2.2);
+      showBanner('🏛 ' + dispLabel, lang === 'en' ? MODE_NAMES_EN[gameMode] : MODE_NAMES[gameMode], 1.2, false);
+      showMascotCheer(lang === 'en' ? tInfo.enCheer : tInfo.cheer, 1.8);
     };
 
     var bootAfterScripts = function () {
@@ -547,6 +556,7 @@
         if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
         rendererTableId = tInfo.id;
       }
+      scriptsReadyForLoad = true;
       if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
     };
 
@@ -820,6 +830,11 @@
 
   function onPointerDown(e) {
     if (screenMode !== 'play' || isPaused || e.target.closest('button,.settings-modal,.banner.clickable')) return;
+    if (!window.__tsukimoriHintDismissed) {
+      window.__tsukimoriHintDismissed = true;
+      var th = document.getElementById('touchHint');
+      if (th) th.style.opacity = '0';
+    }
     ensureAudio();
     if (tryFireCannon()) return;
     var rect = glCanvas.getBoundingClientRect();
@@ -1149,9 +1164,9 @@
     requestAnimationFrame(loop);
     if (loadingActive) {
       var el = Math.max(0, now - loadStart);
-      var realP = (renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0;
-      var ready = !!(renderer && renderer.isReady && renderer.isReady());
-      if (ready || el >= 8000) {
+      var realP = (scriptsReadyForLoad && renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0.15;
+      var ready = !!(scriptsReadyForLoad && (!renderer || (renderer.isReady && renderer.isReady())));
+      if (ready || (scriptsReadyForLoad && el >= 8000)) {
         finishTableLoading();
       } else {
         var smoothTarget = Math.min(96, Math.max(10, Math.round(10 + realP * 68 + (1 - realP) * (1 - Math.exp(-el / 1100)) * 78)));

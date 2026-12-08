@@ -417,10 +417,16 @@
     };
   }
 
+  var GUIDES = [
+    { ax: -10.3, az: -13.5, bx: -7.5, bz: -8.8, col: '#48f2e8' },
+    { ax:   8.5, az: -13.5, bx:  5.7, bz: -8.8, col: '#48f2e8' }
+  ];
+
   return {
     id: 'abyss_nautilus',
     WORLD_PRESET: WORLD_PRESET,
     BUMPERS: BUMPERS,
+    GUIDES: GUIDES,
     PALETTES: PALETTES,
     createTable: createTable
   };

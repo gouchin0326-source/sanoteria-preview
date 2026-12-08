@@ -279,11 +279,11 @@
 
     function resize(w, h) {
       lastW = w; lastH = h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : 1.75);
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : 1.9);
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 180000 : (ecoQuality ? 480000 : 850000);
+      var maxPx = isSoftware ? 180000 : (ecoQuality ? 480000 : 1050000);
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));

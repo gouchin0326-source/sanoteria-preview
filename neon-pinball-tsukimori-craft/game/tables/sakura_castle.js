@@ -429,10 +429,16 @@
     };
   }
 
+  var GUIDES = [
+    { ax: -9.4, az: -16.6, bx: -6.0, bz: -19.2, col: '#ff90c4' },
+    { ax:  7.6, az: -16.6, bx:  4.2, bz: -19.2, col: '#ff90c4' }
+  ];
+
   return {
     id: 'sakura_castle',
     WORLD_PRESET: WORLD_PRESET,
     BUMPERS: BUMPERS,
+    GUIDES: GUIDES,
     PALETTES: PALETTES,
     createTable: createTable
   };

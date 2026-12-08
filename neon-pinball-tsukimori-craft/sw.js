@@ -1,6 +1,6 @@
 'use strict';
 // TSUKIMORI CRAFT — Offline-First Local Cache Service Worker (Same-Origin Cache Only)
-var CACHE_NAME = 'tsukimori-craft-v12';
+var CACHE_NAME = 'tsukimori-craft-v13';
 var CORE_URLS = [
   './',
   './index.html',

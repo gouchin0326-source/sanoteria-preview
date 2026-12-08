@@ -135,12 +135,13 @@
     <div class="wing-right">
       <button id="btnLobby" class="fw-btn" type="button" aria-label="台・モード選択へもどる">🏛</button>
       <button id="btnArts" class="fw-btn" type="button" aria-label="必殺ムーンアーツ">⚡0%</button>
-      <button id="btnAudio" class="fw-btn" type="button" aria-label="サウンド切替">♪</button>
-      <button id="btnTrack" class="fw-btn" type="button" aria-label="クラシック楽曲切替">♫</button>
-      <button id="themeTag" class="fw-btn" type="button" aria-label="筐体テーマ切替">◈</button>
-      <button id="btnShelf" class="fw-btn" type="button" aria-label="月時計ミュージアム展示室">✦</button>
       <button id="btnSettings" class="fw-btn" type="button" aria-label="せってい・ミッション">⚙</button>
+      <button id="btnAudio" class="fw-btn" style="display:none" type="button" aria-label="サウンド切替">♪</button>
+      <button id="btnTrack" class="fw-btn" style="display:none" type="button" aria-label="クラシック楽曲切替">♫</button>
+      <button id="themeTag" class="fw-btn" style="display:none" type="button" aria-label="筐体テーマ切替">◈</button>
+      <button id="btnShelf" class="fw-btn" style="display:none" type="button" aria-label="月時計ミュージアム展示室">✦</button>
     </div>
+    <div id="touchHint" style="position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(6,10,22,.72);border:1px solid rgba(255,224,132,.38);color:#f8e6b4;font-size:11px;font-weight:800;letter-spacing:.06em;white-space:nowrap;opacity:0;transition:opacity .35s ease;pointer-events:none">◀ 左フリッパー ｜ 右フリッパー ▶</div>
   </div>
 
   <div id="modeLobby" class="mode-lobby" role="dialog" aria-label="台・モード選択">

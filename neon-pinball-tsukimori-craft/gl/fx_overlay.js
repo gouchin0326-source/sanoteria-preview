@@ -256,6 +256,27 @@
 
       if (TableArt && TableArt.renderBoard) TableArt.renderBoard(ctx, rs, projFn, w, h);
 
+      // ★[C12/F-16] 2〜4号台固有の物理ガイドレール（V字ファネル・天守返し・飛空艇翼レール）を真鍮＆発光エッジで描画
+      if (rs && rs.extraGuides && rs.extraGuides.length) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (var egi = 0; egi < rs.extraGuides.length; egi++) {
+          var eg = rs.extraGuides[egi];
+          var pa = projFn(eg.ax, 0.45, eg.az);
+          var pb = projFn(eg.bx, 0.45, eg.bz);
+          if (!pa || !pb) continue;
+          ctx.strokeStyle = 'rgba(8, 12, 24, 0.78)';
+          ctx.lineWidth = 7.5;
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+          ctx.strokeStyle = eg.col || '#ffe575';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+          ctx.fillStyle = '#fff8dc';
+          ctx.beginPath(); ctx.arc(pa.x, pa.y, 3.0, 0, Math.PI * 2); ctx.arc(pb.x, pb.y, 3.0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // ★[C10/F-14] ① 落下ドキドキ演出：玉がドレイン圏(z>11.5)へ速く落ちる瞬間、画面下端に鼓動する警告グロー！
       var inDanger = false;
       if (rs && rs.balls && !rs.gameOver) {
