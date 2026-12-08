@@ -89,6 +89,9 @@
     var kParallel = gl.getExtension('KHR_parallel_shader_compile');
     var pendingInit = null;
     var pendingSwap = null;
+    var pendingSwapKey = null;
+    var programCache = Object.create(null);
+    var texCache = Object.create(null);
     var shadersReady = false;
 
     function startLink(vs, fs) {
@@ -135,8 +138,15 @@
       };
     }
 
-    function mkImgTex(url, idx) {
+    function getCachedTex(url, idx) {
+      if (texCache[url]) {
+        texLoaded[idx] = texCache[url].loaded;
+        return texCache[url].tex;
+      }
+      var entry = { tex: null, loaded: 0 };
       var tex = gl.createTexture();
+      entry.tex = tex;
+      texCache[url] = entry;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 18, 38, 255]));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -147,15 +157,19 @@
         var img = new Image();
         img.decoding = 'async';
         img.onload = function () {
-          if (contextLost) return;
+          if (contextLost || texCache[url] !== entry) return;
           gl.bindTexture(gl.TEXTURE_2D, tex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          texLoaded[idx] = 1;
+          entry.loaded = 1;
+          if ((idx === 0 && pfAssetUrl === url) || (idx === 1 && bbAssetUrl === url)) texLoaded[idx] = 1;
         };
-        img.onerror = function () { texLoaded[idx] = 1; };
+        img.onerror = function () {
+          entry.loaded = 1;
+          if ((idx === 0 && pfAssetUrl === url) || (idx === 1 && bbAssetUrl === url)) texLoaded[idx] = 1;
+        };
         img.src = url;
       }
       return tex;
@@ -182,6 +196,10 @@
       tScene = mkT(sw, sh); tA = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1)); tB = mkT(Math.max(80, sw >> 1), Math.max(60, sh >> 1));
     }
 
+    function shaderKeyFor(chunk) {
+      return (chunk ? String(chunk).slice(0, 64) + ':' + String(chunk).length : 'default') + '|' + (ecoQuality ? 'eco' : 'hi');
+    }
+
     function pollReady() {
       if (contextLost) return false;
       if (pendingInit) {
@@ -193,6 +211,7 @@
           if (jS && jB && jBl && jC) {
             pS = jS; pB = jB; pBl = jBl; pC = jC;
             uS = bindSceneUniforms(pS);
+            programCache[pendingInit.key] = { prog: pS, uS: uS };
             uB = { uScene: gl.getUniformLocation(pB, 'uScene') };
             uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
             uC = {
@@ -212,15 +231,17 @@
         try {
           var nextP = finishLink(pendingSwap);
           if (nextP) {
-            if (pS) gl.deleteProgram(pS);
             pS = nextP;
             uS = bindSceneUniforms(pS);
+            if (pendingSwapKey) programCache[pendingSwapKey] = { prog: pS, uS: uS };
             pendingSwap = null;
+            pendingSwapKey = null;
             shadersReady = true;
           }
         } catch (e) {
           console.warn('setTableShader failed:', e);
           pendingSwap = null;
+          pendingSwapKey = null;
           shadersReady = !!pS;
         }
       }
@@ -228,19 +249,23 @@
     }
 
     function initGL() {
+      programCache = Object.create(null);
+      texCache = Object.create(null);
       useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
       vao = gl.createVertexArray();
       shadersReady = false;
+      var initKey = shaderKeyFor(activeTableChunk);
       var sceneSrc = (activeTableChunk && Shaders.buildSceneShader) ? Shaders.buildSceneShader(activeTableChunk, ecoQuality) : Shaders.FRAG_SCENE;
       pendingInit = {
+        key: initKey,
         s: startLink(Shaders.VERT, sceneSrc),
         b: startLink(Shaders.VERT, Shaders.FRAG_BLOOM),
         bl: startLink(Shaders.VERT, Shaders.FRAG_BLUR),
         c: startLink(Shaders.VERT, Shaders.FRAG_COMP)
       };
       texLoaded = [0, 0];
-      texPf = mkImgTex(pfAssetUrl, 0);
-      texBb = mkImgTex(bbAssetUrl, 1);
+      texPf = getCachedTex(pfAssetUrl, 0);
+      texBb = getCachedTex(bbAssetUrl, 1);
       tScene = null; tA = null; tB = null;
       rebuild();
       if (!kParallel) pollReady();
@@ -376,11 +401,9 @@
       pfAssetUrl = pfUrl || './assets/playfield_art.webp';
       bbAssetUrl = bbUrl || './assets/backbox_art.webp';
       if (contextLost) return;
-      if (texPf) gl.deleteTexture(texPf);
-      if (texBb) gl.deleteTexture(texBb);
       texLoaded = [0, 0];
-      texPf = mkImgTex(pfAssetUrl, 0);
-      texBb = mkImgTex(bbAssetUrl, 1);
+      texPf = getCachedTex(pfAssetUrl, 0);
+      texBb = getCachedTex(bbAssetUrl, 1);
     }
 
     function setThemePalettes(pals) {
@@ -390,8 +413,18 @@
     function setTableShader(tableChunk) {
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
       activeTableChunk = tableChunk;
+      var key = shaderKeyFor(tableChunk);
+      if (programCache[key]) {
+        pendingSwap = null;
+        pendingSwapKey = null;
+        pS = programCache[key].prog;
+        uS = programCache[key].uS;
+        shadersReady = !pendingInit;
+        return true;
+      }
       var src = Shaders.buildSceneShader(tableChunk, ecoQuality);
       shadersReady = false;
+      pendingSwapKey = key;
       pendingSwap = startLink(Shaders.VERT, src);
       if (!kParallel) pollReady();
       return true;

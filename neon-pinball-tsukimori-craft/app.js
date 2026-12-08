@@ -518,7 +518,7 @@
     var tInfo = TABLE_LIST[activeTableIdx];
     TABLE_ID = tInfo.id;
     var dispLabel = lang === 'en' ? tInfo.enLabel : tInfo.label;
-    var needsLoad = (!window[tInfo.modKey] || !window[tInfo.shaderKey] || !renderer || rendererTableId !== tInfo.id);
+    var needsLoad = (!window[tInfo.modKey] || !window[tInfo.shaderKey] || !renderer || rendererTableId !== tInfo.id || (renderer.isReady && !renderer.isReady()));
 
     var completeSwitch = function () {
       if (tInfo.unlockSkin && saveData.unlockedSkins && !saveData.unlockedSkins[tInfo.unlockSkin]) {
@@ -564,12 +564,37 @@
     }
   }
 
+  // ★[C11/F-15] ロビー待機中のバックグラウンド先読み＆シェーダー事前コンパイル（プレイ押下を0ms級に！）
+  var prewarmTimer = null;
+  function prewarmTable(idx) {
+    var tInfo = TABLE_LIST[idx];
+    if (!tInfo || loadingActive || screenMode !== 'lobby') return;
+    prefetchTableArt(idx);
+    loadTableScripts(tInfo, function () {
+      if (loadingActive || screenMode !== 'lobby') return;
+      if (lobbyTableIdx !== idx) return;
+      ensureRenderer(tInfo);
+      if (renderer && rendererTableId !== tInfo.id) {
+        if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
+        if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
+        else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
+        if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
+        rendererTableId = tInfo.id;
+      }
+      if (renderer && renderer.pollReady) renderer.pollReady();
+    });
+  }
+  function schedulePrewarm(idx, delayMs) {
+    if (prewarmTimer) clearTimeout(prewarmTimer);
+    prewarmTimer = setTimeout(function () { prewarmTable(idx); }, delayMs);
+  }
+
   for (var lc = 0; lc < lobbyTableCards.length; lc++) {
     lobbyTableCards[lc].addEventListener('click', function () {
       lobbyTableIdx = parseInt(this.getAttribute('data-table'), 10) || 0;
       if (audio.playUiClick) audio.playUiClick();
       syncLobbyUI();
-      prefetchTableArt(lobbyTableIdx);
+      schedulePrewarm(lobbyTableIdx, 180);
     });
   }
   for (var lm = 0; lm < lobbyModeBtns.length; lm++) {
@@ -584,10 +609,34 @@
     btnLobbyPlay.addEventListener('click', function () {
       ensureAudio();
       if (audio.playUiClick) audio.playUiClick();
+      if (window.history && window.history.pushState) {
+        try { window.history.pushState({ tsukimori: 'play' }, ''); } catch (_) {}
+      }
       switchTable(lobbyTableIdx);
     });
   }
-  setTimeout(function () { prefetchTableArt(lobbyTableIdx); }, 250);
+  schedulePrewarm(lobbyTableIdx, 320);
+
+  // ★[C11/F-15] Android戻るボタン対応（設定閉じる → プレイ中ならロビーへ戻る）
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('popstate', function () {
+      if (settingsModal && settingsModal.classList.contains('open')) {
+        settingsModal.classList.remove('open');
+        isPaused = false;
+      } else if (screenMode === 'shelf') {
+        setScreenMode(shelfReturnMode || 'lobby');
+      } else if (screenMode === 'play') {
+        setScreenMode('lobby');
+      }
+    });
+  }
+  // ★[C11/F-15] オフライン完結 Service Worker（2回目以降の起動をローカルキャッシュから即起動）
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+
   if (btnLobby) {
     btnLobby.addEventListener('click', function (e) {
       e.stopPropagation();
