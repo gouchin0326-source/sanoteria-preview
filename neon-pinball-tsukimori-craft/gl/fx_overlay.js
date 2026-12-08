@@ -85,6 +85,18 @@
           spawnRing(sx, sy, 150, '#ff8844', 0.46);
           spawnPop(w * 0.5, sy - 34, '🔥 CLOSE SAVE!! +5,000 🔥', '#fff278', true);
           screenFlash = Math.max(screenFlash, 0.52);
+        } else if (ev.type === 'chrono_snipe') {
+          spawnBurst(sx, sy, 46, '#64f6ff', 420, 0.65); spawnBurst(sx, sy, 26, '#ffe85c', 480, 0.44);
+          spawnRing(sx, sy, 195, '#64f6ff', 0.54); spawnRing(sx, sy, 130, '#ffe85c', 0.38);
+          spawnPop(w * 0.5, h * 0.28, '🎯 CHRONO SNIPE!! 貫通メテオ弾!!', '#fff480', true);
+          screenFlash = Math.max(screenFlash, 0.68);
+        } else if (ev.type === 'prism_split') {
+          spawnBurst(sx, sy, 38, '#e688ff', 340, 0.56); spawnRing(sx, sy, 165, '#80f4ff', 0.48);
+          spawnPop(sx, sy - 22, '🔮 分身プリズム分裂!!', '#f0b8ff', true);
+          screenFlash = Math.max(screenFlash, 0.42);
+        } else if (ev.type === 'gravity_boost') {
+          spawnRing(sx, sy, 120, '#b878ff', 0.40);
+          spawnPop(sx, sy - 16, '🌀 重力加速 +1,500', '#d8a8ff', false);
         } else if (ev.type === 'perfect_flip') {
           spawnBurst(sx, sy, 22, '#ffe570', 280, 0.44); spawnPop(sx, sy - 18, '✦ ジャスト返し!!', '#ffe875', false);
         } else if (ev.type === 'sonar_ping') {
@@ -275,6 +287,85 @@
           ctx.beginPath(); ctx.arc(pa.x, pa.y, 3.0, 0, Math.PI * 2); ctx.arc(pb.x, pb.y, 3.0, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
+      }
+
+      // ★[C15/F-19] 重力ブラックホール（Synergy Build）＆メテオ球オーラ＆時止め狙撃（CHRONO AIM）レーザー予測線！
+      if (rs && rs.synergyBuilds && rs.synergyBuilds.gravity_well) {
+        var gp = projFn(-0.9, 0.25, -3.5);
+        if (gp) {
+          var gt = (rs.time || 0) * 3.8;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          var gRad = Math.max(22, gp.s * 3.2);
+          var gGr = ctx.createRadialGradient(gp.x, gp.y, 4, gp.x, gp.y, gRad);
+          gGr.addColorStop(0, 'rgba(20, 6, 42, 0.92)');
+          gGr.addColorStop(0.45, 'rgba(156, 76, 255, 0.48)');
+          gGr.addColorStop(1, 'rgba(92, 232, 255, 0)');
+          ctx.fillStyle = gGr;
+          ctx.beginPath(); ctx.arc(gp.x, gp.y, gRad, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(216, 152, 255, 0.78)';
+          ctx.lineWidth = 2.2;
+          for (var sp = 0; sp < 3; sp++) {
+            var a0 = gt + sp * 2.094;
+            ctx.beginPath(); ctx.arc(gp.x, gp.y, gRad * (0.38 + sp * 0.2), a0, a0 + 1.45); ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+      if (rs && rs.balls && rs.balls.length) {
+        var isMeteorCore = !!(rs.synergyBuilds && rs.synergyBuilds.meteor_core);
+        for (var mbi = 0; mbi < rs.balls.length; mbi++) {
+          var mb = rs.balls[mbi];
+          if (isMeteorCore || (mb.meteorTimer || 0) > 0) {
+            var mp = projFn(mb.x, 0.55, mb.z);
+            if (mp) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              var mr = Math.max(12, mp.s * 1.35);
+              var mGr = ctx.createRadialGradient(mp.x, mp.y, 2, mp.x, mp.y, mr);
+              mGr.addColorStop(0, 'rgba(255, 248, 180, 0.92)');
+              mGr.addColorStop(0.5, 'rgba(255, 132, 48, 0.58)');
+              mGr.addColorStop(1, 'rgba(255, 64, 32, 0)');
+              ctx.fillStyle = mGr;
+              ctx.beginPath(); ctx.arc(mp.x, mp.y, mr, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+      }
+      if (rs && rs.chronoAim && rs.chronoAim.active) {
+        var ca = rs.chronoAim;
+        var p0 = projFn(ca.x, 0.65, ca.z);
+        var p1 = projFn(ca.x + Math.cos(ca.angle) * 24.0, 0.65, ca.z + Math.sin(ca.angle) * 24.0);
+        if (p0 && p1) {
+          ctx.save();
+          // Bullet-time cyan vignette
+          var bv = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+          bv.addColorStop(0, 'rgba(0,0,0,0)');
+          bv.addColorStop(1, 'rgba(32, 188, 255, 0.30)');
+          ctx.fillStyle = bv;
+          ctx.fillRect(0, 0, w, h);
+          // Glowing laser sightline
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(100, 246, 255, 0.45)';
+          ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.setLineDash([10, 6]);
+          ctx.strokeStyle = '#fff490';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.setLineDash([]);
+          // Rotating clockwork targeting reticle around ball
+          ctx.strokeStyle = '#64f6ff';
+          ctx.lineWidth = 2.4;
+          var rRet = Math.max(22, p0.s * 2.1);
+          ctx.beginPath(); ctx.arc(p0.x, p0.y, rRet, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fff490';
+          ctx.font = '900 13px -apple-system, "Hiragino Sans", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🎯 離してメテオ狙撃!!', w * 0.5, Math.max(96, p0.y - 54));
+          ctx.restore();
+        }
       }
 
       // ★[C10/F-14] ① 落下ドキドキ演出：玉がドレイン圏(z>11.5)へ速く落ちる瞬間、画面下端に鼓動する警告グロー！

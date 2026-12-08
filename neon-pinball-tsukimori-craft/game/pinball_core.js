@@ -106,6 +106,10 @@
       gameOver: false,
       ballSkin: 0,
       ballSpeedMode: 0, // 0:通常 / 1:ハイスピード（早送りではなく玉の物理速度UP）
+      chronoEnergy: 100,
+      chronoAim: { active: false, x: 0, z: 0, angle: -Math.PI * 0.5, sweepDir: 1, ballId: 0 },
+      synergyBuilds: { prism_split: false, gravity_well: false, meteor_core: false },
+      prismHits: 0,
       sideKickbacks: { left: { lit: true, flash: 0 }, right: { lit: true, flash: 0 } },
       balls: [],
       bumpers: bumpers,
@@ -119,7 +123,8 @@
 
     function addScore(pts) {
       if (state.combo > state.maxCombo) state.maxCombo = state.combo;
-      var mult = (state.feverTimer > 0 ? 2 : 1) * (state.multiplier || 1) * Math.min(8, 1 + Math.floor(state.combo / 3));
+      var meteorMul = (state.synergyBuilds && state.synergyBuilds.meteor_core) ? 1.5 : 1.0;
+      var mult = (state.feverTimer > 0 ? 2 : 1) * (state.multiplier || 1) * Math.min(8, 1 + Math.floor(state.combo / 3)) * meteorMul;
       var gained = Math.round(pts * mult);
       state.score += gained;
       if (state.score > state.highScore) state.highScore = state.score;
@@ -339,6 +344,10 @@
       savePost.shield = savePost.maxShield; savePost.regenCd = 0; savePost.flash = 0; savePost.active = true;
       state.sideKickbacks.left.lit = true; state.sideKickbacks.left.flash = 0;
       state.sideKickbacks.right.lit = true; state.sideKickbacks.right.flash = 0;
+      state.chronoEnergy = 100;
+      state.chronoAim.active = false; state.chronoAim.angle = -Math.PI * 0.5; state.chronoAim.sweepDir = 1; state.chronoAim.ballId = 0;
+      state.synergyBuilds = { prism_split: false, gravity_well: false, meteor_core: false };
+      state.prismHits = 0;
       if (tableInst && tableInst.reset) tableInst.reset();
       spawnBallInLane();
     }
@@ -362,7 +371,43 @@
         state.elementTimer = Math.max(0, state.elementTimer - rawDt);
         if (state.elementTimer <= 0) state.element = 0;
       }
-      var timeScale = state.slowMo > 0.05 ? (1.0 - state.slowMo * 0.56) : 1.0;
+
+      // ★[C15/F-19] 時止め狙撃（CHRONO AIM）：両フリッパー同時長押しor専用ボタンで時間16%スロー＋予測レーザー→離して貫通メテオ弾！
+      var wantChrono = !!(input.chronoHold || (input.left && input.right));
+      var aimBall = null;
+      for (var abi = 0; abi < state.balls.length; abi++) {
+        var ab = state.balls[abi];
+        if (!ab.inLane && !ab.holdByTable && ab.z > -4.0 && ab.z < 17.0) { aimBall = ab; break; }
+      }
+      if (!state.gameOver && wantChrono && aimBall && (state.chronoAim.active ? state.chronoEnergy > 1 : state.chronoEnergy >= 18)) {
+        state.chronoAim.active = true;
+        state.chronoAim.ballId = aimBall.id;
+        state.chronoAim.x = aimBall.x;
+        state.chronoAim.z = aimBall.z;
+        state.chronoAim.angle += state.chronoAim.sweepDir * rawDt * 2.15;
+        if (state.chronoAim.angle > -0.78) { state.chronoAim.angle = -0.78; state.chronoAim.sweepDir = -1; }
+        if (state.chronoAim.angle < -2.36) { state.chronoAim.angle = -2.36; state.chronoAim.sweepDir = 1; }
+        state.chronoEnergy = Math.max(0, state.chronoEnergy - rawDt * 42.0);
+        state.slowMo = Math.max(state.slowMo, 0.74);
+      } else if (state.chronoAim.active) {
+        state.chronoAim.active = false;
+        var fireBall = aimBall || state.balls.find(function (b) { return b.id === state.chronoAim.ballId; });
+        if (fireBall && !fireBall.inLane && !fireBall.holdByTable) {
+          var snipeSpd = 56.0 * (state.ballSpeedMode === 1 ? 1.18 : 1.0);
+          fireBall.vx = Math.cos(state.chronoAim.angle) * snipeSpd;
+          fireBall.vz = Math.sin(state.chronoAim.angle) * snipeSpd;
+          fireBall.meteorTimer = 2.6;
+          state.hitStop = Math.max(state.hitStop, 0.026);
+          state.shockwave = Math.max(state.shockwave, 0.78);
+          state.camShake = Math.max(state.camShake, 0.42);
+          state.zoomPulse = Math.max(state.zoomPulse, 0.48);
+          events.push({ type: 'chrono_snipe', x: fireBall.x, z: fireBall.z, angle: state.chronoAim.angle, pts: addScore(3500) });
+        }
+      } else {
+        state.chronoEnergy = Math.min(100, state.chronoEnergy + rawDt * 8.5);
+      }
+
+      var timeScale = state.chronoAim.active ? 0.16 : (state.slowMo > 0.05 ? (1.0 - state.slowMo * 0.56) : 1.0);
       var simDt = rawDt * timeScale;
       state.time += rawDt;
 
@@ -483,6 +528,22 @@
             b.vz -= 62.0 * subDt;
             b.vx += (PLAY_CX - b.x) * 3.2 * subDt;
           }
+          // ★[C15/F-19] 壊れ性能ビルド「重力ブラックホール」：盤面中央の渦が玉を加速旋回させ、通過で+1,500！
+          if (state.synergyBuilds && state.synergyBuilds.gravity_well && !b.inLane) {
+            var gdx = PLAY_CX - b.x, gdz = -3.5 - b.z;
+            var gd = Math.hypot(gdx, gdz);
+            if (gd > 0.6 && gd < 6.8) {
+              var gPull = (1.0 - gd / 6.8) * 38.0 * subDt;
+              b.vx += (gdx / gd) * gPull - (gdz / gd) * gPull * 1.15;
+              b.vz += (gdz / gd) * gPull + (gdx / gd) * gPull * 1.15;
+              if (gd < 2.2 && (b.gravCd || 0) <= 0) {
+                b.gravCd = 1.4;
+                events.push({ type: 'gravity_boost', x: PLAY_CX, z: -3.5, pts: addScore(1500) });
+              }
+            }
+          }
+          if (b.meteorTimer > 0) b.meteorTimer = Math.max(0, b.meteorTimer - subDt);
+          if (b.gravCd > 0) b.gravCd = Math.max(0, b.gravCd - subDt);
           if (b.spin && !b.inLane) {
             var magK = b.spin * 0.0020 * subDt;
             b.vx += -b.vz * magK;
@@ -533,7 +594,7 @@
             }
           }
 
-          // バンパー衝突（微細な接線散らし＋★v12.0 雷鳴チェーン稲妻連鎖＆ムーンアーツ充電）
+          // バンパー衝突（微細な接線散らし＋★v12.0 雷鳴チェーン稲妻連鎖＆ムーンアーツ充電＋★[C15] 分身プリズム）
           for (var j = 0; j < bumpers.length; j++) {
             var bp = bumpers[j];
             var dx = b.x - bp.x, dz = b.z - bp.z;
@@ -549,12 +610,21 @@
               bp.flash = 1.0;
               state.combo++; state.comboTimer = 3.0;
               state.artsCharge = Math.min(100, (state.artsCharge || 0) + 12);
+              state.chronoEnergy = Math.min(100, (state.chronoEnergy || 0) + 10);
               state.camShake = Math.max(state.camShake, state.combo >= 3 ? 0.28 : 0.22);
               if (state.combo >= 3) state.hitStop = Math.max(state.hitStop, 0.012);
               var chainOn = state.element === 2 || !!(state.gears && state.gears.lightning_chain);
               if (chainOn) {
                 for (var cj = 0; cj < bumpers.length; cj++) bumpers[cj].flash = Math.max(bumpers[cj].flash, 0.85);
                 addScore(15000);
+              }
+              if (state.synergyBuilds && state.synergyBuilds.prism_split) {
+                state.prismHits = (state.prismHits || 0) + 1;
+                if (state.prismHits >= 4 && state.balls.length < 4) {
+                  state.prismHits = 0;
+                  spawnExtraBall(b.x, b.z, -b.vx * 0.9, Math.min(-12.0, b.vz));
+                  events.push({ type: 'prism_split', x: bp.x, z: bp.z });
+                }
               }
               if (state.combo >= 5 && state.element === 0) {
                 state.element = ((state.combo % 3) + 1);
@@ -754,6 +824,9 @@
         maxBallSpeed: maxSpeed,
         aimGuide: aimGuide,
         extraGuides: extraGuides,
+        chronoEnergy: state.chronoEnergy,
+        chronoAim: state.chronoAim,
+        synergyBuilds: state.synergyBuilds,
         ballInLane: state.balls.some(function (b) { return b.inLane; })
       };
     }
@@ -790,6 +863,22 @@
         savePost.active = true;
       }
       return true;
+    }
+
+    function addSynergyBuild(buildId) {
+      if (!buildId) return false;
+      if (!state.synergyBuilds) state.synergyBuilds = { prism_split: false, gravity_well: false, meteor_core: false };
+      state.synergyBuilds[buildId] = true;
+      state.shockwave = 0.85; state.camShake = 0.35;
+      return true;
+    }
+
+    function applyTourCarryOver(carry) {
+      if (!carry) return;
+      if (typeof carry.score === 'number') state.score = carry.score;
+      if (typeof carry.ballsLeft === 'number') state.ballsLeft = Math.max(2, Math.min(5, carry.ballsLeft));
+      if (typeof carry.multiplier === 'number') state.multiplier = Math.max(1, Math.min(8, carry.multiplier));
+      if (carry.synergyBuilds) state.synergyBuilds = Object.assign({}, state.synergyBuilds, carry.synergyBuilds);
     }
 
     function addArtsCharge(delta) {
@@ -844,6 +933,8 @@
       setBallSpeedMode: setBallSpeedMode,
       setElement: setElement,
       addGearMod: addGearMod,
+      addSynergyBuild: addSynergyBuild,
+      applyTourCarryOver: applyTourCarryOver,
       addArtsCharge: addArtsCharge,
       triggerMoonArt: triggerMoonArt,
       getRenderState: getRenderState

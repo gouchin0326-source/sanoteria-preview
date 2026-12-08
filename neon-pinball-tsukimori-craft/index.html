@@ -68,43 +68,43 @@
   .mascot-cheer img{width:46px;height:62px;object-fit:contain;animation:hopBob .36s ease-in-out infinite;filter:drop-shadow(0 3px 8px rgba(0,0,0,.85))}
   .cheer-bubble{padding:4px 9px;border-radius:12px 12px 12px 3px;background:rgba(18,12,28,.88);border:1px solid rgba(255,224,124,.62);color:#fff2b2;font-size:10.5px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.6)}
   @keyframes hopBob{0%,100%{transform:translateY(0) rotate(-3deg) scaleY(1)}50%{transform:translateY(-7px) rotate(3.5deg) scaleY(1.03)}}
-  /* ★[C05/F-09] 起動時モード＆3台セレクトロビー画面（PC横3列／スマホ縦コンパクト両対応） */
+  /* ★[C15/F-19] 起動〜プレイ没入革命：全面油絵スワイプショーケース＆引張り発射プランジャー！ */
   body.in-lobby .hud{opacity:0;pointer-events:none}
-  .mode-lobby{position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 30%,rgba(22,14,36,.84),rgba(6,5,11,.94) 78%)}
+  .mode-lobby{position:fixed;inset:0;z-index:28;display:none;flex-direction:column;justify-content:space-between;overflow:hidden;background:#050812}
   body.in-lobby .mode-lobby{display:flex}
-  .lobby-panel{width:min(96vw,1060px);max-height:92vh;overflow-y:auto;padding:18px 18px 16px;border-radius:24px;background:linear-gradient(180deg,rgba(22,15,34,.92),rgba(11,8,18,.95));border:1.5px solid rgba(232,192,104,.55);box-shadow:0 18px 56px rgba(0,0,0,.82),inset 0 1px 0 rgba(255,236,176,.22);display:flex;flex-direction:column;gap:14px}
-  .lobby-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .lobby-brand{display:flex;align-items:center;gap:10px}
-  .lobby-brand img{width:44px;height:56px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(255,212,110,.35))}
-  .lobby-title{font-size:clamp(17px,3.2vw,23px);font-weight:900;letter-spacing:.12em;color:#ffe999;text-shadow:0 2px 14px rgba(255,208,90,.35)}
-  .lobby-sub{font-size:11px;font-weight:700;color:rgba(240,220,174,.78);letter-spacing:.06em;margin-top:2px}
-  .lang-btn{min-height:48px;min-width:74px;padding:0 12px;border-radius:14px;border:1px solid rgba(232,192,104,.45);background:rgba(255,255,255,.06);color:#ffe89c;font-size:12px;font-weight:900;letter-spacing:.06em;cursor:pointer;flex-shrink:0}
-  .lobby-sec-label{font-size:11px;font-weight:900;letter-spacing:.12em;color:#e8c878;text-transform:uppercase;display:flex;align-items:center;gap:6px}
-  .table-grid{display:grid;grid-template-columns:1fr;gap:10px}
-  @media(min-width:680px){.table-grid{grid-template-columns:repeat(2,1fr);gap:11px}}
-  @media(min-width:1020px){.table-grid{grid-template-columns:repeat(4,1fr);gap:11px}}
-  .table-card{min-height:84px;padding:10px;border-radius:16px;border:1.5px solid rgba(232,192,104,.24);background:rgba(255,255,255,.035);color:#f8edd2;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;text-align:left;transition:transform .14s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease}
-  @media(min-width:680px){.table-card{flex-direction:column;align-items:stretch;gap:8px;padding:10px 10px 12px}}
-  .table-card:active{transform:scale(.98)}
-  .table-card.selected{border-color:#ffe47a;background:linear-gradient(180deg,rgba(68,46,16,.58),rgba(28,18,40,.84));box-shadow:0 0 0 1px rgba(255,228,122,.45),0 10px 26px rgba(0,0,0,.55)}
-  .table-thumb{width:92px;height:66px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,224,132,.36);flex-shrink:0;background:#0a0812}
-  @media(min-width:680px){.table-thumb{width:100%;height:112px}}
-  .table-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-  .table-badge{font-size:10px;font-weight:900;letter-spacing:.08em;color:#ffdf78}
-  .table-name{font-size:14px;font-weight:900;color:#fff8dc;line-height:1.25}
-  .table-desc{font-size:10.5px;font-weight:700;color:rgba(236,220,188,.76);line-height:1.35}
-  .table-stat{margin-top:2px;font-size:10px;font-weight:800;color:#92ffd0;letter-spacing:.03em}
-  .mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .mode-btn{min-height:50px;padding:6px 8px;border-radius:14px;border:1.5px solid rgba(232,192,104,.24);background:rgba(255,255,255,.04);color:#efe0bc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .12s ease,border-color .15s ease,background .15s ease}
-  .mode-btn:active{transform:scale(.96)}
-  .mode-btn.selected{border-color:#ffe57f;background:rgba(66,44,14,.74);color:#fff6cf;box-shadow:0 0 16px rgba(255,212,92,.24)}
-  .mode-btn-t{font-size:11px;font-weight:900;line-height:1.15;white-space:nowrap}
-  .mode-btn-s{font-size:9.5px;font-weight:700;color:rgba(240,222,178,.72)}
-  .lobby-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .lobby-play-btn{flex:1 1 100%;min-height:54px;border-radius:16px;border:1.5px solid #fff0a8;background:linear-gradient(180deg,#f5cc58,#c68a1a);color:#1a1004;font-size:15.5px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 26px rgba(240,184,56,.42);transition:transform .12s ease,filter .15s ease}
-  .lobby-play-btn:active{transform:scale(.97);filter:brightness(1.06)}
-  .lobby-sub-btn{flex:1;min-height:50px;min-width:54px;padding:0 14px;border-radius:16px;border:1px solid rgba(232,192,104,.4);background:rgba(255,255,255,.06);color:#f6e6bc;font-size:12.5px;font-weight:800;cursor:pointer}
-  @media(min-width:720px){.lobby-play-btn{flex:1 1 auto;min-width:260px}.lobby-sub-btn{flex:0 0 auto;min-height:54px}}
+  .lobby-hero-bg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:brightness(.72) saturate(1.12);animation:heroBreathe 12s ease-in-out infinite alternate;transition:opacity .35s ease;pointer-events:none}
+  @keyframes heroBreathe{0%{transform:scale(1.0)}100%{transform:scale(1.06)}}
+  .lobby-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,18,.78) 0%,rgba(5,8,18,.18) 32%,rgba(5,8,18,.52) 60%,rgba(5,8,18,.96) 86%);pointer-events:none}
+  .lobby-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 6px}
+  .lobby-brand{display:flex;align-items:center;gap:9px}
+  .lobby-brand img{width:40px;height:50px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(255,212,110,.45))}
+  .lobby-title{font-size:clamp(16px,4.2vw,22px);font-weight:900;letter-spacing:.12em;color:#ffe999;text-shadow:0 2px 14px rgba(0,0,0,.95)}
+  .lobby-sub{font-size:10px;font-weight:800;color:#8cf8ff;letter-spacing:.08em}
+  .lobby-top-btns{display:flex;gap:6px;align-items:center}
+  .lobby-icon-btn{min-height:48px;min-width:48px;padding:0 10px;border-radius:14px;border:1px solid rgba(255,224,132,.42);background:rgba(10,14,28,.72);color:#ffe99c;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .lobby-stage-center{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 18px 14px;text-align:center;touch-action:pan-y}
+  .stage-nav-row{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .stage-arrow{min-width:48px;min-height:48px;border-radius:999px;border:1.5px solid rgba(255,224,132,.52);background:rgba(8,12,24,.68);color:#ffe99c;font-size:18px;font-weight:900;cursor:pointer}
+  .stage-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,216,96,.18);border:1px solid rgba(255,224,132,.55);color:#ffe57f;font-size:10.5px;font-weight:900;letter-spacing:.14em;margin-bottom:6px}
+  .stage-title{font-size:clamp(22px,6.2vw,32px);font-weight:900;color:#fff8dc;text-shadow:0 4px 18px rgba(0,0,0,.95);line-height:1.18;margin-bottom:6px}
+  .stage-desc{font-size:12px;font-weight:700;color:rgba(242,232,208,.90);text-shadow:0 2px 8px rgba(0,0,0,.95);max-width:340px;margin:0 auto 8px;line-height:1.4}
+  .stage-stat{font-size:11.5px;font-weight:900;color:#92ffd0;text-shadow:0 2px 8px rgba(0,0,0,.95);margin-bottom:10px}
+  .stage-dots{display:flex;gap:8px;justify-content:center;align-items:center}
+  .table-card{width:12px;height:12px;padding:0;border-radius:999px;border:1.5px solid rgba(255,224,132,.55);background:rgba(255,255,255,.16);cursor:pointer;transition:all .18s ease}
+  .table-card.selected{width:34px;background:linear-gradient(90deg,#ffe57f,#7cf7ff);border-color:#fff4b8;box-shadow:0 0 12px rgba(255,224,120,.7)}
+  .lobby-bottom{position:relative;z-index:2;width:min(96vw,540px);margin:0 auto;padding:0 12px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .mode-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .mode-btn{min-height:48px;padding:5px 4px;border-radius:13px;border:1.5px solid rgba(232,192,104,.28);background:rgba(12,16,32,.76);color:#efe0bc;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:all .14s ease}
+  .mode-btn.selected{border-color:#ffe57f;background:linear-gradient(180deg,rgba(82,54,16,.88),rgba(40,26,10,.92));color:#fff8d6;box-shadow:0 0 16px rgba(255,212,92,.32)}
+  .mode-btn-t{font-size:10.5px;font-weight:900;line-height:1.15;white-space:nowrap}
+  .mode-btn-s{font-size:8.5px;font-weight:700;color:rgba(240,222,178,.78)}
+  .plunger-dock{display:flex;gap:8px;align-items:stretch}
+  .lobby-play-btn{position:relative;overflow:hidden;flex:1;min-height:58px;border-radius:18px;border:2px solid #fff2b2;background:linear-gradient(180deg,#ffd866,#c98614);color:#1a1004;font-size:15.5px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 10px 30px rgba(245,190,60,.48);transition:transform .10s ease;touch-action:none}
+  .plunger-fill{position:absolute;inset:0;width:0%;background:linear-gradient(90deg,rgba(124,247,255,.45),rgba(255,255,255,.55));pointer-events:none;transition:width .06s linear}
+  .plunger-txt{position:relative;z-index:2}
+  .lobby-sub-btn{min-height:58px;min-width:86px;padding:0 10px;border-radius:18px;border:1.5px solid rgba(232,192,104,.46);background:rgba(12,16,32,.82);color:#f6e6bc;font-size:11.5px;font-weight:900;cursor:pointer}
+  .synergy-card-btn{width:100%;min-height:66px;padding:12px 14px;border-radius:16px;border:1.5px solid rgba(255,224,132,.52);background:linear-gradient(135deg,rgba(32,22,52,.94),rgba(14,22,42,.94));color:#fff8dc;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;transition:transform .12s ease,border-color .14s ease}
+  .synergy-card-btn:active{transform:scale(.97);border-color:#7cf7ff}
 </style>
 </head>
 <body class="in-lobby">
@@ -134,6 +134,7 @@
     </div>
     <div class="wing-right">
       <button id="btnLobby" class="fw-btn" type="button" aria-label="台・モード選択へもどる">🏛</button>
+      <button id="btnChrono" class="fw-btn" type="button" aria-label="時止め狙撃（長押しでスロー＆予測レーザー）">⏱</button>
       <button id="btnArts" class="fw-btn" type="button" aria-label="必殺ムーンアーツ">⚡0%</button>
       <button id="btnSettings" class="fw-btn" type="button" aria-label="せってい・ミッション">⚙</button>
       <button id="btnAudio" class="fw-btn" style="display:none" type="button" aria-label="サウンド切替">♪</button>
@@ -141,84 +142,93 @@
       <button id="themeTag" class="fw-btn" style="display:none" type="button" aria-label="筐体テーマ切替">◈</button>
       <button id="btnShelf" class="fw-btn" style="display:none" type="button" aria-label="月時計ミュージアム展示室">✦</button>
     </div>
-    <div id="touchHint" style="position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(6,10,22,.72);border:1px solid rgba(255,224,132,.38);color:#f8e6b4;font-size:11px;font-weight:800;letter-spacing:.06em;white-space:nowrap;opacity:0;transition:opacity .35s ease;pointer-events:none">◀ 左フリッパー ｜ 右フリッパー ▶</div>
+    <div id="touchHint" style="position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(6,10,22,.78);border:1px solid rgba(255,224,132,.44);color:#f8e6b4;font-size:11px;font-weight:800;letter-spacing:.05em;white-space:nowrap;opacity:0;transition:opacity .35s ease;pointer-events:none">◀ 左 ｜ 両押し:⏱時止め狙撃 ｜ 右 ▶</div>
   </div>
 
-  <div id="modeLobby" class="mode-lobby" role="dialog" aria-label="台・モード選択">
-    <div class="lobby-panel">
-      <div class="lobby-head">
-        <div class="lobby-brand">
-          <img src="./assets/rabbit_mascot.webp" alt="" decoding="async">
-          <div>
-            <div class="lobby-title">TSUKIMORI CRAFT</div>
-            <div id="lobbySub" class="lobby-sub">4つのからくり工房から台とモードを選んでスタート</div>
-          </div>
+  <div id="modeLobby" class="mode-lobby" role="dialog" aria-label="TSUKIMORI CRAFT タイトル＆台選択">
+    <img id="lobbyHeroBg" class="lobby-hero-bg" src="./assets/playfield_art.webp" alt="" decoding="async">
+    <div class="lobby-hero-scrim" aria-hidden="true"></div>
+
+    <div class="lobby-top">
+      <div class="lobby-brand">
+        <img src="./assets/rabbit_mascot.webp" alt="" decoding="async">
+        <div>
+          <div class="lobby-title">TSUKIMORI CRAFT</div>
+          <div id="lobbySub" class="lobby-sub">SWIPE WORLD · PULL TO LAUNCH</div>
         </div>
-        <button id="btnLang" class="lang-btn" type="button" aria-label="Language Switch">🌐 EN</button>
       </div>
-
-      <div id="lobbyTableLabel" class="lobby-sec-label">🏛 プレイ台を選ぶ（全4台）</div>
-      <div class="table-grid" role="radiogroup" aria-label="プレイ台選択">
-        <button class="table-card selected" type="button" data-table="0">
-          <img class="table-thumb" src="./assets/backbox_art.webp" alt="1号台 月時計の工房" decoding="async">
-          <div class="table-info">
-            <span class="table-badge">TABLE 01 · 真鍮からくり</span>
-            <span id="lobbyName0" class="table-name">月時計の工房</span>
-            <span id="lobbyDesc0" class="table-desc">12時間月時計・3段階城門・守護者ボス＆月光キャノン</span>
-            <span id="lobbyStat0" class="table-stat">☆☆☆ · BEST ✦0</span>
-          </div>
-        </button>
-        <button class="table-card" type="button" data-table="1">
-          <img class="table-thumb" src="./assets/abyss_backbox.webp" alt="2号台 深海潜水艦 アビス・ノーチラス" decoding="async">
-          <div class="table-info">
-            <span class="table-badge">TABLE 02 · 深海スチーム</span>
-            <span id="lobbyName1" class="table-name">深海潜水艦 アビス・ノーチラス</span>
-            <span id="lobbyDesc1" class="table-desc">水圧ガラス管リフト・ソナー探査・3連魚雷＆クラーケン</span>
-            <span id="lobbyStat1" class="table-stat">☆☆☆ · BEST ✦0</span>
-          </div>
-        </button>
-        <button class="table-card" type="button" data-table="2">
-          <img class="table-thumb" src="./assets/sakura_backbox.webp" alt="3号台 夜桜からくり城 月影天守" decoding="async">
-          <div class="table-info">
-            <span class="table-badge">TABLE 03 · 蒔絵からくり</span>
-            <span id="lobbyName2" class="table-name">夜桜からくり城 月影天守</span>
-            <span id="lobbyDesc2" class="table-desc">どんでん返しワープ・金手裏剣・3連提灯＆巨大和太鼓</span>
-            <span id="lobbyStat2" class="table-stat">☆☆☆ · BEST ✦0</span>
-          </div>
-        </button>
-        <button class="table-card" type="button" data-table="3">
-          <img class="table-thumb" src="./assets/sky_backbox.webp" alt="4号台 天空の星時計 スカイ・アストロラーベ" decoding="async">
-          <div class="table-info">
-            <span class="table-badge">TABLE 04 · 天空スチーム</span>
-            <span id="lobbyName3" class="table-name">天空の星時計 スカイ・アストロラーベ</span>
-            <span id="lobbyDesc3" class="table-desc">上昇気流・回転星環・3連星灯台＆飛空艇アルカディア号</span>
-            <span id="lobbyStat3" class="table-stat">☆☆☆ · BEST ✦0</span>
-          </div>
-        </button>
+      <div class="lobby-top-btns">
+        <button id="btnLang" class="lobby-icon-btn" type="button" aria-label="Language Switch">🌐 EN</button>
+        <button id="btnLobbyShelf" class="lobby-icon-btn" type="button" aria-label="お宝図鑑">✦</button>
+        <button id="btnLobbySettings" class="lobby-icon-btn" type="button" aria-label="せってい">⚙</button>
       </div>
+    </div>
 
-      <div id="lobbyModeLabel" class="lobby-sec-label">🎮 モードを選ぶ</div>
+    <div id="lobbySwipeZone" class="lobby-stage-center">
+      <div class="stage-nav-row">
+        <button id="btnStagePrev" class="stage-arrow" type="button" aria-label="前の台">◀</button>
+        <div>
+          <div id="stageBadge" class="stage-badge">WORLD 01 / 04 · 真鍮からくり</div>
+          <div id="stageTitle" class="stage-title">月時計の工房</div>
+        </div>
+        <button id="btnStageNext" class="stage-arrow" type="button" aria-label="次の台">▶</button>
+      </div>
+      <div id="stageDesc" class="stage-desc">12時間月時計・3段階城門・守護者ボス＆月光キャノン</div>
+      <div id="stageStat" class="stage-stat">☆☆☆ · 見習い · BEST ✦0</div>
+      <div class="stage-dots" role="radiogroup" aria-label="プレイ台選択">
+        <button class="table-card selected" type="button" data-table="0" aria-label="1号台 月時計の工房"></button>
+        <button class="table-card" type="button" data-table="1" aria-label="2号台 深海潜水艦 アビス・ノーチラス"></button>
+        <button class="table-card" type="button" data-table="2" aria-label="3号台 夜桜からくり城 月影天守"></button>
+        <button class="table-card" type="button" data-table="3" aria-label="4号台 天空の星時計 スカイ・アストロラーベ"></button>
+      </div>
+    </div>
+
+    <div class="lobby-bottom">
       <div class="mode-grid" role="radiogroup" aria-label="ゲームモード選択">
-        <button class="mode-btn selected" type="button" data-mode="0">
+        <button class="mode-btn selected" type="button" data-mode="3">
+          <span id="modeTitle3" class="mode-btn-t">🌟 4世界突破</span>
+          <span id="modeSub3" class="mode-btn-s">連続ワープ＆強化</span>
+        </button>
+        <button class="mode-btn" type="button" data-mode="0">
           <span id="modeTitle0" class="mode-btn-t">👑 クラシック</span>
-          <span id="modeSub0" class="mode-btn-s">王道3球スコアアタック</span>
+          <span id="modeSub0" class="mode-btn-s">王道3球</span>
         </button>
         <button class="mode-btn" type="button" data-mode="1">
-          <span id="modeTitle1" class="mode-btn-t">⏱ 2分ブリッツ</span>
-          <span id="modeSub1" class="mode-btn-s">無限球・爽快タイム挑戦</span>
+          <span id="modeTitle1" class="mode-btn-t">⏱ 2分挑戦</span>
+          <span id="modeSub1" class="mode-btn-s">無限球</span>
         </button>
         <button class="mode-btn" type="button" data-mode="2">
-          <span id="modeTitle2" class="mode-btn-t">⚔ ボスラッシュ</span>
-          <span id="modeSub2" class="mode-btn-s">開幕から即ボス連戦！</span>
+          <span id="modeTitle2" class="mode-btn-t">⚔ ボス連戦</span>
+          <span id="modeSub2" class="mode-btn-s">開幕ボス</span>
         </button>
       </div>
 
-      <div class="lobby-actions">
-        <button id="btnLobbyPlay" class="lobby-play-btn" type="button">▶ この台でプレイ開始！</button>
-        <button id="btnLobbySpeed" class="lobby-sub-btn" type="button">⚪ 玉速：通常</button>
-        <button id="btnLobbyShelf" class="lobby-sub-btn" type="button">✦ お宝図鑑</button>
-        <button id="btnLobbySettings" class="lobby-sub-btn" type="button">⚙ せってい</button>
+      <div class="plunger-dock">
+        <button id="btnLobbyPlay" class="lobby-play-btn" type="button">
+          <span id="plungerFill" class="plunger-fill"></span>
+          <span id="plungerTxt" class="plunger-txt">▼ 引張り / タップで発射!! ▶</span>
+        </button>
+        <button id="btnLobbySpeed" class="lobby-sub-btn" type="button">⚪ 玉速:通常</button>
       </div>
+    </div>
+  </div>
+
+  <div id="synergyModal" class="settings-modal" role="dialog" aria-label="壊れ性能ビルド選択">
+    <div class="settings-card" style="gap:10px">
+      <div id="synTitle" class="settings-title" style="font-size:15px">✨ WORLD BREAKTHROUGH!! 強化ビルドを1つ選べ！</div>
+      <div id="synSub" style="font-size:11px;color:#8cf8ff;text-align:center;font-weight:800">倍率＆スコアを引き継いで次の世界へ突入！</div>
+      <button class="synergy-card-btn" type="button" data-syn="prism_split">
+        <span style="font-size:14px;font-weight:900;color:#f0b8ff">🔮 分身プリズム（PRISM SPLIT）</span>
+        <span style="font-size:11px;color:rgba(240,232,255,.85)">バンパー4打ごとに自動でマルチボール分裂！盤面を埋め尽くせ！</span>
+      </button>
+      <button class="synergy-card-btn" type="button" data-syn="gravity_well">
+        <span style="font-size:14px;font-weight:900;color:#8cf8ff">🌀 重力ブラックホール（GRAVITY WELL）</span>
+        <span style="font-size:11px;color:rgba(220,245,255,.85)">盤面中央に重力の渦が出現！玉を超加速旋回させ通過ごとに+1,500！</span>
+      </button>
+      <button class="synergy-card-btn" type="button" data-syn="meteor_core">
+        <span style="font-size:14px;font-weight:900;color:#ffe575">☄ 一撃必殺メテオ（METEOR CORE）</span>
+        <span style="font-size:11px;color:rgba(255,242,210,.85)">鋼球が常時炎上！反発力+22%＆全スコア1.5倍＆大爆発エフェクト！</span>
+      </button>
     </div>
   </div>
 

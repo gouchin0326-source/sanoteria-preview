@@ -54,11 +54,14 @@
   var bgAudioWasOn = false;
   var selectedArtIdx = 0;
   var activeTableIdx = -1;
-  var gameMode = 0; // 0:クラシック3球 / 1:2分ブリッツ / 2:ボスラッシュ
+  var gameMode = 3; // 0:クラシック3球 / 1:2分ブリッツ / 2:ボスラッシュ / 3:🌟4世界連続突破ラン
   var blitzTimer = 120.0;
   var camMode = 0; // 0:全体固定 / 1:ダイナミック追従 / 2:ローアングル迫力
-  var MODE_NAMES = ['👑 クラシック（3球）', '⏱ 2分間ブリッツ（無限球）', '⚔ ボスラッシュ（即ボス戦）'];
-  var MODE_NAMES_EN = ['👑 Classic (3 Balls)', '⏱ 2-Min Blitz (Unlimited)', '⚔ Boss Rush (Instant Boss)'];
+  var pendingTourCarry = null;
+  var pendingTourWarp = false;
+  var chronoHold = false;
+  var MODE_NAMES = ['👑 クラシック（3球）', '⏱ 2分間ブリッツ（無限球）', '⚔ ボスラッシュ（即ボス戦）', '🌟 4世界突破ラン（連続ワープ＆ビルド）'];
+  var MODE_NAMES_EN = ['👑 Classic (3 Balls)', '⏱ 2-Min Blitz (Unlimited)', '⚔ Boss Rush (Instant Boss)', '🌟 4-World Grand Tour (Warp & Builds)'];
   var CAM_NAMES = ['全体固定', 'ダイナミック追従', 'ローアングル迫力'];
   var TABLE_LIST = [
     {
@@ -365,33 +368,24 @@
     var isEn = lang === 'en';
     if (btnLang) btnLang.textContent = isEn ? '🌐 日本語' : '🌐 EN';
     var elSub = document.getElementById('lobbySub');
-    var elTL = document.getElementById('lobbyTableLabel');
-    var elML = document.getElementById('lobbyModeLabel');
-    if (elSub) elSub.textContent = isEn ? 'Choose one of 4 handcrafted tables & mode to play' : '4つのからくり工房から台とモードを選んでスタート';
-    if (elTL) elTL.textContent = isEn ? '🏛 Select Table (4 Tables)' : '🏛 プレイ台を選ぶ（全4台）';
-    if (elML) elML.textContent = isEn ? '🎮 Select Mode' : '🎮 モードを選ぶ';
-    for (var i = 0; i < TABLE_LIST.length; i++) {
-      var nEl = document.getElementById('lobbyName' + i);
-      var dEl = document.getElementById('lobbyDesc' + i);
-      if (nEl) nEl.textContent = isEn ? TABLE_LIST[i].enLabel.replace(/^Table \d+\s*·\s*/, '') : TABLE_LIST[i].label.replace(/^\d+号台\s*/, '');
-      if (dEl) dEl.textContent = isEn ? TABLE_LIST[i].enDesc : TABLE_LIST[i].desc;
-    }
-    var mt = isEn ? ['👑 Classic', '⏱ 2-Min Blitz', '⚔ Boss Rush'] : ['👑 クラシック', '⏱ 2分ブリッツ', '⚔ ボスラッシュ'];
-    var ms = isEn ? ['3-Ball High Score', 'Unlimited Balls Timed', 'Instant Boss Battles!'] : ['王道3球スコアアタック', '無限球・爽快タイム挑戦', '開幕から即ボス連戦！'];
-    for (var m = 0; m < 3; m++) {
+    if (elSub) elSub.textContent = isEn ? 'SWIPE WORLD · PULL TO LAUNCH' : '左右スワイプで世界切替 · 引張り発射';
+    var mt = isEn ? ['👑 Classic', '⏱ 2-Min', '⚔ Boss', '🌟 4-World'] : ['👑 クラシック', '⏱ 2分挑戦', '⚔ ボス連戦', '🌟 4世界突破'];
+    var ms = isEn ? ['3 Balls', 'Timed', 'Instant', 'Warp & Build'] : ['王道3球', '無限球', '開幕ボス', '連続ワープ＆強化'];
+    for (var m = 0; m < 4; m++) {
       var tEl = document.getElementById('modeTitle' + m);
       var sEl = document.getElementById('modeSub' + m);
       if (tEl) tEl.textContent = mt[m];
       if (sEl) sEl.textContent = ms[m];
     }
     if (btnLobbySpeed) {
-      btnLobbySpeed.textContent = ballSpeedMode === 1 ? (isEn ? '⚡ Speed: FAST' : '⚡ 玉速：ハイスピード') : (isEn ? '⚪ Speed: Normal' : '⚪ 玉速：通常');
-      btnLobbySpeed.style.borderColor = ballSpeedMode === 1 ? '#ffe57f' : 'rgba(232,192,104,.4)';
-      btnLobbySpeed.style.background = ballSpeedMode === 1 ? 'rgba(66,44,14,.80)' : 'rgba(255,255,255,.06)';
+      btnLobbySpeed.textContent = ballSpeedMode === 1 ? (isEn ? '⚡ FAST' : '⚡ 玉速:高速') : (isEn ? '⚪ NORM' : '⚪ 玉速:通常');
+      btnLobbySpeed.style.borderColor = ballSpeedMode === 1 ? '#ffe57f' : 'rgba(232,192,104,.46)';
+      btnLobbySpeed.style.background = ballSpeedMode === 1 ? 'rgba(66,44,14,.86)' : 'rgba(12,16,32,.82)';
     }
-    if (btnLobbyShelf) btnLobbyShelf.textContent = isEn ? '✦ Relics' : '✦ お宝図鑑';
-    if (btnLobbySettings) btnLobbySettings.textContent = isEn ? '⚙ Settings' : '⚙ せってい';
   }
+
+  var STAGE_BADGES_JA = ['WORLD 01 / 04 · 真鍮からくり', 'WORLD 02 / 04 · 深海スチーム', 'WORLD 03 / 04 · 蒔絵からくり', 'WORLD 04 / 04 · 天空スチーム'];
+  var STAGE_BADGES_EN = ['WORLD 01 / 04 · CLOCKWORK', 'WORLD 02 / 04 · ABYSSAL', 'WORLD 03 / 04 · SAKURA KEEP', 'WORLD 04 / 04 · CELESTIAL'];
 
   function syncLobbyUI() {
     var isEn = lang === 'en';
@@ -399,23 +393,33 @@
     for (var i = 0; i < lobbyTableCards.length; i++) {
       var ti = parseInt(lobbyTableCards[i].getAttribute('data-table'), 10) || 0;
       lobbyTableCards[i].classList.toggle('selected', ti === lobbyTableIdx);
-      var statEl = document.getElementById('lobbyStat' + ti);
-      if (statEl) {
-        var tid = TABLE_LIST[ti] ? TABLE_LIST[ti].id : '';
-        var rec = (saveData.tables && saveData.tables[tid]) || null;
-        var st = rec ? (rec.stars || 0) : 0;
-        var bs = rec ? (rec.bestShards || 0) : (ti === 0 ? (saveData.bestShards || 0) : 0);
-        statEl.textContent = starsStr(st) + ' · ' + masteryRank(st, bs, isEn) + ' · ✦' + bs.toLocaleString();
-      }
+    }
+    var cur = TABLE_LIST[lobbyTableIdx] || TABLE_LIST[0];
+    var heroBg = document.getElementById('lobbyHeroBg');
+    if (heroBg && cur && heroBg.getAttribute('data-src') !== cur.pf) {
+      heroBg.setAttribute('data-src', cur.pf);
+      heroBg.src = cur.pf;
+    }
+    var sBadge = document.getElementById('stageBadge');
+    var sTitle = document.getElementById('stageTitle');
+    var sDesc = document.getElementById('stageDesc');
+    var sStat = document.getElementById('stageStat');
+    if (sBadge) sBadge.textContent = isEn ? STAGE_BADGES_EN[lobbyTableIdx] : STAGE_BADGES_JA[lobbyTableIdx];
+    if (sTitle && cur) sTitle.textContent = isEn ? cur.enLabel.replace(/^Table \d+\s*·\s*/, '') : cur.label.replace(/^\d+号台\s*/, '');
+    if (sDesc && cur) sDesc.textContent = isEn ? cur.enDesc : cur.desc;
+    if (sStat && cur) {
+      var rec = (saveData.tables && saveData.tables[cur.id]) || null;
+      var st = rec ? (rec.stars || 0) : 0;
+      var bs = rec ? (rec.bestShards || 0) : (lobbyTableIdx === 0 ? (saveData.bestShards || 0) : 0);
+      sStat.textContent = starsStr(st) + ' · ' + masteryRank(st, bs, isEn) + ' · BEST ✦' + bs.toLocaleString();
     }
     for (var m = 0; m < lobbyModeBtns.length; m++) {
       var mi = parseInt(lobbyModeBtns[m].getAttribute('data-mode'), 10) || 0;
       lobbyModeBtns[m].classList.toggle('selected', mi === gameMode);
     }
-    if (btnLobbyPlay && TABLE_LIST[lobbyTableIdx]) {
-      btnLobbyPlay.textContent = isEn
-        ? ('▶ PLAY ' + TABLE_LIST[lobbyTableIdx].enLabel + '!')
-        : ('▶ ' + TABLE_LIST[lobbyTableIdx].label + ' でプレイ開始！');
+    var pTxt = document.getElementById('plungerTxt');
+    if (pTxt && cur) {
+      pTxt.textContent = isEn ? '▼ PULL / TAP TO LAUNCH!! ▶' : '▼ 引張り / タップで発射!! ▶';
     }
   }
 
@@ -440,6 +444,7 @@
     if (mode !== 'play') hideBanner();
     if (mode === 'lobby') {
       isPaused = false;
+      chronoHold = false;
       activePointers.clear();
       if (activeTableIdx >= 0) lobbyTableIdx = activeTableIdx;
       syncLobbyUI();
@@ -449,6 +454,10 @@
     if (!pinball) return;
     if (pinball.setBallSpeedMode) pinball.setBallSpeedMode(ballSpeedMode);
     ensureAudio(); pinball.resetGame();
+    if (pendingTourCarry && pinball.applyTourCarryOver) {
+      pinball.applyTourCarryOver(pendingTourCarry);
+      pendingTourCarry = null;
+    }
     if (tracker) tracker.resetSession();
     blitzTimer = 120.0;
     if (gameMode === 2 && pinball.state.table && pinball.state.table.gate && pinball.state.table.boss) {
@@ -460,9 +469,9 @@
     setScreenMode('play'); syncHUD(); hideBanner();
     var th = document.getElementById('touchHint');
     if (th && !window.__tsukimoriHintDismissed) {
-      th.textContent = lang === 'en' ? '◀ LEFT FLIPPER  |  RIGHT FLIPPER ▶' : '◀ 左フリッパー ｜ 右フリッパー ▶';
+      th.textContent = lang === 'en' ? '◀ LEFT  |  BOTH: ⏱CHRONO AIM  |  RIGHT ▶' : '◀ 左 ｜ 両押し:⏱時止め狙撃 ｜ 右 ▶';
       th.style.opacity = '1';
-      setTimeout(function () { if (th) th.style.opacity = '0'; }, 4200);
+      setTimeout(function () { if (th) th.style.opacity = '0'; }, 4500);
     }
     pendingLaunch = true;
   }
@@ -599,12 +608,29 @@
     prewarmTimer = setTimeout(function () { prewarmTable(idx); }, delayMs);
   }
 
+  function selectLobbyTable(nextIdx) {
+    lobbyTableIdx = ((nextIdx | 0) % TABLE_LIST.length + TABLE_LIST.length) % TABLE_LIST.length;
+    if (audio.playUiClick) audio.playUiClick();
+    syncLobbyUI();
+    schedulePrewarm(lobbyTableIdx, 180);
+  }
   for (var lc = 0; lc < lobbyTableCards.length; lc++) {
     lobbyTableCards[lc].addEventListener('click', function () {
-      lobbyTableIdx = parseInt(this.getAttribute('data-table'), 10) || 0;
-      if (audio.playUiClick) audio.playUiClick();
-      syncLobbyUI();
-      schedulePrewarm(lobbyTableIdx, 180);
+      selectLobbyTable(parseInt(this.getAttribute('data-table'), 10) || 0);
+    });
+  }
+  var btnStagePrev = document.getElementById('btnStagePrev');
+  var btnStageNext = document.getElementById('btnStageNext');
+  var lobbySwipeZone = document.getElementById('lobbySwipeZone');
+  if (btnStagePrev) btnStagePrev.addEventListener('click', function () { selectLobbyTable(lobbyTableIdx - 1); });
+  if (btnStageNext) btnStageNext.addEventListener('click', function () { selectLobbyTable(lobbyTableIdx + 1); });
+  if (lobbySwipeZone) {
+    var swX = null;
+    lobbySwipeZone.addEventListener('pointerdown', function (e) { swX = e.clientX; });
+    lobbySwipeZone.addEventListener('pointerup', function (e) {
+      if (swX === null) return;
+      var dx = e.clientX - swX; swX = null;
+      if (Math.abs(dx) > 42) selectLobbyTable(lobbyTableIdx + (dx < 0 ? 1 : -1));
     });
   }
   for (var lm = 0; lm < lobbyModeBtns.length; lm++) {
@@ -616,13 +642,88 @@
     });
   }
   if (btnLobbyPlay) {
-    btnLobbyPlay.addEventListener('click', function () {
+    var plStartY = null, plDragged = false;
+    var plFill = document.getElementById('plungerFill');
+    var launchFromLobby = function () {
       ensureAudio();
-      if (audio.playUiClick) audio.playUiClick();
+      if (audio.playLaunch) audio.playLaunch();
+      else if (audio.playUiClick) audio.playUiClick();
       if (window.history && window.history.pushState) {
         try { window.history.pushState({ tsukimori: 'play' }, ''); } catch (_) {}
       }
+      pendingTourCarry = null; pendingTourWarp = false;
       switchTable(lobbyTableIdx);
+    };
+    btnLobbyPlay.addEventListener('pointerdown', function (e) {
+      plStartY = e.clientY; plDragged = false;
+      if (plFill) plFill.style.width = '18%';
+    });
+    btnLobbyPlay.addEventListener('pointermove', function (e) {
+      if (plStartY === null) return;
+      var dy = Math.max(0, e.clientY - plStartY);
+      if (dy > 10) {
+        plDragged = true;
+        var pct = Math.min(100, Math.round((dy / 64) * 100));
+        if (plFill) plFill.style.width = pct + '%';
+        btnLobbyPlay.style.transform = 'translateY(' + Math.min(14, dy * 0.22).toFixed(1) + 'px)';
+      }
+    });
+    var endPlunge = function () {
+      if (plStartY === null) return;
+      var wasDrag = plDragged;
+      plStartY = null; plDragged = false;
+      btnLobbyPlay.style.transform = '';
+      if (plFill) plFill.style.width = '0%';
+      if (wasDrag) launchFromLobby();
+    };
+    btnLobbyPlay.addEventListener('pointerup', endPlunge);
+    btnLobbyPlay.addEventListener('pointercancel', endPlunge);
+    btnLobbyPlay.addEventListener('click', function () { launchFromLobby(); });
+  }
+  var btnChrono = document.getElementById('btnChrono');
+  if (btnChrono) {
+    btnChrono.addEventListener('pointerdown', function (e) { e.stopPropagation(); ensureAudio(); chronoHold = true; });
+    btnChrono.addEventListener('pointerup', function (e) { e.stopPropagation(); chronoHold = false; });
+    btnChrono.addEventListener('pointercancel', function () { chronoHold = false; });
+    btnChrono.addEventListener('pointerleave', function () { chronoHold = false; });
+  }
+  var synergyModal = document.getElementById('synergyModal');
+  var synBtns = document.querySelectorAll('.synergy-card-btn[data-syn]');
+  function openSynergyChoice(isWorldWarp) {
+    if (!synergyModal) return;
+    isPaused = true; chronoHold = false; activePointers.clear();
+    pendingTourWarp = !!isWorldWarp;
+    var stEl = document.getElementById('synTitle');
+    var ssEl = document.getElementById('synSub');
+    if (stEl) stEl.textContent = isWorldWarp
+      ? (lang === 'en' ? '✨ WORLD BREAKTHROUGH!! Choose Your Synergy Build!' : '✨ WORLD BREAKTHROUGH!! 強化ビルドを1つ選べ！')
+      : (lang === 'en' ? '⚡ GATE SHATTERED!! Choose a Power Build!' : '⚡ 城門撃破!! 壊れ性能ビルドを1つ選べ！');
+    if (ssEl) ssEl.textContent = isWorldWarp
+      ? (lang === 'en' ? 'Carrying Score & x2 Multiplier into the Next World!' : 'スコア＆倍率×2を引き継いで次の世界へワープ突入！')
+      : (lang === 'en' ? 'Stack game-changing powers for the Boss Fight!' : 'ボス決戦に向けてド派手な特殊能力を解放！');
+    synergyModal.classList.add('open');
+  }
+  for (var sb = 0; sb < synBtns.length; sb++) {
+    synBtns[sb].addEventListener('click', function () {
+      var buildId = this.getAttribute('data-syn');
+      if (synergyModal) synergyModal.classList.remove('open');
+      if (pinball && pinball.addSynergyBuild) pinball.addSynergyBuild(buildId);
+      if (audio.playAltarLit) audio.playAltarLit();
+      haptic('jackpot');
+      if (pendingTourWarp && pinball) {
+        pendingTourWarp = false;
+        pendingTourCarry = {
+          score: pinball.state.score,
+          ballsLeft: Math.min(5, (pinball.state.ballsLeft || 3) + 1),
+          multiplier: Math.min(8, (pinball.state.multiplier || 1) * 2),
+          synergyBuilds: Object.assign({}, pinball.state.synergyBuilds)
+        };
+        isPaused = false;
+        switchTable(activeTableIdx + 1);
+      } else {
+        isPaused = false;
+        showMascotCheer('🔥 ビルド覚醒!!', 2.0);
+      }
     });
   }
   schedulePrewarm(lobbyTableIdx, 320);
@@ -1015,7 +1116,9 @@
         if (audio.playGateBreak) audio.playGateBreak(); else audio.playAltarLit();
         audio.playMidnightChime(); haptic('heavy');
         showMascotCheer('⚔ ボス出現!!', 2.6);
-        showMissionToast('👑 城門破壊!! 守護者ボス LV.' + ev.bossLevel + ' 出現!!', 2.8); dirty = true;
+        showMissionToast('👑 城門破壊!! 守護者ボス LV.' + ev.bossLevel + ' 出現!!', 2.8);
+        setTimeout(function () { if (screenMode === 'play' && pinball && !pinball.state.gameOver) openSynergyChoice(false); }, 650);
+        dirty = true;
       }
       else if (ev.type === 'boss_hit') {
         if (audio.playBossHit) audio.playBossHit(); else audio.playCritical();
@@ -1027,9 +1130,27 @@
         audio.playShardShower(true);
         if (audio.playMascotChime) audio.playMascotChime('fanfare');
         haptic('heavy'); showMascotCheer('👑 ボス撃破!!', 3.2);
-        showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆ギア強化選択!!', 2.0, false);
-        setTimeout(function () { if (screenMode === 'play' && !pinball.state.gameOver) openGearSelect(); }, 650);
+        if (gameMode === 3) {
+          showBanner('✨ WORLD BREAKTHROUGH!! ✨', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · 強化ビルドを選んで次の世界へワープ！', 1.8, false);
+          setTimeout(function () { if (screenMode === 'play' && pinball && !pinball.state.gameOver) openSynergyChoice(true); }, 750);
+        } else {
+          showBanner('👑 GUARDIAN LV.' + ev.level + ' 撃破!! 👑', '+' + (ev.pts || 250000).toLocaleString() + ' PTS · GOLD秘宝＆ギア強化選択!!', 2.0, false);
+          setTimeout(function () { if (screenMode === 'play' && !pinball.state.gameOver) openGearSelect(); }, 650);
+        }
         dirty = true;
+      }
+      else if (ev.type === 'chrono_snipe') {
+        audio.playCritical(); if (audio.playLaunch) audio.playLaunch();
+        haptic('heavy'); showMascotCheer('🎯 メテオ狙撃!!', 1.8);
+        dirty = true;
+      }
+      else if (ev.type === 'prism_split') {
+        audio.playSkillShot(); haptic('jackpot');
+        showMascotCheer('🔮 分身分裂!!', 1.6);
+        dirty = true;
+      }
+      else if (ev.type === 'gravity_boost') {
+        audio.playRamp(); haptic('bumper'); dirty = true;
       }
       else if (ev.type === 'element_awaken') {
         audio.playSkillShot(); haptic('jackpot');
@@ -1240,7 +1361,12 @@
         else if (pt.side === 'left') leftOn = true;
         else rightOn = true;
       });
-      evs = pinball.step(dt, { left: leftOn, right: rightOn, plungerHold: plungeOn, launchPulse: pendingLaunch, nudgeX: pendingNudgeX });
+      evs = pinball.step(dt, { left: leftOn, right: rightOn, plungerHold: plungeOn, launchPulse: pendingLaunch, nudgeX: pendingNudgeX, chronoHold: chronoHold });
+      if (btnChrono) {
+        var cEn = Math.floor(pinball.state.chronoEnergy || 0);
+        btnChrono.classList.toggle('on', cEn >= 18);
+        btnChrono.textContent = (pinball.state.chronoAim && pinball.state.chronoAim.active) ? '🎯' : ('⏱' + cEn + '%');
+      }
       pendingLaunch = false; pendingNudgeX = 0;
       if (gameMode === 1 && !pinball.state.gameOver) {
         pinball.state.ballSaveTimer = 2.0;
