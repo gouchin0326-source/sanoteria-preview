@@ -388,20 +388,32 @@
       }
       savePost.active = (savePost.shield > 0 || state.feverTimer > 0 || state.ballSaveTimer > 0 || (state.ballsLeft === 1 && state.lastBallShield)) && state.idleSec < 4.5;
 
-      // 台固有物理ステップ
-      if (tableInst && tableInst.onStep) tableInst.onStep(rawDt, simDt, events);
+      // 台固有物理ステップ（1号台 onStep / 2〜4号台 step の両規約を共通吸収）
+      if (tableInst) {
+        if (tableInst.onStep) tableInst.onStep(rawDt, simDt, events);
+        else if (tableInst.step) tableInst.step(simDt, events);
+      }
 
-      // フリッパー入力（チャンスタイム中も常に操作可能！）
+      // フリッパー入力（チャンスタイム中も常に操作可能・3Dキャノン装填中はタップで即発射！）
       var prevL = flippers.left.pressed, prevR = flippers.right.pressed;
       flippers.left.pressed = !!input.left;
       flippers.right.pressed = !!input.right;
       flippers.upper.pressed = !!input.right;
+      var fireIfCannon = function () {
+        if (tableInst && tableInst.state && tableInst.state.cannon && tableInst.state.cannon.active && tableInst.fireCannon) {
+          tableInst.fireCannon(events);
+        }
+      };
       if (flippers.left.pressed && !prevL) {
         if (tableInst && tableInst.onFlipperPress) tableInst.onFlipperPress('left');
+        else if (tableInst && tableInst.onFlipper) tableInst.onFlipper('left', events);
+        fireIfCannon();
         events.push({ type: 'flipper_up', side: 'left', charged: state.moonCharge >= 0.72 });
       }
       if (flippers.right.pressed && !prevR) {
         if (tableInst && tableInst.onFlipperPress) tableInst.onFlipperPress('right');
+        else if (tableInst && tableInst.onFlipper) tableInst.onFlipper('right', events);
+        fireIfCannon();
         events.push({ type: 'flipper_up', side: 'right', charged: state.moonCharge >= 0.72 });
       }
 
@@ -441,7 +453,15 @@
 
           // 台固有サブステップ（二層クロスランプ飛行・磁石吸着・月の扉衝突・スピナー・鍵穴 等）
           if (tableInst && tableInst.onBallSubstep) {
-            if (tableInst.onBallSubstep(b, subDt, events)) continue;
+            var evLenBefore = events.length;
+            var handled = tableInst.onBallSubstep(b, subDt, events);
+            for (var ek = evLenBefore; ek < events.length; ek++) {
+              if (events[ek].type === 'kickback_save') {
+                state.sideKickbacks.left.lit = false;
+                state.sideKickbacks.left.flash = 1.0;
+              }
+            }
+            if (handled) continue;
           }
 
           // 重力＋顔微細傾き（ハイスピード時は玉の物理落下・反発速度を高速化、早送りではない）
@@ -530,6 +550,7 @@
                 events.push({ type: 'element_awaken', element: state.element, x: bp.x, z: bp.z });
               }
               events.push({ type: 'bumper', id: bp.id, combo: state.combo, chain: chainOn, pts: addScore(bp.pts), x: bp.x, z: bp.z });
+              if (tableInst && tableInst.onBumperHit) tableInst.onBumperHit(b, bp, events);
             }
           }
 
@@ -670,7 +691,7 @@
           }
         }
       }
-      var tRender = tableInst && tableInst.getRenderExtras ? tableInst.getRenderExtras() : {};
+      var tRender = (tableInst && tableInst.getRenderExtras) ? tableInst.getRenderExtras() : ((tableInst && tableInst.getRenderState) ? tableInst.getRenderState() : {});
       return {
         time: state.time,
         world: state.world,
