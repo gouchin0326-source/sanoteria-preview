@@ -466,7 +466,7 @@
     }
     isPaused = false; settingsModal.classList.remove('open');
     if (gearBar) gearBar.style.display = 'none';
-    setScreenMode('play'); syncHUD(); hideBanner();
+    setScreenMode('play'); resize(); syncHUD(); hideBanner();
     var th = document.getElementById('touchHint');
     if (th && !window.__tsukimoriHintDismissed) {
       th.textContent = lang === 'en' ? '◀ LEFT  |  BOTH: ⏱CHRONO AIM  |  RIGHT ▶' : '◀ 左 ｜ 両押し:⏱時止め狙撃 ｜ 右 ▶';
@@ -642,9 +642,12 @@
     });
   }
   if (btnLobbyPlay) {
-    var plStartY = null, plDragged = false;
+    var plStartY = null, plDragged = false, lastLaunchTs = 0;
     var plFill = document.getElementById('plungerFill');
     var launchFromLobby = function () {
+      var nowTs = performance.now();
+      if (loadingActive || screenMode !== 'lobby' || (nowTs - lastLaunchTs) < 400) return;
+      lastLaunchTs = nowTs;
       ensureAudio();
       if (audio.playLaunch) audio.playLaunch();
       else if (audio.playUiClick) audio.playUiClick();
@@ -741,10 +744,20 @@
       }
     });
   }
-  // ★[C11/F-15] オフライン完結 Service Worker（2回目以降の起動をローカルキャッシュから即起動）
+  // ★[C11/C17] オフライン完結 Service Worker（新版配信時はロビーで即1回自動更新）
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    var hadSwCtrl = !!navigator.serviceWorker.controller;
+    var swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadSwCtrl && !swReloaded && screenMode === 'lobby') {
+        swReloaded = true;
+        location.reload();
+      }
+    });
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update().catch(function () {});
+      }).catch(function () {});
     });
   }
 

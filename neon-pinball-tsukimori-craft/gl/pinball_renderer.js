@@ -172,6 +172,7 @@
         img.decoding = 'async';
         img.onload = function () {
           if (contextLost || texCache[url] !== entry) return;
+          gl.activeTexture(idx === 0 ? gl.TEXTURE2 : gl.TEXTURE3);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
           gl.generateMipmap(gl.TEXTURE_2D);
@@ -190,14 +191,17 @@
     }
 
     function mkT(w, h) {
-      var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      var tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, useHalf ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useHalf ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       var fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && useHalf) {
-        useHalf = false; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        useHalf = false;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { fbo: fbo, tex: tex, w: w, h: h };
     }
@@ -230,6 +234,7 @@
             uBl = { uTex: gl.getUniformLocation(pBl, 'uTex'), uDir: gl.getUniformLocation(pBl, 'uDir') };
             uC = {
               uScene: gl.getUniformLocation(pC, 'uScene'), uBloom: gl.getUniformLocation(pC, 'uBloom'),
+              uTexel: gl.getUniformLocation(pC, 'uTexel'),
               uFever: gl.getUniformLocation(pC, 'uFever'), uShockwave: gl.getUniformLocation(pC, 'uShockwave'),
               uSlowMo: gl.getUniformLocation(pC, 'uSlowMo')
             };
@@ -288,16 +293,22 @@
     initGL();
     if (canvas && canvas.addEventListener) {
       canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); contextLost = true; }, false);
-      canvas.addEventListener('webglcontextrestored', function () { contextLost = false; initGL(); }, false);
+      canvas.addEventListener('webglcontextrestored', function () {
+        contextLost = false;
+        ecoQuality = true;
+        scale = 0.85;
+        initGL();
+        resize(lastW, lastH);
+      }, false);
     }
 
     function resize(w, h) {
       lastW = w; lastH = h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.35 : 2.5);
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.35 : 2.15);
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 180000 : (ecoQuality ? 560000 : 1600000);
+      var maxPx = isSoftware ? 180000 : (ecoQuality ? 520000 : 1150000);
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));
@@ -400,6 +411,7 @@
       gl.useProgram(pC);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tScene.tex); gl.uniform1i(uC.uScene, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tA.tex); gl.uniform1i(uC.uBloom, 1);
+      gl.uniform2f(uC.uTexel, 1.0 / Math.max(1, tScene.w), 1.0 / Math.max(1, tScene.h));
       gl.uniform1f(uC.uFever, rs.fever || 0); gl.uniform1f(uC.uShockwave, rs.shockwave || 0); gl.uniform1f(uC.uSlowMo, rs.slowMo || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return cam;
