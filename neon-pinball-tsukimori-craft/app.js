@@ -1338,10 +1338,37 @@
       return;
     }
     if (screenMode === 'lobby') {
-      if (renderer && renderer.pollReady) renderer.pollReady();
+      if (renderer && renderer.pollReady) {
+        var rdy = renderer.pollReady();
+        if (rdy && renderer.isReady && renderer.isReady()) {
+          document.body.classList.add('lobby-3d-live');
+          var tSec = now * 0.001;
+          var tInfoL = TABLE_LIST[lobbyTableIdx] || TABLE_LIST[0];
+          var bDefs = (tInfoL && tInfoL.mod && tInfoL.mod.BUMPERS) || [[-4.8,-20.8,1.32,[0.38,0.92,1.0]],[3.0,-20.8,1.32,[1.0,0.84,0.38]],[-0.9,-18.2,1.42,[0.55,0.95,0.88]]];
+          var demoBumpers = [];
+          for (var db = 0; db < bDefs.length; db++) {
+            demoBumpers.push({ x: bDefs[db][0], z: bDefs[db][1], r: bDefs[db][2], col: bDefs[db][3], flash: Math.max(0, Math.sin(tSec * 2.4 + db * 1.4)) * 0.65 });
+          }
+          var attractRs = {
+            time: tSec, camMode: 3, camShake: 0, fever: 0.15 + 0.12 * Math.sin(tSec * 1.4), shockwave: 0, slowMo: 0,
+            ballSkin: saveData.ballSkin || 0,
+            balls: [{ x: Math.sin(tSec * 0.9) * 3.8 - 0.9, z: -6.5 + Math.cos(tSec * 1.1) * 4.2, vx: 6, vz: -4, elev: 0.2 }],
+            bumpers: demoBumpers,
+            flippers: { left: { px: -5.3, pz: 15.2, ang: 0.46 }, right: { px: 3.5, pz: 15.2, ang: Math.PI - 0.46 }, upper: { px: 8.6, pz: -3.2, ang: Math.PI - 0.42 } },
+            slingshots: [{ flash: 0 }, { flash: 0 }],
+            savePost: { x: -0.9, z: 16.5, active: true, flash: 0.35 + 0.25 * Math.sin(tSec * 2.0) },
+            table: { cabinetTheme: saveData.cabinetTheme || 0, doors: { angle: 0.35 + 0.2 * Math.sin(tSec) }, gate: { hp: 3, flash: 0.2 }, boss: { active: false }, cannon: { active: false }, hurryUp: { active: false } },
+            clockHour: (tSec * 0.5) % 12, giLevel: 1.0, rolloverMask: 7, orreryAng: tSec * 1.2, jewelMask: 63
+          };
+          renderer.render(attractRs, 0.016);
+        } else {
+          document.body.classList.remove('lobby-3d-live');
+        }
+      }
       lastTs = now;
       return;
     }
+    document.body.classList.remove('lobby-3d-live');
     var dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (bannerTimer > 0 && !isPaused) { bannerTimer -= dt; if (bannerTimer <= 0) hideBanner(); }

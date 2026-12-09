@@ -28,6 +28,20 @@
     var fx = (rs && typeof rs.chanceFocusX === 'number') ? rs.chanceFocusX : -0.9;
     var fz = (rs && typeof rs.chanceFocusZ === 'number') ? rs.chanceFocusZ : -6.8;
     var camMode = (rs && rs.camMode) || 0;
+    if (camMode === 3) {
+      // ★[C16/F-20] タイトル画面用・リアルタイム3Dシネマティック周回カメラ（開いた瞬間に「おおーっ！」と感じる光と真鍮の立体ショーケース）
+      var a = time * 0.34;
+      var cx3 = Math.sin(a) * 11.5;
+      var cy3 = 26.5 + Math.sin(time * 0.55) * 2.2;
+      var cz3 = 18.5 + Math.cos(a) * 4.5;
+      var tx3 = Math.sin(a * 0.7) * 1.4;
+      var tz3 = -7.2 + Math.cos(a * 0.6) * 1.8;
+      var f3 = normalize(tx3 - cx3, -cy3, tz3 - cz3);
+      var r3 = normalize.apply(null, cross(f3, [0, 1, 0]));
+      var u3 = normalize.apply(null, cross(r3, f3));
+      var fov3 = isPortrait ? Math.min(1.02, (0.58 * aspect) / 0.255) : 1.05;
+      return { cx: cx3, cy: cy3, cz: cz3, fwd: f3, right: r3, up: u3, fov: fov3 };
+    }
     var dynX = 0, dynZ = 0;
     if (camMode === 1 && rs && rs.balls && rs.balls.length) {
       dynX = Math.max(-4.5, Math.min(4.5, rs.balls[0].x * 0.28));
@@ -279,11 +293,11 @@
 
     function resize(w, h) {
       lastW = w; lastH = h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : 1.9);
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.35 : 2.5);
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 180000 : (ecoQuality ? 480000 : 1050000);
+      var maxPx = isSoftware ? 180000 : (ecoQuality ? 560000 : 1600000);
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));

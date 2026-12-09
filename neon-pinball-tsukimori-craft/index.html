@@ -68,25 +68,28 @@
   .mascot-cheer img{width:46px;height:62px;object-fit:contain;animation:hopBob .36s ease-in-out infinite;filter:drop-shadow(0 3px 8px rgba(0,0,0,.85))}
   .cheer-bubble{padding:4px 9px;border-radius:12px 12px 12px 3px;background:rgba(18,12,28,.88);border:1px solid rgba(255,224,124,.62);color:#fff2b2;font-size:10.5px;font-weight:900;letter-spacing:.04em;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.6)}
   @keyframes hopBob{0%,100%{transform:translateY(0) rotate(-3deg) scaleY(1)}50%{transform:translateY(-7px) rotate(3.5deg) scaleY(1.03)}}
-  /* ★[C15/F-19] 起動〜プレイ没入革命：全面油絵スワイプショーケース＆引張り発射プランジャー！ */
+  /* ★[C15/C16] 起動〜プレイ没入革命：リアルタイム高精細3Dシェーダー周回ショーケース＆引張り発射プランジャー！ */
   body.in-lobby .hud{opacity:0;pointer-events:none}
-  .mode-lobby{position:fixed;inset:0;z-index:28;display:none;flex-direction:column;justify-content:space-between;overflow:hidden;background:#050812}
+  .mode-lobby{position:fixed;inset:0;z-index:28;display:none;flex-direction:column;justify-content:space-between;overflow:hidden;background:#050812;transition:background .5s ease}
   body.in-lobby .mode-lobby{display:flex}
-  .lobby-hero-bg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:brightness(.72) saturate(1.12);animation:heroBreathe 12s ease-in-out infinite alternate;transition:opacity .35s ease;pointer-events:none}
+  body.in-lobby.lobby-3d-live .mode-lobby{background:transparent}
+  .lobby-hero-bg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:brightness(.78) saturate(1.12);animation:heroBreathe 12s ease-in-out infinite alternate;transition:opacity .65s ease;pointer-events:none}
+  body.in-lobby.lobby-3d-live .lobby-hero-bg{opacity:0}
   @keyframes heroBreathe{0%{transform:scale(1.0)}100%{transform:scale(1.06)}}
-  .lobby-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,18,.78) 0%,rgba(5,8,18,.18) 32%,rgba(5,8,18,.52) 60%,rgba(5,8,18,.96) 86%);pointer-events:none}
+  .lobby-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,18,.76) 0%,rgba(5,8,18,.04) 28%,rgba(5,8,18,.26) 58%,rgba(5,8,18,.94) 86%);pointer-events:none}
   .lobby-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 6px}
   .lobby-brand{display:flex;align-items:center;gap:9px}
   .lobby-brand img{width:40px;height:50px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(255,212,110,.45))}
-  .lobby-title{font-size:clamp(16px,4.2vw,22px);font-weight:900;letter-spacing:.12em;color:#ffe999;text-shadow:0 2px 14px rgba(0,0,0,.95)}
-  .lobby-sub{font-size:10px;font-weight:800;color:#8cf8ff;letter-spacing:.08em}
+  .lobby-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(18px,4.8vw,25px);font-weight:900;letter-spacing:.16em;background:linear-gradient(90deg,#f5d278,#fff8dc,#d89b28,#fff8dc);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:goldSheen 4.5s linear infinite;filter:drop-shadow(0 2px 10px rgba(0,0,0,.95))}
+  @keyframes goldSheen{0%{background-position:0% center}100%{background-position:220% center}}
+  .lobby-sub{font-size:9.5px;font-weight:800;color:rgba(182,244,255,.90);letter-spacing:.16em;text-transform:uppercase}
   .lobby-top-btns{display:flex;gap:6px;align-items:center}
-  .lobby-icon-btn{min-height:48px;min-width:48px;padding:0 10px;border-radius:14px;border:1px solid rgba(255,224,132,.42);background:rgba(10,14,28,.72);color:#ffe99c;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .lobby-icon-btn{min-height:48px;min-width:48px;padding:0 10px;border-radius:14px;border:1px solid rgba(255,224,132,.42);background:rgba(10,14,28,.66);color:#ffe99c;font-size:13px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .lobby-stage-center{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 18px 14px;text-align:center;touch-action:pan-y}
   .stage-nav-row{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
-  .stage-arrow{min-width:48px;min-height:48px;border-radius:999px;border:1.5px solid rgba(255,224,132,.52);background:rgba(8,12,24,.68);color:#ffe99c;font-size:18px;font-weight:900;cursor:pointer}
-  .stage-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,216,96,.18);border:1px solid rgba(255,224,132,.55);color:#ffe57f;font-size:10.5px;font-weight:900;letter-spacing:.14em;margin-bottom:6px}
-  .stage-title{font-size:clamp(22px,6.2vw,32px);font-weight:900;color:#fff8dc;text-shadow:0 4px 18px rgba(0,0,0,.95);line-height:1.18;margin-bottom:6px}
+  .stage-arrow{min-width:48px;min-height:48px;border-radius:999px;border:1.5px solid rgba(255,224,132,.52);background:rgba(8,12,24,.64);color:#ffe99c;font-size:18px;font-weight:900;cursor:pointer}
+  .stage-badge{display:inline-block;padding:4px 14px;border-radius:999px;background:rgba(12,18,36,.72);border:1px solid rgba(255,224,132,.62);color:#ffe57f;font-size:10px;font-weight:900;letter-spacing:.18em;margin-bottom:6px}
+  .stage-title{font-family:Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(24px,6.8vw,34px);font-weight:900;color:#fff8dc;text-shadow:0 4px 20px rgba(0,0,0,.98);line-height:1.18;margin-bottom:6px;letter-spacing:.06em}
   .stage-desc{font-size:12px;font-weight:700;color:rgba(242,232,208,.90);text-shadow:0 2px 8px rgba(0,0,0,.95);max-width:340px;margin:0 auto 8px;line-height:1.4}
   .stage-stat{font-size:11.5px;font-weight:900;color:#92ffd0;text-shadow:0 2px 8px rgba(0,0,0,.95);margin-bottom:10px}
   .stage-dots{display:flex;gap:8px;justify-content:center;align-items:center}

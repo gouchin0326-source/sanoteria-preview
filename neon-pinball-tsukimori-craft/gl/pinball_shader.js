@@ -721,7 +721,7 @@
     'void main(){ vec3 s = texture(uTex, vUv).rgb * 0.28; s += (texture(uTex, vUv + uDir * 1.5).rgb + texture(uTex, vUv - uDir * 1.5).rgb) * 0.24; s += (texture(uTex, vUv + uDir * 3.5).rgb + texture(uTex, vUv - uDir * 3.5).rgb) * 0.12; oCol = vec4(s, 1.0); }'
   ].join('\n');
 
-  // ★v7.0 プレミア光学合成：シャープな美術館コントラスト＋上品シャンパンフレア＋ベルベットビネット
+  // ★[C16/F-20] 高精細CASシャープニング＋プレミア光学合成（ぼやけ完全解消・真鍮と油絵の輪郭を4K級クッキリ描画）
   var FRAG_COMP = [
     '#version 300 es',
     'precision highp float;',
@@ -730,14 +730,22 @@
     'void main(){',
     '  vec2 uv = vUv;',
     '  if(uShockwave > 0.01){ vec2 d = uv - 0.5; uv += normalize(d + 1e-4) * sin(length(d) * 26.0 - uShockwave * 10.0) * 0.0045 * uShockwave; }',
+    '  vec2 px = 1.0 / max(vec2(1.0), vec2(textureSize(uScene, 0)));',
+    '  vec3 c0 = texture(uScene, uv).rgb;',
+    '  vec3 cN = texture(uScene, uv + vec2(0.0, px.y)).rgb;',
+    '  vec3 cS = texture(uScene, uv - vec2(0.0, px.y)).rgb;',
+    '  vec3 cE = texture(uScene, uv + vec2(px.x, 0.0)).rgb;',
+    '  vec3 cW = texture(uScene, uv - vec2(px.x, 0.0)).rgb;',
+    '  vec3 mn = min(c0, min(min(cN, cS), min(cE, cW)));',
+    '  vec3 mx = max(c0, max(max(cN, cS), max(cE, cW)));',
+    '  vec3 sharp = clamp(c0 * 1.48 - (cN + cS + cE + cW) * 0.12, mn * 0.92, mx * 1.08);',
     '  vec3 bl = texture(uBloom, uv).rgb;',
-    '  vec3 streak = (texture(uBloom, uv + vec2(0.018, 0.0)).rgb + texture(uBloom, uv - vec2(0.018, 0.0)).rgb) * 0.18',
-    '              + (texture(uBloom, uv + vec2(0.042, 0.0)).rgb + texture(uBloom, uv - vec2(0.042, 0.0)).rgb) * 0.10;',
-    '  vec3 c = texture(uScene, uv).rgb + bl * (0.34 + uFever * 0.22) + streak * vec3(1.08, 0.94, 0.68) * (0.24 + uFever * 0.22);',
-    '  c = pow(aces(c), vec3(0.94));',
-    '  float vig = smoothstep(0.98, 0.36, length((vUv - 0.5) * vec2(1.05, 1.12)));',
-    '  c *= mix(0.80, 1.04, vig);',
-    '  if(uSlowMo > 0.05) c = mix(c, c * vec3(1.07, 1.01, 0.88), uSlowMo * 0.35);',
+    '  vec3 streak = (texture(uBloom, uv + vec2(0.014, 0.0)).rgb + texture(uBloom, uv - vec2(0.014, 0.0)).rgb) * 0.14;',
+    '  vec3 c = sharp + bl * (0.22 + uFever * 0.18) + streak * vec3(1.08, 0.94, 0.68) * (0.14 + uFever * 0.18);',
+    '  c = pow(aces(c * 1.06), vec3(0.95));',
+    '  float vig = smoothstep(1.04, 0.34, length((vUv - 0.5) * vec2(1.02, 1.08)));',
+    '  c *= mix(0.84, 1.05, vig);',
+    '  if(uSlowMo > 0.05) c = mix(c, c * vec3(0.92, 1.02, 1.12), uSlowMo * 0.35);',
     '  oCol = vec4(c, 1.0);',
     '}'
   ].join('\n');
