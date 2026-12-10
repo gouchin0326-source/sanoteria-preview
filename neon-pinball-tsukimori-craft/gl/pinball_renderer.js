@@ -308,18 +308,22 @@
     function resize(w, h) {
       lastW = w; lastH = h;
       var isLandscape = w > h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.75 : (isLandscape ? 2.0 : 2.25));
+      var maxDpr = isSoftware ? 1.25 : (ecoQuality ? 1.85 : (isLandscape ? 2.0 : 2.5));
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 220000 : (ecoQuality ? 900000 : 1450000);
+      var maxPx = isSoftware ? 480000 : (ecoQuality ? 1150000 : 1800000);
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));
         rh = Math.max(120, Math.round(rh * k));
       }
       outW = rw; outH = rh;
-      canvas.width = outW; canvas.height = outH;
+      // ★同一サイズ時の canvas.width 再代入は WebGL バッファを真っ黒にクリアしてしまうため必ず差分チェック！
+      if (canvas.width !== outW || canvas.height !== outH) {
+        canvas.width = outW;
+        canvas.height = outH;
+      }
       rebuild();
     }
 
@@ -334,14 +338,14 @@
         drsCooldown = Math.max(0, drsCooldown - Math.min(realDt, 0.1));
         if (drsCooldown <= 0 && realDt > 0.055) {
           slowStreak++;
-          if (slowStreak >= 5) {
+          if (slowStreak >= 6) {
             slowStreak = 0;
             if (!ecoQuality) {
               ecoQuality = true;
               drsCooldown = 5.0;
               resize(lastW, lastH);
-            } else if (scale > 0.88) {
-              scale = Math.max(0.88, scale - 0.06);
+            } else if (scale > 0.90) {
+              scale = Math.max(0.90, scale - 0.05);
               drsCooldown = 5.0;
               rebuild();
             }
@@ -352,7 +356,7 @@
         dtSum += Math.min(realDt, 0.1); dtCount++;
         if (dtCount >= 24) {
           var avg = dtSum / dtCount; dtSum = 0; dtCount = 0;
-          if (drsCooldown <= 0 && avg > 0.032 && scale > 0.88) { scale = Math.max(0.88, scale - 0.04); drsCooldown = 4.0; rebuild(); }
+          if (drsCooldown <= 0 && avg > 0.032 && scale > 0.90) { scale = Math.max(0.90, scale - 0.04); drsCooldown = 4.0; rebuild(); }
           else if (avg < 0.0155 && scale < 1.0 && drsCooldown <= 0) { scale = Math.min(1.0, scale + 0.04); drsCooldown = 4.0; rebuild(); }
         }
       }

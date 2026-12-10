@@ -387,7 +387,7 @@
     var isEn = lang === 'en';
     if (btnLang) btnLang.textContent = isEn ? '🌐 日本語' : '🌐 EN';
     var elSub = document.getElementById('lobbySub');
-    if (elSub) elSub.textContent = isEn ? 'SWIPE WORLD · PULL TO LAUNCH' : '左右スワイプで世界切替 · 引張り発射';
+    if (elSub) elSub.textContent = isEn ? 'SWIPE WORLD · PULL TO LAUNCH · v22' : '左右スワイプで世界切替 · 引張り発射 · v22';
     var mt = isEn ? ['👑 Classic', '⏱ 2-Min', '⚔ Boss', '🌟 4-World'] : ['👑 クラシック', '⏱ 2分挑戦', '⚔ ボス連戦', '🌟 4世界突破'];
     var ms = isEn ? ['3 Balls', 'Timed', 'Instant', 'Warp & Build'] : ['王道3球', '無限球', '開幕ボス', '連続ワープ＆強化'];
     for (var m = 0; m < 4; m++) {
@@ -1444,9 +1444,15 @@
         if (fx) fx.render(warmRs, warmCam, 0.016, saveData, shelfState);
         drawn = renderer.getDrawnFrames ? renderer.getDrawnFrames() : 2;
       }
-      var allDone = gpuReady && (!renderer || drawn >= 2);
+      var allDone = gpuReady && (!renderer || drawn >= 2) && el >= 320;
       if (allDone || (scriptsReadyForLoad && el >= 12000)) {
         finishTableLoading();
+        if (renderer && pinball) {
+          var liveRs = pinball.getRenderState();
+          liveRs.camMode = camMode; liveRs.viewX = 0; liveRs.viewY = 0;
+          var liveCam = renderer.render(liveRs, 0.016);
+          if (fx) fx.render(liveRs, liveCam, 0.016, saveData, shelfState);
+        }
       } else {
         var stagePct = !scriptsReadyForLoad ? 22 : (!gpuReady ? (24 + Math.round(realP * 58)) : (84 + Math.min(14, drawn * 7)));
         if (loadSubEl) {

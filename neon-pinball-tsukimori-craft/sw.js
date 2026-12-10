@@ -1,6 +1,6 @@
 'use strict';
-// TSUKIMORI CRAFT — Offline-First Local Cache Service Worker (Same-Origin Cache Only)
-var CACHE_NAME = 'tsukimori-craft-v21';
+// TSUKIMORI CRAFT — Network-First + Offline Cache Fallback Service Worker (Same-Origin Only)
+var CACHE_NAME = 'tsukimori-craft-v22';
 var CORE_URLS = [
   './',
   './index.html',
@@ -63,8 +63,9 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Only intercept URLs guaranteed to be in CORE_URLS; pass everything else through natively
   if (!CORE_PATHS[url.pathname]) return;
+  // オンライン時はブラウザ標準取得に任せ常に最新版を表示（旧キャッシュ滞留を完全防止）。オフライン時のみローカルキャッシュを返却。
+  if (typeof navigator !== 'undefined' && navigator.onLine) return;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (cached) {
       return cached || Response.error();

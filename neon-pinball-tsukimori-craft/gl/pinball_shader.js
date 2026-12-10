@@ -738,7 +738,7 @@
     '  vec3 cW = max(vec3(0.0), texture(uScene, uv - vec2(px.x, 0.0)).rgb);',
     '  vec3 mn = min(c0, min(min(cN, cS), min(cE, cW)));',
     '  vec3 mx = max(c0, max(max(cN, cS), max(cE, cW)));',
-    '  vec3 sharp = clamp(c0 * 1.48 - (cN + cS + cE + cW) * 0.12, mn * 0.92, mx * 1.08);',
+    '  vec3 sharp = clamp(c0 * 1.24 - (cN + cS + cE + cW) * 0.06, mn * 0.96, mx * 1.04);',
     '  vec3 bl = max(vec3(0.0), texture(uBloom, uv).rgb);',
     '  vec3 streak = (max(vec3(0.0), texture(uBloom, uv + vec2(0.014, 0.0)).rgb) + max(vec3(0.0), texture(uBloom, uv - vec2(0.014, 0.0)).rgb)) * 0.14;',
     '  vec3 c = sharp + bl * (0.22 + uFever * 0.18) + streak * vec3(1.08, 0.94, 0.68) * (0.14 + uFever * 0.18);',
