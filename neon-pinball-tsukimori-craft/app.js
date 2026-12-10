@@ -811,7 +811,7 @@
   }
   if (setGameMode) {
     setGameMode.addEventListener('click', function () {
-      gameMode = (gameMode + 1) % 3;
+      gameMode = (gameMode + 1) % MODE_NAMES.length;
       if (audio.playUiClick) audio.playUiClick();
       syncSettingsUI();
       startPlay();

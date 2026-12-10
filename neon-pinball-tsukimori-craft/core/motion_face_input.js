@@ -168,8 +168,12 @@
         if (typeof document !== 'undefined') {
           video = document.createElement('video');
           video.muted = true;
+          video.autoplay = true;
           video.playsInline = true;
           video.setAttribute('playsinline', '');
+          video.setAttribute('muted', '');
+          video.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0.001;pointer-events:none';
+          if (document.body && document.body.appendChild) document.body.appendChild(video);
           video.srcObject = stream;
           if (video.play) video.play().catch(function () {});
           scratchCanvas = document.createElement('canvas');
@@ -204,6 +208,7 @@
       }
       if (video) {
         try { video.srcObject = null; } catch (_) {}
+        try { if (video.parentNode) video.parentNode.removeChild(video); } catch (_) {}
         video = null;
       }
       if (scratchCtx) {
