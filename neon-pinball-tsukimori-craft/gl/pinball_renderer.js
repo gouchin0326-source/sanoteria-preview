@@ -87,13 +87,13 @@
     var isSoftware = /swiftshader|llvmpipe|software|basic render|mesa offscreen|vmware|virtualbox|warp/i.test(rendererStr);
     var isDesktopIntegrated = !isSoftware && /intel|hd graphics|uhd|iris/i.test(rendererStr);
     var useHalf = !isSoftware && !isDesktopIntegrated && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = isSoftware ? 0.72 : (isDesktopIntegrated ? 0.82 : 1.0), outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
+    var scale = isSoftware ? 0.85 : 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
     var ecoQuality = isSoftware || isDesktopIntegrated;
     var activePalettes = (Array.isArray(o.palettes) && o.palettes.length) ? o.palettes : THEME_PALETTES;
     var activeTableChunk = o.tableChunk || null;
     var pfAssetUrl = o.pfUrl || './assets/playfield_art.webp';
     var bbAssetUrl = o.bbUrl || './assets/backbox_art.webp';
-    var dtSum = 0, dtCount = 0, drsCooldown = 0, slowStreak = 0, lastRenderTs = 0;
+    var dtSum = 0, dtCount = 0, drsCooldown = 2.5, slowStreak = 0, lastRenderTs = 0, drawnFrames = 0;
     var vao = null, tScene = null, tA = null, tB = null;
     var texPf = null, texBb = null, texLoaded = [0, 0];
     var pS = null, pB = null, pBl = null, pC = null;
@@ -308,11 +308,11 @@
     function resize(w, h) {
       lastW = w; lastH = h;
       var isLandscape = w > h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : (isLandscape ? 1.5 : 2.0));
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.75 : (isLandscape ? 2.0 : 2.25));
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 180000 : (ecoQuality ? 420000 : (isLandscape ? 680000 : 920000));
+      var maxPx = isSoftware ? 220000 : (ecoQuality ? 900000 : 1450000);
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));
@@ -331,29 +331,29 @@
       var realDt = lastRenderTs > 0 ? Math.max(0.001, (nowMs - lastRenderTs) / 1000) : dt;
       lastRenderTs = nowMs;
       if (realDt > 0 && realDt < 1.5) {
-        if (realDt > 0.045) {
+        drsCooldown = Math.max(0, drsCooldown - Math.min(realDt, 0.1));
+        if (drsCooldown <= 0 && realDt > 0.055) {
           slowStreak++;
-          if (slowStreak >= 3) {
+          if (slowStreak >= 5) {
             slowStreak = 0;
             if (!ecoQuality) {
               ecoQuality = true;
-              scale = Math.min(scale, 0.78);
-              drsCooldown = 4.0;
+              drsCooldown = 5.0;
               resize(lastW, lastH);
-            } else if (scale > 0.52) {
-              scale = Math.max(0.52, scale - 0.14);
-              drsCooldown = 4.0;
+            } else if (scale > 0.88) {
+              scale = Math.max(0.88, scale - 0.06);
+              drsCooldown = 5.0;
               rebuild();
             }
           }
         } else {
           slowStreak = 0;
         }
-        dtSum += Math.min(realDt, 0.1); dtCount++; drsCooldown = Math.max(0, drsCooldown - Math.min(realDt, 0.1));
-        if (dtCount >= 20) {
+        dtSum += Math.min(realDt, 0.1); dtCount++;
+        if (dtCount >= 24) {
           var avg = dtSum / dtCount; dtSum = 0; dtCount = 0;
-          if (avg > 0.025 && scale > 0.56) { scale = Math.max(0.56, scale - 0.08); drsCooldown = 3.0; rebuild(); }
-          else if (avg < 0.0155 && scale < 1.0 && drsCooldown <= 0) { scale = Math.min(1.0, scale + 0.04); drsCooldown = 3.0; rebuild(); }
+          if (drsCooldown <= 0 && avg > 0.032 && scale > 0.88) { scale = Math.max(0.88, scale - 0.04); drsCooldown = 4.0; rebuild(); }
+          else if (avg < 0.0155 && scale < 1.0 && drsCooldown <= 0) { scale = Math.min(1.0, scale + 0.04); drsCooldown = 4.0; rebuild(); }
         }
       }
 
@@ -439,12 +439,14 @@
       gl.uniform2f(uC.uTexel, 1.0 / Math.max(1, tScene.w), 1.0 / Math.max(1, tScene.h));
       gl.uniform1f(uC.uFever, rs.fever || 0); gl.uniform1f(uC.uShockwave, rs.shockwave || 0); gl.uniform1f(uC.uSlowMo, rs.slowMo || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (texLoaded[0] === 1 && texLoaded[1] === 1) drawnFrames++;
       return cam;
     }
 
     function setQuality(eco) {
       ecoQuality = !!eco;
-      scale = ecoQuality ? 0.88 : 1.0;
+      scale = ecoQuality ? 0.92 : 1.0;
+      drsCooldown = 3.0;
       resize(lastW, lastH);
     }
 
@@ -452,6 +454,7 @@
       pfAssetUrl = pfUrl || './assets/playfield_art.webp';
       bbAssetUrl = bbUrl || './assets/backbox_art.webp';
       if (contextLost) return;
+      drawnFrames = 0;
       texLoaded = [0, 0];
       texPf = getCachedTex(pfAssetUrl, 0);
       texBb = getCachedTex(bbAssetUrl, 1);
@@ -464,6 +467,8 @@
     function setTableShader(tableChunk) {
       if (contextLost || !Shaders || !Shaders.buildSceneShader) return false;
       activeTableChunk = tableChunk;
+      drawnFrames = 0;
+      drsCooldown = 2.5;
       var key = shaderKeyFor(tableChunk);
       if (pendingSwap && !pendingSwap.done) {
         try {
@@ -510,6 +515,8 @@
       pollReady: pollReady,
       isReady: function () { return pollReady() && texLoaded[0] === 1 && texLoaded[1] === 1; },
       isArtReady: function () { return texLoaded[0] === 1 && texLoaded[1] === 1; },
+      getDrawnFrames: function () { return drawnFrames; },
+      resetDrawnFrames: function () { drawnFrames = 0; },
       getLoadProgress: getLoadProgress
     };
   }

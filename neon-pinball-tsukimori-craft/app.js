@@ -545,9 +545,9 @@
     var cb = pendingPlayDone;
     pendingPlayDone = null;
     if (cb) cb();
-    setTimeout(function () {
+    requestAnimationFrame(function () {
       if (loadingOverlay && !loadingActive) loadingOverlay.classList.add('done');
-    }, 120);
+    });
   }
 
   function switchTable(idx) {
@@ -556,7 +556,6 @@
     var tInfo = TABLE_LIST[activeTableIdx];
     TABLE_ID = tInfo.id;
     var dispLabel = lang === 'en' ? tInfo.enLabel : tInfo.label;
-    var needsLoad = (!window[tInfo.modKey] || !window[tInfo.shaderKey] || !renderer || rendererTableId !== tInfo.id || (renderer.isReady && !renderer.isReady()));
 
     var completeSwitch = function () {
       if (tInfo.unlockSkin && saveData.unlockedSkins && !saveData.unlockedSkins[tInfo.unlockSkin]) {
@@ -578,29 +577,25 @@
       if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
       if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
       ensureRenderer(tInfo);
-      if (renderer && rendererTableId !== tInfo.id) {
-        if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
-        if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
-        else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
-        if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
-        rendererTableId = tInfo.id;
+      if (renderer) {
+        renderer.resize(window.innerWidth, window.innerHeight);
+        if (rendererTableId !== tInfo.id) {
+          if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);
+          if (renderer.setThemePalettes && tInfo.mod && tInfo.mod.PALETTES) renderer.setThemePalettes(tInfo.mod.PALETTES);
+          else if (renderer.setThemePalettes && window.NeonPinballRenderer) renderer.setThemePalettes(null);
+          if (renderer.loadTableAssets) renderer.loadTableAssets(tInfo.pf, tInfo.bb);
+          rendererTableId = tInfo.id;
+        }
+        if (renderer.resetDrawnFrames) renderer.resetDrawnFrames();
       }
       scriptsReadyForLoad = true;
-      if (!renderer || (renderer.isReady && renderer.isReady())) finishTableLoading();
     };
 
-    if (needsLoad) {
-      beginTableLoading(dispLabel, completeSwitch);
-      loadTableScripts(tInfo, function () {
-        requestAnimationFrame(bootAfterScripts);
-      });
-    } else {
-      pinball = window.TsukimoriCraftCore.createPinball(tInfo.mod);
-      if (pinball.setBallSkin && typeof saveData.ballSkin === 'number') pinball.setBallSkin(saveData.ballSkin);
-      if (saveData.highScore > pinball.state.highScore) pinball.state.highScore = saveData.highScore;
-      if (regMod) tracker = regMod.createSessionTracker(TABLE_ID, saveData);
-      completeSwitch();
-    }
+    // ★必ずローディング画面でスクリプト・シェーダー・絵画・初回3D描画2フレームを完了してからゲーム開始（真っ黒スタート完全防止）
+    beginTableLoading(dispLabel, completeSwitch);
+    loadTableScripts(tInfo, function () {
+      requestAnimationFrame(bootAfterScripts);
+    });
   }
 
   // ★[C11/F-15] ロビー待機中のバックグラウンド先読み＆シェーダー事前コンパイル（プレイ押下を0ms級に！）
@@ -715,41 +710,61 @@
   }
   var synergyModal = document.getElementById('synergyModal');
   var synBtns = document.querySelectorAll('.synergy-card-btn[data-syn]');
+  var SYNERGY_PICKS = [
+    { id: 'prism_split', icon: '🔮', name: '分身プリズム', enName: 'Prism Split', desc: '4打ごとに自動マルチボール分裂' },
+    { id: 'gravity_well', icon: '🌀', name: '重力ブラックホール', enName: 'Gravity Well', desc: '中央重力渦で超加速＆+1,500' },
+    { id: 'meteor_core', icon: '☄', name: '一撃メテオ', enName: 'Meteor Core', desc: '常時炎上・反発+22%・スコア1.5倍' }
+  ];
+  function applySynergyPick(buildId, isWorldWarp) {
+    if (gearBar) gearBar.style.display = 'none';
+    if (synergyModal) synergyModal.classList.remove('open');
+    if (pinball && pinball.addSynergyBuild) pinball.addSynergyBuild(buildId);
+    if (audio.playAltarLit) audio.playAltarLit();
+    haptic('jackpot');
+    if (isWorldWarp && pinball) {
+      pendingTourWarp = false;
+      pendingTourCarry = {
+        score: pinball.state.score,
+        ballsLeft: Math.min(5, (pinball.state.ballsLeft || 3) + 1),
+        multiplier: Math.min(8, (pinball.state.multiplier || 1) * 2),
+        synergyBuilds: Object.assign({}, pinball.state.synergyBuilds)
+      };
+      switchTable(activeTableIdx + 1);
+    } else {
+      showMascotCheer('🔥 ビルド覚醒!!', 2.0);
+    }
+  }
   function openSynergyChoice(isWorldWarp) {
-    if (!synergyModal) return;
-    isPaused = true; chronoHold = false; activePointers.clear();
+    // ★時間を一切止めないノンストップ・パワーアップ選択バー（フリッパー操作を邪魔せず即タップ選択！）
+    if (!pinball || !gearBar || !gearChoices) return;
     pendingTourWarp = !!isWorldWarp;
-    var stEl = document.getElementById('synTitle');
-    var ssEl = document.getElementById('synSub');
-    if (stEl) stEl.textContent = isWorldWarp
-      ? (lang === 'en' ? '✨ WORLD BREAKTHROUGH!! Choose Your Synergy Build!' : '✨ WORLD BREAKTHROUGH!! 強化ビルドを1つ選べ！')
-      : (lang === 'en' ? '⚡ GATE SHATTERED!! Choose a Power Build!' : '⚡ 城門撃破!! 壊れ性能ビルドを1つ選べ！');
-    if (ssEl) ssEl.textContent = isWorldWarp
-      ? (lang === 'en' ? 'Carrying Score & x2 Multiplier into the Next World!' : 'スコア＆倍率×2を引き継いで次の世界へワープ突入！')
-      : (lang === 'en' ? 'Stack game-changing powers for the Boss Fight!' : 'ボス決戦に向けてド派手な特殊能力を解放！');
-    synergyModal.classList.add('open');
+    pinball.state.ballSaveTimer = Math.max(pinball.state.ballSaveTimer || 0, 7.0);
+    gearChoices.innerHTML = '';
+    for (var si = 0; si < SYNERGY_PICKS.length; si++) {
+      (function (item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill on';
+        btn.style.flex = '1';
+        btn.style.minHeight = '48px';
+        btn.style.padding = '4px 6px';
+        btn.style.borderRadius = '12px';
+        btn.style.fontSize = '11px';
+        btn.style.lineHeight = '1.2';
+        btn.textContent = item.icon + ' ' + (lang === 'en' ? item.enName : item.name);
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          applySynergyPick(item.id, pendingTourWarp);
+          showMissionToast(item.icon + ' ' + item.name + '（' + item.desc + '）', 2.6);
+        });
+        gearChoices.appendChild(btn);
+      })(SYNERGY_PICKS[si]);
+    }
+    gearBar.style.display = 'flex';
   }
   for (var sb = 0; sb < synBtns.length; sb++) {
     synBtns[sb].addEventListener('click', function () {
-      var buildId = this.getAttribute('data-syn');
-      if (synergyModal) synergyModal.classList.remove('open');
-      if (pinball && pinball.addSynergyBuild) pinball.addSynergyBuild(buildId);
-      if (audio.playAltarLit) audio.playAltarLit();
-      haptic('jackpot');
-      if (pendingTourWarp && pinball) {
-        pendingTourWarp = false;
-        pendingTourCarry = {
-          score: pinball.state.score,
-          ballsLeft: Math.min(5, (pinball.state.ballsLeft || 3) + 1),
-          multiplier: Math.min(8, (pinball.state.multiplier || 1) * 2),
-          synergyBuilds: Object.assign({}, pinball.state.synergyBuilds)
-        };
-        isPaused = false;
-        switchTable(activeTableIdx + 1);
-      } else {
-        isPaused = false;
-        showMascotCheer('🔥 ビルド覚醒!!', 2.0);
-      }
+      applySynergyPick(this.getAttribute('data-syn'), pendingTourWarp);
     });
   }
   schedulePrewarm(lobbyTableIdx, 320);
@@ -1418,12 +1433,28 @@
     if (loadingActive) {
       var el = Math.max(0, now - loadStart);
       var realP = (scriptsReadyForLoad && renderer && renderer.getLoadProgress) ? renderer.getLoadProgress() : 0.15;
-      var ready = !!(scriptsReadyForLoad && (!renderer || (renderer.isReady && renderer.isReady())));
-      if (ready || (scriptsReadyForLoad && el >= 8000)) {
+      var gpuReady = !!(scriptsReadyForLoad && (!renderer || (renderer.isReady && renderer.isReady())));
+      var drawn = (renderer && renderer.getDrawnFrames) ? renderer.getDrawnFrames() : 2;
+      if (gpuReady && renderer && pinball && drawn < 2) {
+        // ★ローディング画面の裏で実機GPUの初回3D描画＆パイプライン構築を2フレーム完了させてからゲーム開始！
+        var warmRs = pinball.getRenderState();
+        warmRs.camMode = camMode;
+        warmRs.viewX = 0; warmRs.viewY = 0;
+        var warmCam = renderer.render(warmRs, 0.016);
+        if (fx) fx.render(warmRs, warmCam, 0.016, saveData, shelfState);
+        drawn = renderer.getDrawnFrames ? renderer.getDrawnFrames() : 2;
+      }
+      var allDone = gpuReady && (!renderer || drawn >= 2);
+      if (allDone || (scriptsReadyForLoad && el >= 12000)) {
         finishTableLoading();
       } else {
-        var smoothTarget = Math.min(96, Math.max(10, Math.round(10 + realP * 68 + (1 - realP) * (1 - Math.exp(-el / 1100)) * 78)));
-        if (smoothTarget > loadDisplayPct) loadDisplayPct = Math.min(96, loadDisplayPct + Math.max(1, (smoothTarget - loadDisplayPct) * 0.25));
+        var stagePct = !scriptsReadyForLoad ? 22 : (!gpuReady ? (24 + Math.round(realP * 58)) : (84 + Math.min(14, drawn * 7)));
+        if (loadSubEl) {
+          if (!scriptsReadyForLoad) loadSubEl.textContent = lang === 'en' ? 'Loading table...' : 'テーブルデータ読込中...';
+          else if (!gpuReady) loadSubEl.textContent = lang === 'en' ? 'Compiling 3D Shaders & Art...' : '3Dシェーダー＆絵画を準備中...';
+          else loadSubEl.textContent = lang === 'en' ? 'Rendering 3D Cabinet...' : '3Dピンボール台を描画中...';
+        }
+        if (stagePct > loadDisplayPct) loadDisplayPct = Math.min(98, loadDisplayPct + Math.max(2, (stagePct - loadDisplayPct) * 0.35));
         setLoadingVisual(loadDisplayPct);
       }
       lastTs = now;
