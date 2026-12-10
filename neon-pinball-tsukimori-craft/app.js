@@ -42,6 +42,13 @@
   var setCamMode = document.getElementById('setCamMode');
   var setMoonArt = document.getElementById('setMoonArt');
   var setBallSkin = document.getElementById('setBallSkin');
+  var setFaceCtrl = document.getElementById('setFaceCtrl');
+  var setTiltCtrl = document.getElementById('setTiltCtrl');
+  var setRecalibrate = document.getElementById('setRecalibrate');
+  var btnLobbyFace = document.getElementById('btnLobbyFace');
+  var btnLobbyTilt = document.getElementById('btnLobbyTilt');
+  var motionFace = (window.TsukimoriMotionFaceInput && window.TsukimoriMotionFaceInput.createMotionFaceController)
+    ? window.TsukimoriMotionFaceInput.createMotionFaceController() : null;
   var setOneHand = document.getElementById('setOneHand');
   var setQuality = document.getElementById('setQuality');
   var setSound = document.getElementById('setSound');
@@ -272,6 +279,18 @@
     setSound.textContent = (isEn ? 'Sound: ' : 'サウンド：') + (s.sound === false ? 'OFF' : 'ON');
     setHaptics.textContent = (isEn ? 'Haptics: ' : 'バイブ振動：') + (s.haptics === false ? 'OFF' : 'ON');
     if (setOneHand) setOneHand.textContent = (isEn ? 'One-Hand Mode: ' : '片手快適モード：') + (s.oneHandMode ? 'ON' : 'OFF');
+    var fOn = !!(motionFace && motionFace.isFaceEnabled());
+    var tOn = !!(motionFace && motionFace.isTiltEnabled());
+    if (setFaceCtrl) setFaceCtrl.textContent = (isEn ? '🙂 Face Control (Micro-Motion): ' : '🙂 顔操作（最小モーション）：') + (fOn ? 'ON' : 'OFF');
+    if (setTiltCtrl) setTiltCtrl.textContent = (isEn ? '📱 Phone Tilt Control: ' : '📱 スマホ傾き操作：') + (tOn ? 'ON' : 'OFF');
+    if (btnLobbyFace) {
+      btnLobbyFace.textContent = (isEn ? '🙂 Face:' : '🙂 顔操作:') + (fOn ? 'ON' : 'OFF');
+      btnLobbyFace.classList.toggle('selected', fOn);
+    }
+    if (btnLobbyTilt) {
+      btnLobbyTilt.textContent = (isEn ? '📱 Tilt:' : '📱 傾き操作:') + (tOn ? 'ON' : 'OFF');
+      btnLobbyTilt.classList.toggle('selected', tOn);
+    }
     if (setQuality) setQuality.textContent = (isEn ? 'Quality: ' : '画質：') + (s.ecoQuality ? (isEn ? '🔋 Eco Fast' : '🔋 軽量エコ（省電力）') : (isEn ? '✨ Ultra PBR' : '✨ 最高品質'));
     if (setTableSwitch) setTableSwitch.textContent = '🏛 ' + (isEn ? 'Table: ' + curT.enLabel + ' ⇄' : 'プレイ台：' + curT.label + ' ⇄ 切替');
     if (setGameMode) setGameMode.textContent = (isEn ? 'Mode: ' + MODE_NAMES_EN[gameMode] : 'モード：' + MODE_NAMES[gameMode]);
@@ -466,6 +485,7 @@
     }
     isPaused = false; settingsModal.classList.remove('open');
     if (gearBar) gearBar.style.display = 'none';
+    if (motionFace) motionFace.recalibrate();
     setScreenMode('play'); resize(); syncHUD(); hideBanner();
     var th = document.getElementById('touchHint');
     if (th && !window.__tsukimoriHintDismissed) {
@@ -806,6 +826,62 @@
       showMissionToast('🎥 カメラ視点：' + CAM_NAMES[camMode], 1.8);
     });
   }
+  function toggleFaceCtrl() {
+    if (!motionFace) return;
+    if (audio.playUiClick) audio.playUiClick();
+    if (motionFace.isFaceEnabled()) {
+      motionFace.disableFace();
+      syncSettingsUI();
+      showMissionToast(lang === 'en' ? '🙂 Face Control: OFF (Camera Released)' : '🙂 顔操作：OFF（カメラ即解放）', 1.8);
+      return;
+    }
+    motionFace.enableFace().then(function (res) {
+      syncSettingsUI();
+      if (res && res.ok) {
+        showMissionToast(lang === 'en' ? '🙂 Face Control ON (Zero Storage · Tiny Head Tilt)' : '🙂 顔操作 ON（保存ゼロ・わずかな顔の向きで反応）', 2.4);
+      } else {
+        showMissionToast(lang === 'en' ? 'Camera permission needed for Face Control' : '顔操作を使うにはカメラ許可が必要です', 2.4);
+      }
+    });
+  }
+  function toggleTiltCtrl() {
+    if (!motionFace) return;
+    if (audio.playUiClick) audio.playUiClick();
+    if (motionFace.isTiltEnabled()) {
+      motionFace.disableTilt();
+      syncSettingsUI();
+      showMissionToast(lang === 'en' ? '📱 Phone Tilt: OFF' : '📱 スマホ傾き操作：OFF', 1.8);
+      return;
+    }
+    motionFace.enableTilt().then(function (res) {
+      syncSettingsUI();
+      if (res && res.ok) {
+        showMissionToast(lang === 'en' ? '📱 Phone Tilt ON (Flippers + 3D Peek + Nudge)' : '📱 スマホ傾き操作 ON（傾きフリッパー＆3D覗き込み）', 2.4);
+      } else {
+        showMissionToast(lang === 'en' ? 'Motion sensor unavailable or denied' : '傾きセンサーが利用できないか未許可です', 2.4);
+      }
+    });
+  }
+  if (setFaceCtrl) setFaceCtrl.addEventListener('click', toggleFaceCtrl);
+  if (btnLobbyFace) btnLobbyFace.addEventListener('click', toggleFaceCtrl);
+  if (setTiltCtrl) setTiltCtrl.addEventListener('click', toggleTiltCtrl);
+  if (btnLobbyTilt) btnLobbyTilt.addEventListener('click', toggleTiltCtrl);
+  if (setRecalibrate) {
+    setRecalibrate.addEventListener('click', function () {
+      if (motionFace) motionFace.recalibrate();
+      if (audio.playUiClick) audio.playUiClick();
+      showMissionToast(lang === 'en' ? '🎯 Neutral pose calibrated!' : '🎯 今の姿勢を0点にリセットしました！', 1.8);
+    });
+  }
+  window.addEventListener('pagehide', function () {
+    if (motionFace) { motionFace.disableFace(); motionFace.disableTilt(); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && motionFace && motionFace.isFaceEnabled()) {
+      motionFace.disableFace();
+      syncSettingsUI();
+    }
+  });
   if (btnArts) {
     btnArts.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -1367,15 +1443,17 @@
       return;
     }
 
+    var mf = motionFace ? motionFace.sample(now) : null;
     var evs = [];
     if (screenMode === 'play' && !isPaused) {
-      var leftOn = keys.left, rightOn = keys.right, plungeOn = keys.plunge;
+      var leftOn = keys.left || !!(mf && mf.left), rightOn = keys.right || !!(mf && mf.right), plungeOn = keys.plunge;
       activePointers.forEach(function (pt) {
         if (pt.plunger) plungeOn = true;
         else if (pt.side === 'left') leftOn = true;
         else rightOn = true;
       });
-      evs = pinball.step(dt, { left: leftOn, right: rightOn, plungerHold: plungeOn, launchPulse: pendingLaunch, nudgeX: pendingNudgeX, chronoHold: chronoHold });
+      var nudgeIn = pendingNudgeX || (mf ? mf.nudgeX : 0);
+      evs = pinball.step(dt, { left: leftOn, right: rightOn, plungerHold: plungeOn, launchPulse: pendingLaunch, nudgeX: nudgeIn, chronoHold: chronoHold });
       if (btnChrono) {
         var cEn = Math.floor(pinball.state.chronoEnergy || 0);
         btnChrono.classList.toggle('on', cEn >= 18);
@@ -1412,6 +1490,8 @@
 
     var rs = pinball.getRenderState();
     rs.camMode = camMode;
+    rs.viewX = mf ? mf.viewX : 0;
+    rs.viewY = mf ? mf.viewY : 0;
     if (audio.setBallSpeed) audio.setBallSpeed(screenMode === 'play' && !isPaused ? (rs.maxBallSpeed || 0) : 0);
     var cam = renderer ? renderer.render(rs, dt) : null;
     if (fx) {

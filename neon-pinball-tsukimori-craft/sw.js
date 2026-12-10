@@ -1,6 +1,6 @@
 'use strict';
 // TSUKIMORI CRAFT — Offline-First Local Cache Service Worker (Same-Origin Cache Only)
-var CACHE_NAME = 'tsukimori-craft-v17';
+var CACHE_NAME = 'tsukimori-craft-v18';
 var CORE_URLS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ var CORE_URLS = [
   './assets/sky_playfield.webp',
   './assets/sky_backbox.webp',
   './core/audio_fx.js',
+  './core/motion_face_input.js',
   './core/save_collection.js',
   './core/table_registry.js',
   './game/pinball_core.js',

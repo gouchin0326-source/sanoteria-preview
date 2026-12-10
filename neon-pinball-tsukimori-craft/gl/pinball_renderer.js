@@ -57,11 +57,13 @@
     var baseY = isPortrait ? 51.5 : 45.2;
     var baseZ = isPortrait ? 20.5 : 29.2;
     var baseTgtZ = isPortrait ? -3.6 : -1.4;
-    var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt + dynX * 0.65;
+    var vx = (rs && typeof rs.viewX === 'number') ? Math.max(-1, Math.min(1, rs.viewX)) : 0;
+    var vy = (rs && typeof rs.viewY === 'number') ? Math.max(-1, Math.min(1, rs.viewY)) : 0;
+    var camX = sh * Math.sin(time * 67.0) + fx * 0.38 * czAmt + dynX * 0.65 + vx * 3.8;
     var camY = baseY - 10.0 * czAmt + lowY - (camMode === 1 ? 3.5 : 0);
-    var camZ = baseZ - 6.0 * czAmt + sh * Math.cos(time * 53.0) + lowZ + dynZ * 0.50;
-    var tgtX = fx * 0.55 * czAmt + dynX * 0.5;
-    var tgtZ = baseTgtZ + (fz - baseTgtZ) * 0.58 * czAmt + dynZ * 0.65 - (camMode === 2 ? 2.5 : 0);
+    var camZ = baseZ - 6.0 * czAmt + sh * Math.cos(time * 53.0) + lowZ + dynZ * 0.50 + vy * 2.2;
+    var tgtX = fx * 0.55 * czAmt + dynX * 0.5 + vx * 1.1;
+    var tgtZ = baseTgtZ + (fz - baseTgtZ) * 0.58 * czAmt + dynZ * 0.65 - (camMode === 2 ? 2.5 : 0) + vy * 0.6;
     var fwd = normalize(tgtX - camX, -camY, tgtZ - camZ);
     var right = normalize.apply(null, cross(fwd, [0, 1, 0]));
     var up = normalize.apply(null, cross(right, fwd));

@@ -206,6 +206,11 @@
         </button>
       </div>
 
+      <div style="display:flex;gap:6px">
+        <button id="btnLobbyFace" class="mode-btn" style="flex:1;flex-direction:row;gap:5px;font-size:11px;font-weight:900" type="button">🙂 顔操作:OFF</button>
+        <button id="btnLobbyTilt" class="mode-btn" style="flex:1;flex-direction:row;gap:5px;font-size:11px;font-weight:900" type="button">📱 傾き操作:OFF</button>
+      </div>
+
       <div class="plunger-dock">
         <button id="btnLobbyPlay" class="lobby-play-btn" type="button">
           <span id="plungerFill" class="plunger-fill"></span>
@@ -258,6 +263,10 @@
       <button id="setCamMode" class="setting-row" type="button">カメラ視点：全体固定</button>
       <button id="setMoonArt" class="setting-row" type="button">必殺スキル：✦ 分身スプリット</button>
       <button id="setBallSkin" class="setting-row" type="button">ボールスキン：⚪ クローム銀球</button>
+      <button id="setFaceCtrl" class="setting-row" type="button">🙂 顔操作（最小モーション）：OFF</button>
+      <button id="setTiltCtrl" class="setting-row" type="button">📱 スマホ傾き操作：OFF</button>
+      <button id="setRecalibrate" class="setting-row" type="button">🎯 顔・傾きの基準位置をリセット</button>
+      <div id="privacyNote" style="font-size:10px;line-height:1.4;color:rgba(166,240,210,.82);padding:4px 8px;border-radius:10px;background:rgba(20,54,44,.32);border:1px solid rgba(110,235,180,.28)">🔒 顔・傾きは端末内メモリ処理のみ（画像・映像・音声の保存／外部送信は一切ありません）</div>
       <button id="setOneHand" class="setting-row" type="button">片手快適モード：OFF</button>
       <button id="setQuality" class="setting-row" type="button">画質：✨ 最高品質</button>
       <button id="setSound" class="setting-row" type="button">サウンド：ON</button>
@@ -289,10 +298,11 @@
     <div id="gearChoices" style="display:flex;gap:6px;width:100%;justify-content:center;pointer-events:auto"></div>
   </div>
 
-  <!-- [C06/F-10] 10台対応オンデマンド動的ロード：初回は共通コア9本のみ読み込み（各台の物理・3D彫刻JSは選択時に動的読込） -->
+  <!-- [C06/C18] 10台対応オンデマンド動的ロード：初回は共通コア10本のみ読み込み（各台の物理・3D彫刻JSは選択時に動的読込） -->
   <script defer src="./core/save_collection.js"></script>
   <script defer src="./core/table_registry.js"></script>
   <script defer src="./core/audio_fx.js"></script>
+  <script defer src="./core/motion_face_input.js"></script>
   <script defer src="./game/pinball_core.js"></script>
   <script defer src="./gl/pinball_shader.js"></script>
   <script defer src="./gl/pinball_renderer.js"></script>
