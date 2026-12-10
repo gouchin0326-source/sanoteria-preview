@@ -612,6 +612,9 @@
     loadTableScripts(tInfo, function () {
       if (loadingActive || screenMode !== 'lobby') return;
       if (lobbyTableIdx !== idx) return;
+      // PC(横画面)のANGLE/D3D11は同期シェーダーコンパイルでロビーが一瞬固まるため、スクリプト＆画像先読みのみに留める
+      var isDesktopWide = (typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerWidth >= 820);
+      if (isDesktopWide) return;
       ensureRenderer(tInfo);
       if (renderer && rendererTableId !== tInfo.id) {
         if (renderer.setTableShader && tInfo.shader) renderer.setTableShader(tInfo.shader);

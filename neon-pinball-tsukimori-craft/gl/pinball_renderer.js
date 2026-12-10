@@ -84,15 +84,16 @@
       var dbg = gl.getExtension('WEBGL_debug_renderer_info');
       rendererStr = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
     } catch (_) {}
-    var isSoftware = /swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(rendererStr);
-    var useHalf = !isSoftware && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    var scale = isSoftware ? 0.72 : 1.0, outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
-    var ecoQuality = isSoftware;
+    var isSoftware = /swiftshader|llvmpipe|software|basic render|mesa offscreen|vmware|virtualbox|warp/i.test(rendererStr);
+    var isDesktopIntegrated = !isSoftware && /intel|hd graphics|uhd|iris/i.test(rendererStr);
+    var useHalf = !isSoftware && !isDesktopIntegrated && Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    var scale = isSoftware ? 0.72 : (isDesktopIntegrated ? 0.82 : 1.0), outW = 640, outH = 480, lastW = 640, lastH = 480, contextLost = false;
+    var ecoQuality = isSoftware || isDesktopIntegrated;
     var activePalettes = (Array.isArray(o.palettes) && o.palettes.length) ? o.palettes : THEME_PALETTES;
     var activeTableChunk = o.tableChunk || null;
     var pfAssetUrl = o.pfUrl || './assets/playfield_art.webp';
     var bbAssetUrl = o.bbUrl || './assets/backbox_art.webp';
-    var dtSum = 0, dtCount = 0, drsCooldown = 0;
+    var dtSum = 0, dtCount = 0, drsCooldown = 0, slowStreak = 0, lastRenderTs = 0;
     var vao = null, tScene = null, tA = null, tB = null;
     var texPf = null, texBb = null, texLoaded = [0, 0];
     var pS = null, pB = null, pBl = null, pC = null;
@@ -306,11 +307,12 @@
 
     function resize(w, h) {
       lastW = w; lastH = h;
-      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.35 : 2.15);
+      var isLandscape = w > h;
+      var maxDpr = isSoftware ? 1.0 : (ecoQuality ? 1.25 : (isLandscape ? 1.5 : 2.0));
       var dpr = Math.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       var rw = Math.max(160, Math.round(w * dpr));
       var rh = Math.max(120, Math.round(h * dpr));
-      var maxPx = isSoftware ? 180000 : (ecoQuality ? 520000 : 1150000);
+      var maxPx = isSoftware ? 180000 : (ecoQuality ? 420000 : (isLandscape ? 680000 : 920000));
       if (rw * rh > maxPx) {
         var k = Math.sqrt(maxPx / (rw * rh));
         rw = Math.max(160, Math.round(rw * k));
@@ -325,11 +327,32 @@
       var cam = calcCamera(outW, outH, rs);
       if (contextLost || !tScene || !pollReady() || !pS) return cam;
 
-      if (dt > 0 && dt < 0.25) {
-        dtSum += dt; dtCount++; drsCooldown = Math.max(0, drsCooldown - dt);
-        if (dtCount >= 24) {
+      var nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      var realDt = lastRenderTs > 0 ? Math.max(0.001, (nowMs - lastRenderTs) / 1000) : dt;
+      lastRenderTs = nowMs;
+      if (realDt > 0 && realDt < 1.5) {
+        if (realDt > 0.045) {
+          slowStreak++;
+          if (slowStreak >= 3) {
+            slowStreak = 0;
+            if (!ecoQuality) {
+              ecoQuality = true;
+              scale = Math.min(scale, 0.78);
+              drsCooldown = 4.0;
+              resize(lastW, lastH);
+            } else if (scale > 0.52) {
+              scale = Math.max(0.52, scale - 0.14);
+              drsCooldown = 4.0;
+              rebuild();
+            }
+          }
+        } else {
+          slowStreak = 0;
+        }
+        dtSum += Math.min(realDt, 0.1); dtCount++; drsCooldown = Math.max(0, drsCooldown - Math.min(realDt, 0.1));
+        if (dtCount >= 20) {
           var avg = dtSum / dtCount; dtSum = 0; dtCount = 0;
-          if (avg > 0.025 && scale > 0.72) { scale = Math.max(0.72, scale - 0.08); drsCooldown = 3.0; rebuild(); }
+          if (avg > 0.025 && scale > 0.56) { scale = Math.max(0.56, scale - 0.08); drsCooldown = 3.0; rebuild(); }
           else if (avg < 0.0155 && scale < 1.0 && drsCooldown <= 0) { scale = Math.min(1.0, scale + 0.04); drsCooldown = 3.0; rebuild(); }
         }
       }

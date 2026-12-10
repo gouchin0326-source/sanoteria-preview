@@ -14,8 +14,8 @@
 
     function resize(nw, nh) {
       w = Math.max(1, nw); h = Math.max(1, nh);
-      dpr = Math.min(2.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-      var maxPx = 1600000;
+      dpr = Math.min(2.0, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      var maxPx = 900000;
       if (w * h * dpr * dpr > maxPx) dpr = Math.max(0.5, Math.sqrt(maxPx / (w * h)));
       if (canvas) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     }
