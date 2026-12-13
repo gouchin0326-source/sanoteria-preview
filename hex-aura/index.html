@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob:;" />
+<title>HEX AURA — 360° 球面マージ＆惑星解放パズル</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050816'/%3E%3Cpolygon points='32,8 52,20 52,44 32,56 12,44 12,20' fill='%2306b6d4' stroke='%23fde047' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23ffffff'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<canvas id="glBg"></canvas>
+<canvas id="stage"></canvas>
+
+<!-- Title Screen -->
+<section id="titleOverlay">
+  <div class="title-top">
+    <div class="title-kicker" data-i18n="kicker">360° SPHERICAL MERGE &amp; CHAIN PUZZLE</div>
+    <h1 class="title-logo">HEX AURA</h1>
+    <div class="title-sub" data-i18n="subtitle">球体を回して合体進化 → 遠近ダイブ＆HB融合操作で極軸共鳴！</div>
+  </div>
+
+  <div class="title-actions">
+    <button id="btnOpenQuest" class="mode-btn primary">
+      <div>
+        <div class="m-title" data-i18n="questTitle">惑星解放クエスト（全8惑星）</div>
+        <div class="m-desc" data-i18n="questDesc">表・裏コア＆アビス核を撃破し ★★★ Sランク制覇！</div>
+      </div>
+      <span class="m-badge">8 PLANETS</span>
+    </button>
+
+    <button id="btnStartArcade" class="mode-btn glass">
+      <div>
+        <div class="m-title" data-i18n="arcadeTitle">スコアアタック（60秒）</div>
+        <div class="m-desc" data-i18n="arcadeDesc">連続コンボ×8＆極軸共鳴でハイスコア勝負！</div>
+      </div>
+      <span class="m-badge">60s</span>
+    </button>
+
+    <button id="btnStartZen" class="mode-btn glass">
+      <div>
+        <div class="m-title" data-i18n="zenTitle">禅モード（無限）</div>
+        <div class="m-desc" data-i18n="zenDesc">時間無制限・HB／手／顔のカメラ練習にも</div>
+      </div>
+      <span class="m-badge">∞</span>
+    </button>
+  </div>
+
+  <div class="title-footer">
+    <button id="btnTitleLang" class="mini-link glass">JA / EN</button>
+    <button id="btnTitlePrivacy" class="mini-link glass" data-i18n="privacyBtn">プライバシー・安全性</button>
+  </div>
+</section>
+
+<!-- In-Game Top HUD -->
+<header id="hudTop" class="hud-fade hidden">
+  <div id="scoreCard" class="glass score-card">
+    <div>
+      <div class="stat-label">SCORE</div>
+      <div id="uiScore" class="stat-val">0</div>
+    </div>
+    <div id="uiTimerWrap" class="stat-div">
+      <div class="stat-label">TIME</div>
+      <div id="uiTimer" class="stat-val gold">75.0</div>
+    </div>
+  </div>
+
+  <div class="top-btns">
+    <button id="btnView" class="hud-btn glass" data-i18n="viewOut">外側</button>
+    <button id="btnSettings" class="hud-btn glass" aria-label="Settings">⚙</button>
+    <button id="btnZenUI" class="hud-btn glass" data-i18n="immerse">没入</button>
+  </div>
+</header>
+
+<div id="questBanner" class="glass hidden"></div>
+<div id="comboPill" class="hidden"></div>
+<div id="camStatus" class="glass hidden"><span class="cam-dot"></span><span id="camStatusText"></span></div>
+<button id="btnZenRestore" class="hidden" aria-label="Show UI">◉</button>
+
+<!-- In-Game Bottom Controls (Clean 1-row intuitive UI) -->
+<footer id="hudBottom" class="hud-fade hidden">
+  <div id="gestureHint" class="glass gesture-hint" data-i18n="gestureHint">⇄ 回して合体 ／ ⤢ ピンチ・顔距離で内側ダイブ ／ ◎ 長押し磁力</div>
+  <div class="bottom-row">
+    <div class="glass input-group">
+      <button data-input="touch" class="input-btn pill-active" data-i18n="inTouch">触</button>
+      <button data-input="hb" class="input-btn" data-i18n="inHb">HB</button>
+      <button data-input="hand" class="input-btn" data-i18n="inHand">手</button>
+      <button data-input="face" class="input-btn" data-i18n="inFace">顔</button>
+      <button data-input="tilt" class="input-btn" data-i18n="inTilt">傾き</button>
+    </div>
+    <button id="btnSuperPa">SUPER 0%</button>
+  </div>
+</footer>
+
+<!-- Planet Picker Modal -->
+<div id="questModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h2 class="modal-title" data-i18n="selectStage">解放する惑星を選択</h2>
+    <div id="stageGrid" class="stage-grid"></div>
+    <div class="modal-actions">
+      <button id="btnCloseQuest" data-i18n="close">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h2 class="modal-title" data-i18n="settingsTitle">設定</h2>
+    <div class="setting-row">
+      <span data-i18n="soundLabel">サウンド</span>
+      <button id="btnToggleSound" class="hud-btn">ON</button>
+    </div>
+    <div class="setting-row">
+      <span data-i18n="sensLabel">手・顔・傾き感度</span>
+      <input id="rngSens" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+    </div>
+    <div class="setting-row">
+      <span data-i18n="recenterLabel">手・顔の基準リセット</span>
+      <button id="btnRecenter" class="hud-btn" data-i18n="recenterBtn">中央に戻す</button>
+    </div>
+    <div class="setting-row">
+      <span data-i18n="colorAssistLabel">色覚サポート（♦●▲）</span>
+      <button id="btnColorAssist" class="hud-btn">OFF</button>
+    </div>
+    <div class="setting-row">
+      <span data-i18n="langLabel">言語 / Language</span>
+      <button id="btnSettingsLang" class="hud-btn">JA / EN</button>
+    </div>
+    <div class="modal-actions">
+      <button id="btnSettingsPrivacy" data-i18n="privacyShort">プライバシー</button>
+      <button id="btnBackTitle" data-i18n="backTitle">タイトルへ</button>
+      <button id="btnCloseSettings" class="btn-accent" data-i18n="resume">戻る</button>
+    </div>
+  </div>
+</div>
+
+<!-- Result Modal with 3-Star Rank & Next-Star Motivation -->
+<div id="resultModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h2 id="resHeading" class="modal-title">PLANET LIBERATED!</h2>
+    <div id="resStars" class="res-stars">★★★</div>
+    <div id="resRank" class="res-rank">RANK S</div>
+    <div id="resScore" class="res-score">0</div>
+    <div id="resNextStar" class="res-next-star hidden"></div>
+    <div class="res-grid">
+      <div class="res-box"><div class="k" data-i18n="statCombo">最大コンボ</div><div id="resCombo" class="v">0</div></div>
+      <div class="res-box"><div class="k" data-i18n="statMerge">合体進化</div><div id="resMerge" class="v">0</div></div>
+      <div class="res-box"><div class="k" data-i18n="statAntipode">極軸共鳴</div><div id="resAntipode" class="v">0</div></div>
+    </div>
+    <div class="modal-actions">
+      <button id="btnResTitle" data-i18n="backTitle">タイトルへ</button>
+      <button id="btnResRetry" class="btn-accent" data-i18n="retry">もう1回</button>
+    </div>
+  </div>
+</div>
+
+<!-- Privacy & Safety Guarantee Modal -->
+<div id="privacyModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h2 class="modal-title" data-i18n="privacyTitle">プライバシー・安全設計</h2>
+    <ul class="privacy-body" id="privacyList"></ul>
+    <div class="modal-actions">
+      <button id="btnClosePrivacy" class="btn-accent" data-i18n="close">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Prominent Camera Disclosure Modal (Google Play User Data / Sensitive Permissions) -->
+<div id="camConsentModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h2 class="modal-title" data-i18n="camConsentTitle">カメラ操作のご案内</h2>
+    <p class="privacy-body" data-i18n="camConsentBody">「HB」「手」「顔」モードではフロントカメラの映像を端末内メモリ（96×72）で向き・距離の算出にのみ使用し、画像・動画・生体データは一切保存・外部送信しません。カメラを使わずタッチ＆ピンチだけでも全モード遊べます。</p>
+    <div class="modal-actions">
+      <button id="btnCamConsentCancel" data-i18n="camConsentCancel">タッチのまま</button>
+      <button id="btnCamConsentAllow" class="btn-accent" data-i18n="camConsentAllow">許可して使う</button>
+    </div>
+  </div>
+</div>
+
+<video id="camVideo" playsinline muted class="hidden"></video>
+<canvas id="camCanvas" width="96" height="72" class="hidden"></canvas>
+
+<script src="./engine/math3d.js"></script>
+<script src="./engine/game.js"></script>
+<script src="./audio/synth.js"></script>
+<script src="./input/sensors.js"></script>
+<script src="./render/renderer.js"></script>
+<script src="./main.js"></script>
+</body>
+</html>
