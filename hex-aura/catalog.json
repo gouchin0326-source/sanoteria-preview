@@ -1,12 +1,12 @@
 {
   "app": "hex-aura",
   "version": "0.1.0",
-  "totalBytes": 187632,
+  "totalBytes": 194666,
   "files": [
     {
       "path": "index.html",
-      "bytes": 9060,
-      "sha256": "893e01e8a00b57ed2e1110ae646432eaacc26ec7a520b42bd1f8ec8f54ca1b4f"
+      "bytes": 9103,
+      "sha256": "a383f2db62e8f7a60b6d62b7476f43158954b11184e337a3514a6647d72f8d18"
     },
     {
       "path": "styles.css",
@@ -24,14 +24,19 @@
       "sha256": "b34727e63ad640280f3027d4e42ccb33c10a5a6e1d323626bea52e583091c23e"
     },
     {
+      "path": "engine/stages.js",
+      "bytes": 6222,
+      "sha256": "b0bb11a0b15b720af18685edc07c686eb77fdce013e8978ba2fa970edf6bf5ac"
+    },
+    {
       "path": "engine/game.js",
-      "bytes": 51524,
-      "sha256": "39d1d5df3c2905662731a181fef8be52aadce4711a8bc5d14483f634b1dd4aaf"
+      "bytes": 48735,
+      "sha256": "5a49058c1cc202956ac25a0b5aee8662e875904afefb42e052f9e5c82e2baa86"
     },
     {
       "path": "render/renderer.js",
-      "bytes": 49908,
-      "sha256": "61bce787a24ca38cdab00fdbef302b9a26fb4f09be02b5483135311009416635"
+      "bytes": 53466,
+      "sha256": "5dcf25a220ce5ec02ea8483af5fb855b5cb08b4c4af0056417d19aa379923b0a"
     },
     {
       "path": "audio/synth.js",

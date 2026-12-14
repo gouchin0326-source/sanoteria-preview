@@ -1,10 +1,10 @@
-// HEX AURA v3 — True 3D Extruded Crystal Hex-Prism Planet Renderer
+// HEX AURA v4 (M2) — WebGL2-First Volumetric Aurora + 3D Extruded Crystal Hex-Prism Planet Renderer
 // Features:
-//  - WebGL1 Volumetric Cosmic Aurora Nebula backdrop (Canvas2D fallback)
-//  - Translucent glowing inner Planet Energy Core + rotating equatorial orbit rings
+//  - WebGL2 (GLSL ES 3.00) Volumetric Cosmic Aurora + Dive Warp + Blast Bloom backdrop (WebGL1 & Canvas2D fallback)
+//  - 3D Orbital Dust Halo + Translucent glowing inner Planet Energy Core + rotating equatorial orbit rings
 //  - True 3D EXTRUDED hexagonal crystal prisms (6 depth-sorted beveled side walls + faceted top jewel)
 //  - Physical height scales with Gem Level (Lv1 -> Lv2 -> Lv3 -> ★4 towering golden crystal spire!)
-//  - Towering 3D pentagonal Sealed/Abyss Core spires with rotating aura halos
+//  - Towering 3D pentagonal Sealed/Abyss Core spires with rotating aura halos & Dive speedlines
 //  - GLSL ES 1.00/3.00 reserved-word safe & adaptive DPR for 60fps mobile performance
 (function (root) {
   'use strict';
@@ -12,10 +12,26 @@
   const Quat = root.HexMath.Quat;
 
   function createNebulaGL(glCanvas) {
-    const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
+    let gl = glCanvas.getContext('webgl2', glOpts);
+    let backend = 'webgl2';
+    if (!gl) {
+      gl = glCanvas.getContext('webgl', glOpts);
+      backend = 'webgl1';
+    }
     if (!gl) return null;
 
-    const vsSrc = [
+    const isGL2 = backend === 'webgl2';
+
+    const vsSrc = isGL2 ? [
+      '#version 300 es',
+      'in vec2 aPos;',
+      'out vec2 vUv;',
+      'void main() {',
+      '  vUv = aPos * 0.5 + 0.5;',
+      '  gl_Position = vec4(aPos, 0.0, 1.0);',
+      '}'
+    ].join('\n') : [
       'attribute vec2 aPos;',
       'varying vec2 vUv;',
       'void main() {',
@@ -24,12 +40,13 @@
       '}'
     ].join('\n');
 
-    const fsSrc = [
-      'precision mediump float;',
-      'varying vec2 vUv;',
+    const fsBody = [
       'uniform float uTime;',
       'uniform float uHue;',
       'uniform float uFever;',
+      'uniform float uDive;',
+      'uniform float uBlast;',
+      'uniform float uAuroraBoost;',
       'uniform vec2 uAspect;',
       'uniform vec2 uDrift;',
       'vec3 hsl2rgb(float h, float s, float l) {',
@@ -39,23 +56,33 @@
       'void main() {',
       '  vec2 p = (vUv - 0.5) * uAspect;',
       '  float r = length(p);',
-      '  vec2 q = p * 2.4 + uDrift * 0.35;',
+      '  vec2 q = p * (2.35 + uDive * 0.55) + uDrift * 0.35;',
       '  float w1 = sin(q.x * 1.9 + uTime * 0.25) * cos(q.y * 1.7 - uTime * 0.19);',
       '  float w2 = sin((q.x + q.y) * 2.8 - uTime * 0.31) * 0.5;',
       '  float w3 = cos((q.x - q.y) * 3.4 + uTime * 0.22) * 0.35;',
-      '  float ribbon = exp(-abs(p.y * 1.65 + w1 * 0.42 + w2 * 0.22) * 3.8);',
+      '  float ribA = exp(-abs(p.y * 1.65 + w1 * 0.42 + w2 * 0.22) * 3.7);',
+      '  float ribB = exp(-abs(p.x * 1.45 - p.y * 0.85 + w3 * 0.48) * 4.4);',
       '  float mist = max(0.0, 0.55 + 0.45 * (w1 + w2 + w3));',
       '  float hBase = mix(uHue / 360.0, 0.115, uFever);',
-      '  vec3 cDeep = vec3(0.014, 0.022, 0.062);',
-      '  vec3 cNeb = hsl2rgb(hBase, 0.64, 0.18);',
-      '  vec3 cAur = hsl2rgb(fract(hBase + 0.14), 0.88, 0.48);',
+      '  vec3 cDeep = mix(vec3(0.012, 0.020, 0.058), vec3(0.008, 0.042, 0.052), uDive * 0.7);',
+      '  vec3 cNeb = hsl2rgb(hBase, 0.66, 0.19);',
+      '  vec3 cAur = hsl2rgb(fract(hBase + 0.14), 0.90, 0.50);',
+      '  vec3 cAur2 = hsl2rgb(fract(hBase - 0.12), 0.84, 0.42);',
       '  vec3 cGold = vec3(0.99, 0.78, 0.28);',
-      '  vec3 col = mix(cDeep, cNeb, clamp(1.0 - r * 0.80, 0.0, 1.0) * (0.45 + 0.55 * mist));',
-      '  col += mix(cAur, cGold, uFever) * ribbon * (0.22 + 0.24 * uFever);',
-      '  col *= clamp(1.14 - r * 0.52, 0.20, 1.0);',
-      '  gl_FragColor = vec4(col, 1.0);',
+      '  vec3 col = mix(cDeep, cNeb, clamp(1.0 - r * 0.78, 0.0, 1.0) * (0.45 + 0.55 * mist));',
+      '  float boost = clamp(uAuroraBoost, 0.75, 1.45);',
+      '  col += mix(cAur, cGold, uFever) * ribA * (0.22 + 0.24 * uFever) * boost;',
+      '  col += mix(cAur2, cGold, uFever * 0.6) * ribB * 0.14 * boost;',
+      '  float coreGlow = exp(-r * r * (3.2 - uBlast * 1.1)) * (0.09 + 0.26 * uBlast + 0.10 * uDive);',
+      '  col += mix(cAur, vec3(0.45, 0.96, 0.84), uDive * 0.65) * coreGlow;',
+      '  col *= clamp(1.16 - r * 0.50, 0.22, 1.0);',
+      isGL2 ? '  fragColor = vec4(col, 1.0);' : '  gl_FragColor = vec4(col, 1.0);',
       '}'
     ].join('\n');
+
+    const fsSrc = isGL2
+      ? '#version 300 es\nprecision mediump float;\nin vec2 vUv;\nout vec4 fragColor;\n' + fsBody
+      : 'precision mediump float;\nvarying vec2 vUv;\n' + fsBody;
 
     function compile(type, src) {
       const sh = gl.createShader(type);
@@ -80,6 +107,9 @@
     const uTime = gl.getUniformLocation(prog, 'uTime');
     const uHue = gl.getUniformLocation(prog, 'uHue');
     const uFever = gl.getUniformLocation(prog, 'uFever');
+    const uDive = gl.getUniformLocation(prog, 'uDive');
+    const uBlast = gl.getUniformLocation(prog, 'uBlast');
+    const uAuroraBoost = gl.getUniformLocation(prog, 'uAuroraBoost');
     const uAspect = gl.getUniformLocation(prog, 'uAspect');
     const uDrift = gl.getUniformLocation(prog, 'uDrift');
     let driftX = 0, driftY = 0, contextLost = false;
@@ -87,13 +117,14 @@
     glCanvas.addEventListener('webglcontextrestored', function () { contextLost = false; });
 
     return {
+      backend: backend,
       isLost: function () { return contextLost || gl.isContextLost(); },
       resize: function (w, h, scale) {
         glCanvas.width = Math.max(1, Math.round(w * scale));
         glCanvas.height = Math.max(1, Math.round(h * scale));
         if (!contextLost && !gl.isContextLost()) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
       },
-      render: function (nowSec, hue, feverMix, vx, vy) {
+      render: function (nowSec, hue, feverMix, vx, vy, diveBlend, blastPower, auroraBoost) {
         if (contextLost || gl.isContextLost()) return false;
         driftX += vx * 0.55; driftY += vy * 0.55;
         gl.useProgram(prog);
@@ -103,6 +134,9 @@
         gl.uniform1f(uTime, nowSec);
         gl.uniform1f(uHue, hue);
         gl.uniform1f(uFever, feverMix);
+        if (uDive) gl.uniform1f(uDive, diveBlend || 0);
+        if (uBlast) gl.uniform1f(uBlast, blastPower || 0);
+        if (uAuroraBoost) gl.uniform1f(uAuroraBoost, auroraBoost || 1.0);
         const asp = glCanvas.width / Math.max(1, glCanvas.height);
         gl.uniform2f(uAspect, asp >= 1 ? asp : 1, asp >= 1 ? 1 : 1 / asp);
         gl.uniform2f(uDrift, driftX, driftY);
@@ -123,6 +157,18 @@
         size: 0.6 + Math.random() * 1.7,
         tw: Math.random() * Math.PI * 2,
         col: Math.random() < 0.35 ? '#bae6fd' : Math.random() < 0.65 ? '#f5d0fe' : '#fef3c7'
+      };
+    });
+
+    // M2: 36 lightweight 3D orbital crystal dust motes (zero per-frame allocations)
+    const orbitalDust = Array.from({ length: 36 }, function (_, idx) {
+      return {
+        ang: (idx / 36) * Math.PI * 2,
+        speed: 0.14 + (idx % 5) * 0.055,
+        radius: 1.24 + (idx % 7) * 0.06,
+        tilt: ((idx % 9) - 4) * 0.14,
+        size: 1.1 + (idx % 3) * 0.65,
+        phase: idx * 0.73
       };
     });
 
@@ -555,7 +601,7 @@
       const m = Quat.toMat3(st.q);
       const feverMix = st.feverTimer > 0 ? 1 : 0;
 
-      if (nebula && nebula.render(nowMs * 0.001, st.nebulaHue, feverMix, st.velX, st.velY)) {
+      if (nebula && nebula.render(nowMs * 0.001, st.nebulaHue, feverMix, st.velX, st.velY, st.insideBlend, st.blastLightPower, st.planetAuroraBoost)) {
         ctx.clearRect(0, 0, W, H);
       } else {
         const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
@@ -567,7 +613,7 @@
       ctx.save();
       if (st.camShake > 0.01) ctx.translate((Math.random() - 0.5) * st.camShake * 8, (Math.random() - 0.5) * st.camShake * 8);
 
-      // 1) Parallax 3D Starfield
+      // 1) Parallax 3D Starfield + M2 3D Orbital Crystal Dust Halo
       const starFov = Math.min(W, H) * 0.78;
       for (let i = 0; i < bgStars.length; i++) {
         const bs = bgStars[i], v = Quat.applyMat3(m, bs.dir);
@@ -576,6 +622,22 @@
         ctx.globalAlpha = 0.28 + 0.44 * Math.sin(nowMs * 0.002 + bs.tw);
         ctx.fillStyle = bs.col;
         ctx.beginPath(); ctx.arc(W * 0.5 + v[0] * sc, H * 0.5 - v[1] * sc, bs.size, 0, 6.283); ctx.fill();
+      }
+      const dustCol = feverMix ? '#fef08a' : (st.planetCoreTint || '#7dd3fc');
+      ctx.fillStyle = dustCol;
+      const tSec = nowMs * 0.001;
+      for (let i = 0; i < orbitalDust.length; i++) {
+        const d = orbitalDust[i];
+        const th = d.ang + tSec * d.speed;
+        const dx = Math.cos(th) * d.radius;
+        const dz0 = Math.sin(th) * d.radius;
+        const dy = Math.sin(th * 1.5 + d.phase) * d.tilt;
+        const wv = Quat.applyMat3(m, [dx, dy, dz0]);
+        const pr = projectPoint(wv, cam.camZ, cam.fovScale);
+        if (!pr) continue;
+        const tw = 0.24 + 0.48 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + d.phase));
+        ctx.globalAlpha = tw * (cam.b < 0.5 ? 0.85 : 0.55);
+        ctx.beginPath(); ctx.arc(pr[0], pr[1], d.size * (pr[3] / 360), 0, 6.283); ctx.fill();
       }
       ctx.globalAlpha = 1;
 
@@ -912,7 +974,7 @@
 
       ctx.restore();
 
-      // 4.5) Dive Transition Crystal Warp Portal (when crossing Outside <-> Inside!)
+      // 4.5) Dive Transition Crystal Warp Portal + M2 Radial Speedlines (when crossing Outside <-> Inside!)
       const midDive = Math.sin(cam.b * Math.PI);
       const portalAlpha = Math.max(midDive * 0.55, st.divePulse * 0.50);
       if (portalAlpha > 0.03) {
@@ -925,6 +987,16 @@
         for (let k = 0; k < 3; k++) {
           const rr = maxR * (0.28 + k * 0.24 + (1 - st.divePulse) * 0.14);
           ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 6.283); ctx.stroke();
+        }
+        ctx.lineWidth = 1.6;
+        for (let s = 0; s < 16; s++) {
+          const a = (s / 16) * 6.283 + nowMs * 0.0012;
+          const r0 = maxR * (0.36 + (s % 3) * 0.08);
+          const r1 = maxR * (0.78 + (s % 2) * 0.18);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.stroke();
         }
         ctx.restore();
       }
@@ -1011,7 +1083,8 @@
       ingestEvents: ingestEvents,
       render: render,
       setLang: function (l) { lang = l; },
-      hasWebGL: !!nebula
+      hasWebGL: !!nebula,
+      backend: nebula ? nebula.backend : 'canvas2d'
     };
   }
 
