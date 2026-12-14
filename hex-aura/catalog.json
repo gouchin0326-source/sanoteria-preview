@@ -1,12 +1,12 @@
 {
   "app": "hex-aura",
   "version": "0.1.0",
-  "totalBytes": 178802,
+  "totalBytes": 187632,
   "files": [
     {
       "path": "index.html",
-      "bytes": 9015,
-      "sha256": "61ff2569bf5a1cda55efb030016e7f7a95ab8b3f8dbe5939092a11b0c563350a"
+      "bytes": 9060,
+      "sha256": "893e01e8a00b57ed2e1110ae646432eaacc26ec7a520b42bd1f8ec8f54ca1b4f"
     },
     {
       "path": "styles.css",
@@ -15,8 +15,8 @@
     },
     {
       "path": "main.js",
-      "bytes": 31204,
-      "sha256": "eab245c6e3a64ca84ec67d152104130e14e48f4d9e002ba0486fcb1bcda8a34b"
+      "bytes": 31592,
+      "sha256": "6751caf76557ddf86fa177fa9da37adeb6812050e2be6f13e7848392499afa2b"
     },
     {
       "path": "engine/math3d.js",
@@ -39,9 +39,14 @@
       "sha256": "16ac1ee2675c1ade9cd1adfcf4ea13b0a3c21a18cf168704c1ffd35b3bd4e300"
     },
     {
+      "path": "input/input_hub.js",
+      "bytes": 6861,
+      "sha256": "0cbe94de30439c7847ab6a8ea41e7f8f6dca9698764e44c61ff35c608105885f"
+    },
+    {
       "path": "input/sensors.js",
-      "bytes": 12002,
-      "sha256": "15a8cdb5d708446b007919a688cc7496f98b2d13609c6f08d92e4b4dfd88c99f"
+      "bytes": 13538,
+      "sha256": "e569a9d4b5fbf40976a2b53c8c09ca5faaa58c7a160a2a2a349a34c040ebb210"
     }
   ]
 }

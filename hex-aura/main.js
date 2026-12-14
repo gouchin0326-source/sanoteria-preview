@@ -227,11 +227,15 @@
     banner.classList.remove('hidden');
   }
 
-  function setStatus(show, key) {
+  function setStatus(show, key, confidence) {
     const box = $('camStatus');
     const txt = I18N[lang].status[key] || '';
     if (show && txt) {
       $('camStatusText').textContent = txt;
+      const dot = box.querySelector('.cam-dot');
+      if (dot && Number.isFinite(confidence)) {
+        dot.style.background = confidence >= 0.65 ? '#34d399' : (confidence >= 0.30 ? '#fbbf24' : '#fb7185');
+      }
       box.classList.remove('hidden');
     } else {
       box.classList.add('hidden');
@@ -273,11 +277,13 @@
         game.triggerBlast(game.state.aimCellId, charged, performance.now());
       }
     },
-    onStatus: function (show, key) {
+    onStatus: function (show, key, confidence) {
       if (key === 'cam_denied' || key === 'cam_unsupported') selectInputButton('touch');
-      setStatus(show, key);
+      setStatus(show, key, confidence);
     }
   });
+  // Extension point: future offline local Face/Hand WASM providers can call HexInput.registerProvider(...)
+  window.HexInput = sensors;
 
   function selectInputButton(mode) {
     document.querySelectorAll('.input-btn').forEach(function (b) {
