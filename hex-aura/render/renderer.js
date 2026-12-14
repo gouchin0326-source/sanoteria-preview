@@ -762,6 +762,28 @@
         }
       }
 
+      // M1: Merge-Ready Shimmer Links (subtle pulsing lines showing adjacent same-color same-Lv pairs ready to fuse!)
+      if (st.screen === 'playing' && st.mergePreviewPairs && st.mergePreviewPairs.length > 0) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -(nowMs * 0.025);
+        for (let i = 0; i < st.mergePreviewPairs.length; i++) {
+          const pair = st.mergePreviewPairs[i];
+          const a = game.cells[pair[0]], bCell = game.cells[pair[1]], lv = pair[2];
+          if (!a || !bCell || a.kind !== 'gem' || bCell.kind !== 'gem') continue;
+          const va = Quat.applyMat3(m, a.n), vb = Quat.applyMat3(m, bCell.n);
+          const ra = getCellTopRadius(a, cam.b) + 0.018, rb = getCellTopRadius(bCell, cam.b) + 0.018;
+          const pa = projectPoint([va[0] * ra, va[1] * ra, va[2] * ra], cam.camZ, cam.fovScale);
+          const pb = projectPoint([vb[0] * rb, vb[1] * rb, vb[2] * rb], cam.camZ, cam.fovScale);
+          if (!pa || !pb) continue;
+          ctx.strokeStyle = lv >= 2 ? `rgba(253,224,71,${(0.42 + pulse * 0.35).toFixed(2)})` : `rgba(186,230,253,${(0.24 + pulse * 0.22).toFixed(2)})`;
+          ctx.lineWidth = lv >= 2 ? 2.1 : 1.3;
+          ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       // Draw glowing connection threads across the currently locked-on blastable cluster (instant visual clarity!)
       if (st.screen === 'playing' && st.aimCanBlast && st.aimGroup.length >= 2) {
         ctx.save();

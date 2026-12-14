@@ -379,15 +379,18 @@
     return pickedId >= 0 ? pickedId : game.state.aimCellId;
   }
 
-  // Pointer, Touch & Pinch-to-Dive controls (100% touch parity with Camera Distance Dive!)
+  // Pointer, Touch & Pinch-to-Dive controls (M1: 1:1 Direct Analog Drag + Crisp Flick Release!)
   const activePointers = new Map();
   let dragging = false, pointerMoved = 0, lastPX = 0, lastPY = 0, downTime = 0;
+  let flickVX = 0, flickVY = 0, lastMoveAt = 0;
   let pinchStartDist = 0, pinchStartDive = 0, isPinching = false;
 
   function clearPointerState() {
     activePointers.clear();
     dragging = false;
     isPinching = false;
+    flickVX = 0;
+    flickVY = 0;
     game.state.charging = false;
     game.state.chargeTime = 0;
     game.state.chargeTargetId = -1;
@@ -409,13 +412,17 @@
       pinchStartDive = game.state.diveTarget;
       isPinching = true;
       dragging = false;
+      flickVX = 0; flickVY = 0;
       game.state.charging = false;
       game.state.chargeTime = 0;
       game.state.chargeTargetId = -1;
       return;
     }
 
-    dragging = true; pointerMoved = 0; lastPX = e.clientX; lastPY = e.clientY; downTime = performance.now();
+    dragging = true; pointerMoved = 0; lastPX = e.clientX; lastPY = e.clientY;
+    downTime = performance.now(); lastMoveAt = downTime;
+    flickVX = 0; flickVY = 0;
+    game.state.velX *= 0.2; game.state.velY *= 0.2;
     const picked = renderer.pickCellAtScreen(e.clientX, e.clientY);
     game.state.charging = true; game.state.chargeTime = 0; game.state.chargeReady = false; game.state.magnetPulled = false;
     game.state.chargeTargetId = picked >= 0 ? picked : game.state.aimCellId;
@@ -439,8 +446,11 @@
     if (pointerMoved > 14) {
       game.state.charging = false; game.state.chargeTime = 0; game.state.chargeTargetId = -1;
     }
-    game.state.velX = game.state.velX * 0.45 + dx * 0.0058;
-    game.state.velY = game.state.velY * 0.45 + dy * 0.0058;
+    // 1:1 Direct Analog Drag follows finger precisely with zero lag!
+    game.applyDirectDrag(dx * 0.0062, dy * 0.0062);
+    flickVX = flickVX * 0.4 + dx * 0.0046;
+    flickVY = flickVY * 0.4 + dy * 0.0046;
+    lastMoveAt = performance.now();
   });
 
   function endPointer(e) {
@@ -448,22 +458,27 @@
     if (isPinching) {
       if (activePointers.size < 2) {
         isPinching = false;
-        // Snap cleanly to Inside or Outside after pinch release
         game.setDiveTarget(game.state.diveTarget >= 0.5 ? 1 : 0);
       }
       return;
     }
     if (!dragging) return;
     dragging = false;
-    const heldMs = performance.now() - downTime;
+    const now = performance.now();
+    const heldMs = now - downTime;
     const wasCharged = game.state.charging && game.state.chargeTime >= 0.25;
     const lockedTarget = game.state.chargeTargetId;
     game.state.charging = false; game.state.chargeTime = 0; game.state.chargeTargetId = -1;
     if (pointerMoved <= 16 && game.state.screen === 'playing') {
       const picked = lockedTarget >= 0 ? lockedTarget : renderer.pickCellAtScreen(e.clientX, e.clientY);
       const target = resolveTapTarget(picked);
-      if (target >= 0) game.triggerBlast(target, wasCharged || heldMs >= 250, performance.now());
+      if (target >= 0) game.triggerBlast(target, wasCharged || heldMs >= 250, now);
+    } else if (now - lastMoveAt < 85 && Math.hypot(flickVX, flickVY) > 0.004) {
+      // Crisp flick inertia only when finger was actively moving at release!
+      game.state.velX = flickVX;
+      game.state.velY = flickVY;
     }
+    flickVX = 0; flickVY = 0;
   }
   stageCanvas.addEventListener('pointerup', endPointer);
   stageCanvas.addEventListener('pointercancel', endPointer);

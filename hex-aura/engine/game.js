@@ -127,6 +127,7 @@
       planetRingColor: '#38bdf8',
       planetScaleIdx: 0,
       slowMoTimer: 0,
+      hitStopTimer: 0,     // M1: 48ms tactile impact freeze on Core Break / Antipode / Supernova
       colorAssist: false,  // Accessibility: crisp geometric facet symbols on Ruby/Sapphire/Topaz
       nextStarGap: 0,      // Points needed for next star rank on Result screen ("One-More-Try" hook)
       // Targeting & Charge
@@ -135,6 +136,7 @@
       aimGroup: [],
       aimCanBlast: false,
       aimPowerLv: 0,
+      mergePreviewPairs: [], // M1: [[idA, idB, lv, color], ...] adjacent mergeable pairs for puzzle readability
       guideDir: null,
       guideKind: 'core',   // 'core' | 'innerCore' | 'abyss' | 'gem'
       guideNeedDive: false,
@@ -905,6 +907,9 @@
       state.nebulaHue = (state.nebulaHue + 18) % 360;
       state.camShake = Math.min(1.0, state.camShake + (isSupernova ? 0.85 : (powerLv >= 3 || brokenCores.length ? 0.55 : 0.24)));
       state.blastZoom = Math.min(1.0, state.blastZoom + (isSupernova ? 0.95 : (antipodePair || brokenCores.length ? 0.65 : (powerLv >= 3 ? 0.45 : 0.16))));
+      if (isSupernova || antipodePair || brokenCores.length > 0) {
+        state.hitStopTimer = Math.max(state.hitStopTimer, isSupernova ? 0.052 : 0.042);
+      }
       state.screenFlash = Math.max(state.screenFlash, isSupernova ? 0.72 : (powerLv >= 3 ? 0.42 : 0.16));
       state.flashRgb = isSupernova || brokenCores.length ? [255, 238, 150] : colObj.rgb255;
       state.blastLightPos = cent;
@@ -984,9 +989,64 @@
       refreshBoardMetrics();
     }
 
+    // M1: 1:1 Direct Analog Drag (zero lag / zero overshoot while finger holds sphere!)
+    function applyDirectDrag(dxRad, dyRad) {
+      if (state.screen !== 'playing' || !Number.isFinite(dxRad) || !Number.isFinite(dyRad)) return;
+      const cx = Math.max(-0.45, Math.min(0.45, dxRad));
+      const cy = Math.max(-0.45, Math.min(0.45, dyRad));
+      const mag = Math.hypot(cx, cy);
+      if (mag < 0.0001) return;
+      const sign = state.insideBlend > 0.5 ? -1 : 1;
+      const qYaw = Quat.fromAxisAngle(0, 1, 0, cx * sign);
+      const qPitch = Quat.fromAxisAngle(1, 0, 0, cy * sign);
+      const nextQ = Quat.norm(Quat.mul(qPitch, Quat.mul(qYaw, state.q)));
+      state.q = (Number.isFinite(nextQ[0]) && Number.isFinite(nextQ[3])) ? nextQ : Quat.identity();
+      // Suppress residual inertia while finger directly controls the sphere
+      state.velX = 0;
+      state.velY = 0;
+      state.rollAccum += mag;
+      if (state.rollAccum >= 0.095) {
+        state.rollAccum = 0;
+        const dir = [-cx, cy, 0];
+        if (Math.hypot(dir[0], dir[1]) > 0.001) stepOrbitRoll(dir);
+      }
+    }
+
+    function computeMergePreviews() {
+      if (state.screen !== 'playing') { state.mergePreviewPairs = []; return; }
+      const m = Quat.toMat3(state.q);
+      const pairs = [];
+      for (let i = 0; i < cells.length && pairs.length < 10; i++) {
+        const a = cells[i];
+        if (a.kind !== 'gem' || a.lv >= 4) continue;
+        const va = Quat.applyMat3(m, a.n);
+        if ((state.insideBlend < 0.5 ? va[2] : -va[2]) < 0.25) continue;
+        for (let j = 0; j < a.adj.length; j++) {
+          const nbId = a.adj[j];
+          if (nbId <= a.id) continue;
+          const b = cells[nbId];
+          if (b.kind === 'gem' && b.color === a.color && b.lv === a.lv) {
+            pairs.push([a.id, b.id, a.lv, a.color]);
+            if (pairs.length >= 10) break;
+          }
+        }
+      }
+      // Prioritize higher-level merge opportunities (Lv3->★4, Lv2->Lv3)
+      pairs.sort(function (p1, p2) { return p2[2] - p1[2]; });
+      state.mergePreviewPairs = pairs.slice(0, 6);
+    }
+
     function step(dt, nowMs) {
       if (!Number.isFinite(dt) || dt <= 0) return;
       const safeDt = Math.min(0.1, dt);
+
+      // M1: 48ms Tactile Hit-Stop Freeze (suspends motion briefly for unmistakable impact weight!)
+      if (state.hitStopTimer > 0) {
+        state.hitStopTimer = Math.max(0, state.hitStopTimer - safeDt);
+        state.displayScore += (state.score - state.displayScore) * Math.min(1, safeDt * 14);
+        return;
+      }
+
       const effDt = state.slowMoTimer > 0 ? safeDt * 0.35 : safeDt;
       if (state.slowMoTimer > 0) state.slowMoTimer = Math.max(0, state.slowMoTimer - safeDt);
 
@@ -1027,7 +1087,7 @@
         }
       }
 
-      const damp = state.screen === 'title' ? 1.0 : Math.pow(0.055, dt);
+      const damp = state.screen === 'title' ? 1.0 : Math.pow(0.055, safeDt);
       state.velX *= damp;
       state.velY *= damp;
       if (state.screen === 'title') {
@@ -1073,11 +1133,11 @@
       // Cell visual animations (including smooth spherical slide interpolation!)
       for (let i = 0; i < cells.length; i++) {
         const c = cells[i];
-        if (c.flash > 0) c.flash = Math.max(0, c.flash - dt * 2.6);
-        if (c.magnetGlow > 0) c.magnetGlow = Math.max(0, c.magnetGlow - dt * 2.2);
-        if (c.popAnim < 1) c.popAnim = Math.min(1, c.popAnim + dt * 4.5);
+        if (c.flash > 0) c.flash = Math.max(0, c.flash - safeDt * 2.6);
+        if (c.magnetGlow > 0) c.magnetGlow = Math.max(0, c.magnetGlow - safeDt * 2.2);
+        if (c.popAnim < 1) c.popAnim = Math.min(1, c.popAnim + safeDt * 4.5);
         if (c.slideT < 1) {
-          c.slideT = Math.min(1, c.slideT + dt * 7.5);
+          c.slideT = Math.min(1, c.slideT + safeDt * 7.5);
           if (c.slideT >= 1) c.slideFrom = null;
         }
       }
@@ -1094,16 +1154,17 @@
         state.aimCanBlast = false;
         state.aimPowerLv = 0;
       }
+      computeMergePreviews();
       const aimSet = new Set(state.aimGroup);
       for (let i = 0; i < cells.length; i++) {
         const c = cells[i];
-        c.lift += ((aimSet.has(c.id) ? 1 : 0) - c.lift) * Math.min(1, dt * 14);
+        c.lift += ((aimSet.has(c.id) ? 1 : 0) - c.lift) * Math.min(1, safeDt * 14);
       }
 
       // Hold Charge -> Fingertip Super Magnet Pull at 0.26s!
       if (state.charging && state.screen === 'playing') {
         const prevT = state.chargeTime;
-        state.chargeTime += dt;
+        state.chargeTime += safeDt;
         if (prevT < 0.11 && state.chargeTime >= 0.11) emit({ type: 'chargeTick', p: 0.4 });
         if (!state.chargeReady && state.chargeTime >= 0.26) {
           state.chargeReady = true;
@@ -1151,6 +1212,7 @@
       startSession: startSession,
       setDiveTarget: setDiveTarget,
       toggleDive: toggleDive,
+      applyDirectDrag: applyDirectDrag,
       stepOrbitRoll: stepOrbitRoll,
       performMagnetPull: performMagnetPull,
       getBlastPreview: getBlastPreview,

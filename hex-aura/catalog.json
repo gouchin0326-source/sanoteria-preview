@@ -1,7 +1,7 @@
 {
   "app": "hex-aura",
   "version": "0.1.0",
-  "totalBytes": 173584,
+  "totalBytes": 178802,
   "files": [
     {
       "path": "index.html",
@@ -15,8 +15,8 @@
     },
     {
       "path": "main.js",
-      "bytes": 30656,
-      "sha256": "0891f376d94d9cb60dcaa171cf16b789aef46fff666842a968064565f9500876"
+      "bytes": 31204,
+      "sha256": "eab245c6e3a64ca84ec67d152104130e14e48f4d9e002ba0486fcb1bcda8a34b"
     },
     {
       "path": "engine/math3d.js",
@@ -25,18 +25,18 @@
     },
     {
       "path": "engine/game.js",
-      "bytes": 48632,
-      "sha256": "c7af6cf3a28f3adad7d2f8dd55ffbe8ca98227804f697ddb97713a1ddbb55f47"
+      "bytes": 51524,
+      "sha256": "39d1d5df3c2905662731a181fef8be52aadce4711a8bc5d14483f634b1dd4aaf"
     },
     {
       "path": "render/renderer.js",
-      "bytes": 48542,
-      "sha256": "c26ca6061d3b8d7a32efd2c1d48444e336ae70caf8d6b1fea7ea7f3a94da5681"
+      "bytes": 49908,
+      "sha256": "61bce787a24ca38cdab00fdbef302b9a26fb4f09be02b5483135311009416635"
     },
     {
       "path": "audio/synth.js",
-      "bytes": 7319,
-      "sha256": "bf3c5e6e2c227d31557b1dd98c725fdc5940f91b970ab8387a9002fa5c16e098"
+      "bytes": 7731,
+      "sha256": "16ac1ee2675c1ade9cd1adfcf4ea13b0a3c21a18cf168704c1ffd35b3bd4e300"
     },
     {
       "path": "input/sensors.js",

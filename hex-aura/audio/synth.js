@@ -108,6 +108,16 @@
       tone(f, isSupernova ? 0.44 : 0.32, i % 2 === 0 ? 'triangle' : 'sine', Math.min(0.11, 0.055 + powerLv * 0.012), f * 1.012, i * 0.026);
     });
 
+    // M1: Combo Overdrive Harmonic Shimmer (combo >= 4 adds luminous fifth; >= 8 adds MAX Overdrive octave bell!)
+    if (combo >= 4) {
+      const topNote = notes[notes.length - 1];
+      tone(topNote * 1.5, 0.36, 'sine', 0.048, topNote * 1.51, 0.055);
+    }
+    if (combo >= 8) {
+      const topNote = notes[notes.length - 1];
+      tone(topNote * 2.0, 0.48, 'triangle', 0.055, topNote * 2.02, 0.085);
+    }
+
     // Supernova / Planet Slash laser sweep
     if (isSupernova) {
       const beam = c.createOscillator();
