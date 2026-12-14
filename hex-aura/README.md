@@ -14,7 +14,8 @@
 | `render/renderer.js` | WebGL2 優先（WebGL1/Canvas2D 自動フォールバック）二重オーロラ・ダイブワープ・爆発ブルームシェーダー＋3D軌道星屑＋3D押し出し結晶描画（60fps 動的品質調整） |
 | `audio/synth.js` | Web Audio API 合成音（8惑星別4スケール・ダイブワープ・シールド反射・極軸共鳴・外部音源ゼロ・裏回し時即停止） |
 | `input/input_hub.js` | 差し替え可能なオフライン入力ハブ（標準 `InputFrame` 契約・`registerProvider` 拡張口・適応平滑化・NaN 防火壁・異常時自動フォールバック） |
-| `input/sensors.js` | `InputHub` 上の組込プロバイダ（96×72 メモリ完結・フレーム差分モーション重み付け・暗所露光補正・信頼度出力・HB/手/顔/傾き） |
+| `input/vision_core.js` | 純メモリ 96×72 ローカル視覚核（YCbCr＋正規化 RGB 二重判定・暗所/逆光/電球色の適応露光補正・顔/手同時分離・`reset()` 即時ゼロ消去） |
+| `input/sensors.js` | `InputHub`＋`VisionCore` 上の組込プロバイダ（HB 顔回転＋距離ダイブ＋副手パー同時対応・手・顔・傾き・信頼度出力） |
 | `main.js` | UI・1:1ダイレクト回転＋離脱フリック・ピンチ／ホイールダイブ・カメラ事前同意・信頼度ドット・ライフサイクル即停止 |
 | `build_catalog.cjs` / `catalog.json` | ランタイム全ファイルの SHA-256 目録（Android ビルド時に照合） |
 

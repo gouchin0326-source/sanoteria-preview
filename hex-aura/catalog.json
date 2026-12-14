@@ -1,12 +1,12 @@
 {
   "app": "hex-aura",
   "version": "0.1.0",
-  "totalBytes": 194666,
+  "totalBytes": 200344,
   "files": [
     {
       "path": "index.html",
-      "bytes": 9103,
-      "sha256": "a383f2db62e8f7a60b6d62b7476f43158954b11184e337a3514a6647d72f8d18"
+      "bytes": 9150,
+      "sha256": "b6b86f38f16fb063b63f8a7211dee4e2545a75fb4529cd0d0d8cf4c06b1dc9c6"
     },
     {
       "path": "styles.css",
@@ -49,9 +49,14 @@
       "sha256": "0cbe94de30439c7847ab6a8ea41e7f8f6dca9698764e44c61ff35c608105885f"
     },
     {
+      "path": "input/vision_core.js",
+      "bytes": 9168,
+      "sha256": "991cb3fc688b6f0fbeeb70a5e03cdb422ecf91a9a6af11c4ece65dcf270677e4"
+    },
+    {
       "path": "input/sensors.js",
-      "bytes": 13538,
-      "sha256": "e569a9d4b5fbf40976a2b53c8c09ca5faaa58c7a160a2a2a349a34c040ebb210"
+      "bytes": 10001,
+      "sha256": "c19b5bcf86f41e4aa94841e39478d7d5b67ef0f354b5507f951618c7c44611cb"
     }
   ]
 }

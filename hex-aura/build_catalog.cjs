@@ -17,6 +17,7 @@ const RUNTIME_FILES = [
   'render/renderer.js',
   'audio/synth.js',
   'input/input_hub.js',
+  'input/vision_core.js',
   'input/sensors.js'
 ];
 
