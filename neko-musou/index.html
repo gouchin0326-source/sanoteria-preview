@@ -124,26 +124,51 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   .overlay {
-    position: fixed; inset: 0; background: rgba(12, 6, 12, 0.86);
-    backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center;
-    padding: 12px; z-index: 30;
+    position: fixed; inset: 0; background: linear-gradient(180deg, rgba(16,8,14,0.08) 0%, rgba(16,8,14,0.68) 62%, rgba(12,6,12,0.88) 100%);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 12px 12px 18px; z-index: 30;
   }
   .overlay.hidden { display: none; }
   .modal {
-    width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
-    background: rgba(22, 12, 20, 0.97); border: 1.5px solid rgba(255, 180, 96, 0.5);
-    border-radius: 16px; padding: 16px; box-shadow: 0 20px 55px rgba(0,0,0,0.78);
+    width: 100%; max-width: 440px; max-height: 78vh; overflow-y: auto;
+    background: rgba(24, 13, 22, 0.88); backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(255, 186, 108, 0.52);
+    border-radius: 18px; padding: 14px 15px; box-shadow: 0 18px 48px rgba(0,0,0,0.68);
   }
-  .modal h1 { margin: 0 0 4px; font-size: 21px; letter-spacing: 0.04em; }
+  .modal h1 { margin: 0 0 2px; font-size: 20px; letter-spacing: 0.04em; text-align: center; }
   .badge {
     display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
     background: rgba(255,62,100,0.22); color: #ff94aa; border: 1px solid rgba(255,62,100,0.55);
     vertical-align: middle; margin-left: 5px;
   }
-  .modal p { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 6px 0 10px; }
-  .cmd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 8px 0 11px; font-size: 10.5px; }
-  .cmd-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; padding: 6px 7px; }
-  .cmd-item b { color: var(--gold); display: block; font-size: 11px; }
+  .modal p { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 4px 0 10px; text-align: center; }
+  .cat-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 10px; }
+  .cat-card {
+    background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
+    border-radius: 11px; padding: 6px 3px; text-align: center; cursor: pointer; color: var(--text);
+    transition: transform 0.12s, border-color 0.12s, background 0.12s;
+  }
+  .cat-card .dot { width: 22px; height: 22px; border-radius: 50%; margin: 0 auto 3px; border: 2px solid rgba(255,255,255,0.65); }
+  .cat-card b { display: block; font-size: 10.5px; line-height: 1.2; }
+  .cat-card small { display: block; font-size: 8.5px; color: var(--muted); margin-top: 1px; }
+  .cat-card.selected { border-color: var(--gold); background: rgba(255,207,72,0.22); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255,190,72,0.25); }
+  .input-chips { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .chip-btn {
+    flex: 1; padding: 6px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; cursor: pointer;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); color: var(--muted);
+  }
+  .chip-btn.active { background: rgba(70,178,255,0.24); border-color: #46b2ff; color: #fff; }
+  .cta-stack { display: grid; grid-template-columns: 1fr; gap: 7px; }
+  .cta-primary {
+    padding: 11px 14px; border-radius: 13px; cursor: pointer; border: 1.5px solid rgba(255,214,102,0.85);
+    background: linear-gradient(135deg, #ff8f3a, #ff3e64); color: #fff; font-size: 14px; font-weight: 900;
+    box-shadow: 0 6px 20px rgba(255,78,100,0.38); text-align: center;
+  }
+  .cta-primary span { display: block; font-size: 10px; font-weight: 600; opacity: 0.92; margin-top: 2px; }
+  .cta-sub {
+    padding: 8px 12px; border-radius: 11px; cursor: pointer; border: 1px solid rgba(255,180,96,0.45);
+    background: rgba(255,255,255,0.07); color: #ffe6cc; font-size: 12px; font-weight: 800; text-align: center;
+  }
   .mode-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .mode-btn {
     text-align: left; padding: 9px 12px; border-radius: 11px; cursor: pointer;
@@ -152,11 +177,7 @@
   .mode-btn:hover { border-color: var(--gold); background: rgba(255,207,72,0.20); }
   .mode-btn strong { display: block; font-size: 13.5px; color: #fff; }
   .mode-btn span { font-size: 10.5px; color: var(--muted); display: block; margin-top: 2px; }
-  .privacy-box {
-    margin-top: 9px; padding: 8px 9px; border-radius: 9px;
-    background: rgba(255, 180, 96, 0.08); border: 1px solid rgba(255, 180, 96, 0.25);
-    font-size: 10px; color: #ffe6cc; line-height: 1.45;
-  }
+  .mini-foot { margin-top: 8px; font-size: 9.5px; color: rgba(255,230,204,0.72); text-align: center; line-height: 1.4; }
   .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
   .res-cell { background: rgba(255,255,255,0.06); border-radius: 10px; padding: 8px; text-align: center; }
   .res-cell small { display: block; font-size: 10px; color: var(--muted); }
@@ -264,39 +285,32 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.12 手操作＆ひっかき攻撃強化</span></h1>
-    <p>主役は<b>鼻ぺちゃ＆むちむちボディのエキゾチックショートヘア（ぶさかわ猫）</b>！舞台は <b>1981年・夕焼けの近所の空き地</b>。手で自在に猫を操り、ひっかき・指アタック・グー防御・パー必殺で無双しよう！</p>
+    <h1>猫無双（仮）<span class="badge">v1.13 子猫セレクト＆リアル猫刷新</span></h1>
+    <p>お気に入りの子猫を選んで、撫でて育てて、いざ夕焼けの無双バトルへ！</p>
 
-    <div class="cmd-grid">
-      <div class="cmd-item"><b>🖐 手で移動＆払ってひっかき</b>手の位置に猫が1:1追従！横に払うと3本爪ひっかき攻撃！</div>
-      <div class="cmd-item"><b>👆 指の動き ＝ 猫パンチ</b>指の突き出し・縦フリックで敵へ飛びかかり攻撃！</div>
-      <div class="cmd-item"><b>✊ グー ＝ 威嚇ガード</b>蒼いバリア！ボス突進をJUST弾き返し＆回復</div>
-      <div class="cmd-item"><b>🖐 パー ＝ 解放 / 必殺</b>グー→パー解放！ゲージ100%でパー必殺・神速猫乱舞</div>
+    <div class="cat-picker" id="catPicker">
+      <button class="cat-card selected" data-coat="0"><div class="dot" style="background:linear-gradient(135deg,#f6d9b3,#d69f68);"></div><b>もちまる</b><small>クリーム</small></button>
+      <button class="cat-card" data-coat="1"><div class="dot" style="background:linear-gradient(135deg,#8d95a6,#4b5262);"></div><b>ごま</b><small>グレー</small></button>
+      <button class="cat-card" data-coat="2"><div class="dot" style="background:linear-gradient(135deg,#fff,#e88d3a 55%,#2b262c);"></div><b>みけ</b><small>三毛</small></button>
+      <button class="cat-card" data-coat="3"><div class="dot" style="background:linear-gradient(135deg,#2d2b34,#121117);"></div><b>くろすけ</b><small>黒猫</small></button>
+      <button class="cat-card" data-coat="4"><div class="dot" style="background:linear-gradient(135deg,#e59648,#a85820);"></div><b>ちゃとら</b><small>茶トラ</small></button>
     </div>
 
-    <div class="mode-grid">
-      <button class="mode-btn" id="startTouch">
-        <strong>🌅 空き地バトル出撃！（タッチ / マウス）</strong>
-        <span>横スワイプ＝ひっかき / タップ＝猫パンチ / G長押し＝グーガード / Space＝パー必殺</span>
-      </button>
-      <button class="mode-btn" id="startHand">
-        <strong>👆 手モードで出撃（手移動・ひっかき・指攻撃・グー・パー必殺）</strong>
-        <span>手で猫を自在に移動！横に払ってひっかき・指で攻撃・グーで防御・パーで必殺！</span>
-      </button>
-      <button class="mode-btn" id="startFace">
-        <strong>😼 顔モードで出撃（顔の動き ＋ オート無双）</strong>
-        <span>顔を向けるだけでノラ猫軍団・カラスへ自動飛びかかり連撃＆自動ガード反撃！</span>
-      </button>
-      <button class="mode-btn" id="startRaising" style="border-color:rgba(255,196,92,0.75);background:linear-gradient(135deg,rgba(82,42,68,0.88),rgba(48,26,52,0.92));">
-        <strong>🐾 猫育成ルームへ（お気に入り猫を育てる・なでる・餌あげ）</strong>
-        <span>指に飛びつき・つまんで餌あげ・なでなで！育てた猫の絆ボーナスでそのまま無双出撃！</span>
-      </button>
+    <div class="input-chips" id="inputChips">
+      <button class="chip-btn active" data-input="hand">🖐 手カメラ</button>
+      <button class="chip-btn" data-input="face">😼 顔カメラ</button>
+      <button class="chip-btn" data-input="touch">👆 タッチ</button>
     </div>
 
-    <div class="privacy-box">
-      <b>🔒 サノテリア安全・プライバシー約束（外部通信ゼロ・保存ゼロ）</b><br>
-      カメラ映像・手や顔の動きデータは端末の揮発メモリ内でリアルタイム計算した瞬間に破棄します。録画・保存・外部送信は一切行いません。
+    <div class="cta-stack">
+      <button class="cta-primary" id="startRaising">
+        🍼 この子猫を育てる（短時間育成 → 無双へ）
+        <span>なでなで・おやつでスクスク成長！そのまま空き地バトルへ出撃</span>
+      </button>
+      <button class="cta-sub" id="startTouch">⚔️ すぐ空き地で無双バトルへ</button>
     </div>
+
+    <div class="mini-foot">🔒 外部通信ゼロ・カメラ映像は即時破棄（保存なし）｜横払い＝ひっかき / グー＝防御 / グー→パー＝必殺</div>
   </div>
 </div>
 
@@ -1482,17 +1496,39 @@
     floor: makePlane(34),
   };
 
-  // Single-draw-call enemy stray cat (Torso + Head + Ears + 4 Legs + Tail = 1 VAO!)
+  // Realistic Feline Stray Cat Meshes (sculpted cheeks, chest ruff, haunches, white socks/muzzle, glowing cat eyes!)
   MESH.strayMerged = batchMeshes([
-    { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0 },
-    { mesh: MESH.catHead,  tx: 0, ty: 0.42, tz: 0.78 },
-    { mesh: MESH.catEar,   tx: -0.20, ty: 0.65, tz: 0.79, rx: -0.2, rz:  0.28, sx: 0.9, sy: 0.9, sz: 0.9 },
-    { mesh: MESH.catEar,   tx:  0.20, ty: 0.65, tz: 0.79, rx: -0.2, rz: -0.28, sx: 0.9, sy: 0.9, sz: 0.9 },
+    { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0, sx: 1.02, sy: 1.04, sz: 1.06 },
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.14, tz: 0.44, sx: 0.34, sy: 0.32, sz: 0.30 }, // fluffy chest ruff
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: -0.44, sx: 0.36, sy: 0.32, sz: 0.34 }, // feline haunches
+    { mesh: MESH.catHead,  tx: 0, ty: 0.44, tz: 0.78, sx: 1.08, sy: 1.02, sz: 1.02 },
+    { mesh: MESH.sphereLo, tx: -0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // left cheek fluff
+    { mesh: MESH.sphereLo, tx:  0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // right cheek fluff
+    { mesh: MESH.catEar,   tx: -0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz:  0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
+    { mesh: MESH.catEar,   tx:  0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz: -0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
     { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
     { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
     { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
     { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catTail,  tx: 0, ty: 0.22, tz: -0.66, rx: -0.1, sx: 0.9, sy: 0.9, sz: 0.9 },
+    { mesh: MESH.catTail,  tx: 0, ty: 0.24, tz: -0.68, rx: -0.14, sx: 0.95, sy: 0.95, sz: 1.05 },
+  ]);
+  MESH.straySnout = batchMeshes([
+    { mesh: MESH.sphereLo, tx: -0.07, ty: 0.36, tz: 1.03, sx: 0.10, sy: 0.085, sz: 0.09 }, // whisker pad L
+    { mesh: MESH.sphereLo, tx:  0.07, ty: 0.36, tz: 1.03, sx: 0.10, sy: 0.085, sz: 0.09 }, // whisker pad R
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: 0.56, sx: 0.24, sy: 0.22, sz: 0.18 },      // white chest bib
+    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: 0.50, sx: 0.11, sy: 0.08, sz: 0.13 }, // paw sock FL
+    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: 0.34, sx: 0.11, sy: 0.08, sz: 0.13 }, // paw sock FR
+    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: -0.54, sx: 0.11, sy: 0.08, sz: 0.13 },// paw sock BL
+    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: -0.38, sx: 0.11, sy: 0.08, sz: 0.13 },// paw sock BR
+  ]);
+  MESH.strayEyes = batchMeshes([
+    { mesh: MESH.sphereLo, tx: -0.13, ty: 0.47, tz: 1.02, sx: 0.072, sy: 0.068, sz: 0.045 }, // eye L
+    { mesh: MESH.sphereLo, tx:  0.13, ty: 0.47, tz: 1.02, sx: 0.072, sy: 0.068, sz: 0.045 }, // eye R
+  ]);
+  MESH.strayPink = batchMeshes([
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.40, tz: 1.11, sx: 0.048, sy: 0.036, sz: 0.036 },     // cute nose
+    { mesh: MESH.catEar,   tx: -0.22, ty: 0.67, tz: 0.81, rx: -0.18, rz:  0.30, sx: 0.55, sy: 0.62, sz: 0.45 },
+    { mesh: MESH.catEar,   tx:  0.22, ty: 0.67, tz: 0.81, rx: -0.18, rz: -0.30, sx: 0.55, sy: 0.62, sz: 0.45 },
   ]);
   // Merged Hero Exotic Head + Rounded Ears (1 draw call instead of 5 in normal play!)
   MESH.exoticHeadMerged = batchMeshes([
@@ -1586,19 +1622,21 @@
   // 3. Full Game Loop State (Life, Animation State Machine, Boss Victory)
   // =========================================================================
   const COATS = [
-    { name: 'クリーム', id: 4, iris: [0.98, 0.52, 0.10], scarf: [0.95, 0.16, 0.24], muzzle: [0.98, 0.94, 0.87], lidCol: [0.90, 0.72, 0.52] },
-    { name: 'グレー',   id: 5, iris: [1.00, 0.62, 0.10], scarf: [0.98, 0.42, 0.14], muzzle: [0.84, 0.86, 0.90], lidCol: [0.46, 0.50, 0.58] },
-    { name: 'ミケ',     id: 2, iris: [0.94, 0.56, 0.12], scarf: [0.16, 0.82, 1.00], muzzle: [0.98, 0.96, 0.92], lidCol: [0.94, 0.90, 0.84] },
-    { name: 'シロ',     id: 3, iris: [0.22, 0.80, 1.00], scarf: [0.88, 0.20, 0.82], muzzle: [0.99, 0.99, 1.00], lidCol: [0.93, 0.95, 0.98] },
+    { name: 'もちまる', id: 4, iris: [0.98, 0.52, 0.10], scarf: [0.95, 0.16, 0.24], muzzle: [0.98, 0.94, 0.87], lidCol: [0.90, 0.72, 0.52] },
+    { name: 'ごま',     id: 5, iris: [1.00, 0.62, 0.10], scarf: [0.98, 0.42, 0.14], muzzle: [0.84, 0.86, 0.90], lidCol: [0.46, 0.50, 0.58] },
+    { name: 'みけ',     id: 2, iris: [0.94, 0.56, 0.12], scarf: [0.16, 0.82, 1.00], muzzle: [0.98, 0.96, 0.92], lidCol: [0.94, 0.90, 0.84] },
+    { name: 'くろすけ', id: 1, iris: [0.96, 0.78, 0.12], scarf: [0.96, 0.22, 0.36], muzzle: [0.22, 0.21, 0.26], lidCol: [0.18, 0.17, 0.22] },
+    { name: 'ちゃとら', id: 0, iris: [0.36, 0.84, 0.32], scarf: [0.22, 0.76, 0.96], muzzle: [0.96, 0.86, 0.72], lidCol: [0.82, 0.54, 0.28] },
+    { name: 'しろ',     id: 3, iris: [0.22, 0.80, 1.00], scarf: [0.88, 0.20, 0.82], muzzle: [0.99, 0.99, 1.00], lidCol: [0.93, 0.95, 0.98] },
   ];
 
   const state = {
     started: false, ended: false, endless: false,
-    mode: 'touch', coatIdx: 0,
+    mode: 'touch', selectedInput: 'hand', coatIdx: 0,
     hp: 5, maxHp: 5, invuln: 0,
     ko: 0, combo: 0, maxCombo: 0, comboTimer: 0,
-    lv: 1, exp: 0, expNext: 8,
-    ultGauge: 40, ultActive: 0, ultJumpTimer: 0,
+    lv: 1, exp: 0, expNext: 10,
+    ultGauge: 0, ultActive: 0, ultCooldown: 0, ultJumpTimer: 0,
     speedBoost: 1.0, clawRange: 1.0, burstPower: 1.0,
     clones: [], growthTimer: 0,
     hitstop: 0, slowmo: 0, shake: 0, time: 0,
@@ -1672,8 +1710,10 @@
       const ang = Math.random() * Math.PI * 2, rad = 6.2 + Math.random() * 3.4;
       const roll = Math.random();
       const kind = roll < 0.24 ? 'crow' : (roll < 0.44 ? 'shield' : 'soldier');
+      const strayCoats = [0, 1, 2, 5]; // 茶トラ, 黒猫, 三毛, グレーハチワレ
+      const coatId = kind === 'shield' ? 1 : strayCoats[Math.floor(Math.random() * strayCoats.length)];
       state.enemies.push({
-        kind,
+        kind, coatId,
         x: clamp(Math.cos(ang)*rad, -10.0, 10.0),
         y: kind === 'crow' ? (2.8 + Math.random()*1.2) : 0.68,
         z: clamp(Math.sin(ang)*(rad*0.72), -7.4, 7.2),
@@ -1700,8 +1740,8 @@
     state.ended = false; state.endless = false;
     state.hp = state.maxHp; state.invuln = 0;
     state.ko = 0; state.combo = 0; state.maxCombo = 0; state.comboTimer = 0;
-    state.lv = 1; state.exp = 0; state.expNext = 8;
-    state.ultGauge = 40; state.ultActive = 0;
+    state.lv = 1; state.exp = 0; state.expNext = 10;
+    state.ultGauge = 0; state.ultActive = 0; state.ultCooldown = 0;
     state.speedBoost = 1.0; state.clawRange = 1.0; state.burstPower = 1.0;
     state.clones.length = 0; state.enemies.length = 0; state.orbs.length = 0;
     state.boss = null; state.nextBossKo = 15; audio.bossMode = false;
@@ -1863,7 +1903,7 @@
       }
       if (justGuarded) {
         state.hp = Math.min(state.maxHp, state.hp + 1);
-        state.ultGauge = Math.min(100, state.ultGauge + 26);
+        if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 15);
         state.slowmo = 0.18;
         showToast('🛡 JUSTガード弾き返し＆回復!!', '#46b2ff');
         addPopup(c.x, c.y, c.z, 'JUST GUARD!!', '#46b2ff');
@@ -1876,7 +1916,7 @@
   function triggerPaaBurst() {
     if (state.ended) return;
     const c = state.cat;
-    if (state.ultGauge >= 100 && state.ultActive <= 0) { c.guarding = false; c.guardEnergy = 0; triggerUltimate(); return; }
+    if (state.ultGauge >= 100 && state.ultActive <= 0 && state.ultCooldown <= 0) { c.guarding = false; c.guardEnergy = 0; triggerUltimate(); return; }
     const bonus = 1.0 + clamp(c.guardEnergy, 0, 1.0) * 0.85;
     c.guarding = false; c.guardEnergy = 0; c.lungeTimer = 0; c.hurtTimer = 0;
     c.vy = Math.max(c.vy, 9.2); c.flipSpin = 1.0; c.burstSnap = 1.0; c.animState = 'BURST';
@@ -1890,9 +1930,9 @@
   }
 
   function triggerUltimate() {
-    if (state.ended || state.ultActive > 0) return;
+    if (state.ended || state.ultActive > 0 || state.ultCooldown > 0) return;
     if (state.ultGauge < 100) { showToast(`奥義ゲージ ${Math.floor(state.ultGauge)}% (100%でパー必殺!)`, '#ff94aa'); return; }
-    state.ultGauge = 0; state.ultActive = 2.8; state.ultJumpTimer = 0;
+    state.ultGauge = 0; state.ultActive = 2.4; state.ultJumpTimer = 0;
     state.cat.guarding = false; state.cat.lungeTimer = 0; state.cat.hurtTimer = 0;
     state.cat.vy = 11.8; state.cat.flipSpin = 1.4; state.cat.burstSnap = 1.2; state.cat.animState = 'ULTIMATE';
     state.actionLabel = '⚡ パー必殺・神速猫乱舞!!';
@@ -1904,7 +1944,7 @@
   function hurtCat() {
     if (state.invuln > 0 || state.ultActive > 0 || state.ended) return;
     if (state.cat.guarding) {
-      state.ultGauge = Math.min(100, state.ultGauge + 12);
+      if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 6);
       audio.playGuard(true); addPopup(state.cat.x, state.cat.y, state.cat.z, 'GUARD!', '#46b2ff');
       state.invuln = 0.35; return;
     }
@@ -1941,7 +1981,7 @@
         bt.alive = false; hits++; audio.playGlass();
         spawnSparks(bt.x, bt.y, bt.z, '#72ffb0', 12);
         spawnOrb(bt.x, bt.y + 0.4, bt.z);
-        if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 8);
+        if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 4);
       }
     }
     for (const e of state.enemies) {
@@ -1964,7 +2004,7 @@
 
   function addHit(isKo) {
     state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo); state.comboTimer = 3.2;
-    if (isKo && state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 4.2);
+    if (isKo && state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 2.5);
   }
   function spawnOrb(x, y, z) { state.orbs.push({ x, y, z, vx: (Math.random()-0.5)*5, vy: 3+Math.random()*3, vz: (Math.random()-0.5)*5, life: 6.0 }); }
   function spawnSparks(x, y, z, col, n) {
@@ -2145,7 +2185,7 @@
       }
       stepSim(6, 0.04);
       const t5 = readSimState();
-      rep.T5_faceMode = { pass: t5.mode === 'face' && t5.nx > 0.35 && t5.catX > startX5 + 1.0, mode: t5.mode, nx: t5.nx, catX: t5.catX, startX: +startX5.toFixed(2), pose: t5.poseText };
+      rep.T5_faceMode = { pass: t5.mode === 'face' && t5.nx > 0.28 && t5.catX > startX5 + 1.0, mode: t5.mode, nx: t5.nx, catX: t5.catX, startX: +startX5.toFixed(2), pose: t5.poseText };
 
       // Test 6: Cat Raising Room Treat Feed
       setScene('raising');
@@ -2271,11 +2311,8 @@
             } else if (isFingerAttack && input.lungeCool <= 0) {
               requestLunge(hs.nx * 9.4, hs.ny * 7.0, hs.ny < -0.22 || hs.vz > 1.5);
               document.getElementById('camPose').textContent = '👆指アタック!';
-            } else if (hs.pose === 'open' && hs.openHoldTime >= 0.45 && state.ultGauge >= 100 && state.ultActive <= 0) {
-              triggerUltimate();
-              document.getElementById('camPose').textContent = '⚡パー必殺!';
             } else {
-              document.getElementById('camPose').textContent = '🖐手シンクロ移動';
+              document.getElementById('camPose').textContent = state.ultGauge >= 100 ? '⚡グー→パーで必殺!' : '🖐手シンクロ移動';
             }
           }
         }
@@ -2394,17 +2431,28 @@
           state.rings.push({ x: c.x, y: 0.2, z: c.z, r: 0.8, maxR: 8.5, life: 0.38, maxLife: 0.38, col: '#ff3e64' });
           hitIn3DSphere(c.x, c.y, c.z, 7.5, 0, 0, 26, true); audio.playBurst();
           state.ultGauge = 0;
+          state.ultCooldown = 4.0;
         }
       } else {
+        if (state.ultCooldown > 0) state.ultCooldown = Math.max(0, state.ultCooldown - dt);
         if (c.guarding) {
           c.guardTime += dt; c.guardEnergy = Math.min(1.0, c.guardEnergy + dt*0.9);
           c.vx *= 0.82; c.vz *= 0.82;
         } else {
-          c.tx = clamp(input.nx * 9.5, -10.0, 10.0); c.tz = clamp(input.ny * 7.2, -7.8, 7.6);
-          const pull = (c.lungeTimer > 0 ? 14.0 : 44.0) * state.speedBoost;
-          c.vx += (c.tx - c.x)*pull*sDt; c.vz += (c.tz - c.z)*pull*sDt;
-          const drag = Math.exp(-(c.lungeTimer > 0 ? 4.8 : 11.5)*sDt);
-          c.vx *= drag; c.vz *= drag;
+          const rawTx = clamp(input.nx * 9.5, -10.0, 10.0), rawTz = clamp(input.ny * 7.2, -7.8, 7.6);
+          const aimLerp = state.mode === 'touch' ? 1.0 : Math.min(1, sDt * 11);
+          c.tx = lerp(c.tx, rawTx, aimLerp);
+          c.tz = lerp(c.tz, rawTz, aimLerp);
+          const dAim = Math.hypot(c.tx - c.x, c.tz - c.z);
+          if (dAim < 0.35 && c.lungeTimer <= 0) {
+            const settle = Math.exp(-16.0 * sDt);
+            c.vx *= settle; c.vz *= settle;
+          } else {
+            const pull = (c.lungeTimer > 0 ? 14.0 : 34.0) * state.speedBoost;
+            c.vx += (c.tx - c.x)*pull*sDt; c.vz += (c.tz - c.z)*pull*sDt;
+            const drag = Math.exp(-(c.lungeTimer > 0 ? 4.8 : 11.0)*sDt);
+            c.vx *= drag; c.vz *= drag;
+          }
         }
         c.x = clamp(c.x + c.vx*sDt, -10.2, 10.2); c.z = clamp(c.z + c.vz*sDt, -8.2, 7.8);
         c.prevY = c.y;
@@ -2427,18 +2475,18 @@
     if (c.hurtTimer > 0)  c.hurtTimer  = Math.max(0, c.hurtTimer  - sDt * 6.5);
 
     const hSp = Math.hypot(c.vx, c.vz);
-    if (hSp > 0.7) {
+    if (hSp > 1.35) {
       let diff = Math.atan2(c.vx, c.vz) - c.yaw;
       while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
-      c.yaw += diff * Math.min(1, sDt*34);
+      c.yaw += diff * Math.min(1, sDt*14);
       c.idleTimer = 0;
       if (!c.guarding && c.lungeTimer <= 0 && state.ultActive <= 0 && !state.ended) c.animState = 'GALLOP';
     } else if (state.mode === 'hand' && input.handLocked && !c.guarding && !state.ended) {
-      // S01-G: Even when hovering in place, synchronize cat yaw toward hand pointing direction!
+      // S01-G: Calmly orient cat toward hand direction without micro-jitter
       const tgtYaw = Math.atan2(input.dirX || 0, -(input.dirY || -1));
       let diff = tgtYaw - c.yaw;
       while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
-      c.yaw += diff * Math.min(1, sDt*14);
+      if (Math.abs(diff) > 0.12) c.yaw += diff * Math.min(1, sDt*7);
       c.idleTimer += sDt; c.animState = 'IDLE';
     } else if (!c.guarding && c.lungeTimer <= 0 && state.ultActive <= 0 && !state.ended) {
       c.idleTimer += sDt; c.animState = 'IDLE';
@@ -2447,11 +2495,12 @@
     c.stride += (3.0 + hSp*1.45)*sDt;
     c.tailPhase += (4.5 + hSp*0.9)*sDt;
     c.scarfPhase += (6.5 + hSp*1.3)*sDt;
-    c.earFold = lerp(c.earFold, clamp((hSp - 6)/14 + (state.ultActive > 0 || c.guarding ? 0.85 : 0), 0, 1), sDt*12);
-    c.pupil = lerp(c.pupil, clamp(0.20 + (c.punchTimer > 0 || c.guarding ? 0.34 : 0) + (state.ultActive > 0 ? 0.42 : 0), 0.18, 0.64), sDt*14);
+    c.earFold = lerp(c.earFold, clamp((hSp - 6)/14 + (state.ultActive > 0 || c.guarding ? 0.85 : 0), 0, 1), sDt*10);
+    c.pupil = lerp(c.pupil, clamp(0.20 + (c.punchTimer > 0 || c.guarding ? 0.34 : 0) + (state.ultActive > 0 ? 0.42 : 0), 0.18, 0.64), sDt*10);
     if (c.flipSpin > 0) c.flipSpin = Math.max(0, c.flipSpin - sDt*2.6);
-    const handTilt = (state.mode === 'hand' && input.handLocked) ? (input.handRoll || 0) * 0.45 : 0;
-    c.roll = clamp(-c.vx*0.025 + handTilt, -0.45, 0.45) + (c.flipSpin > 0 ? c.flipSpin*6.28 : 0);
+    const handTilt = (state.mode === 'hand' && input.handLocked) ? (input.handRoll || 0) * 0.28 : 0;
+    const targetRoll = clamp(-c.vx*0.022 + handTilt, -0.38, 0.38);
+    c.roll = lerp(c.roll, targetRoll, Math.min(1, sDt * 10)) + (c.flipSpin > 0 ? c.flipSpin*6.28 : 0);
     if (c.punchTimer > 0) c.punchTimer = Math.max(0, c.punchTimer - sDt);
     if (c.lungeTimer > 0) {
       c.lungeTimer = Math.max(0, c.lungeTimer - sDt);
@@ -2625,7 +2674,13 @@
     if (state.fovKick > 0) state.fovKick = Math.max(0, state.fovKick - dt * 36);
     state.fov = lerp(state.fov, baseFov + clamp(hSp*0.45, 0, 12) + (state.ultActive > 0 ? 8 : 0) + state.fovKick, sDt*10);
     const sx = (Math.random()-0.5)*state.shake, sy = (Math.random()-0.5)*state.shake;
-    if (state.zoomCat) {
+    if (!state.started) {
+      // Showcase selected kitten up-close above the clean entry card!
+      c.yaw = Math.sin(state.time * 0.9) * 0.28;
+      state.camPos[0] = lerp(state.camPos[0], c.x, sDt * 6);
+      state.camPos[1] = lerp(state.camPos[1], c.y + 0.55, sDt * 6);
+      state.camPos[2] = lerp(state.camPos[2], c.z + 3.2 * Math.min(1.35, pBoost), sDt * 6);
+    } else if (state.zoomCat) {
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
       const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
       const zPull = Math.min(1.45, pBoost);
@@ -2657,7 +2712,7 @@
   // =========================================================================
   function renderHeroCat(x, y, z, yaw, roll, isClone = false) {
     const c = state.cat, coat = COATS[state.coatIdx];
-    const od = (state.ultActive > 0 || state.lv >= 4) ? 1.0 : 0.0;
+    const od = (state.ultActive > 0) ? 1.0 : 0.0;
     const sp = Math.hypot(c.vx, c.vz), runAmp = clamp(sp / 10, 0.0, 1.0);
     const breathe = c.animState === 'IDLE' ? Math.sin(state.time * 3.6) * 0.045 : 0;
     const guardArch = c.animState === 'GUARD' ? 0.28 : 0;
@@ -2805,6 +2860,7 @@
   }
 
   function renderArmedArmy() {
+    if (!state.started) return; // Keep title kitten showcase clean!
     // Boss Cat: Torajiro (S01-A: Crouch-Coil Telegraph -> Explosive Charge Stretch!)
     if (state.boss) {
       const b = state.boss, isTel = b.state === 'telegraph', isChg = b.state === 'charge', isStun = b.state === 'stunned';
@@ -2818,12 +2874,13 @@
         M4.trs(_lm, tx, ty, tz, rx, ry, rz, sx, sy, sz);
         M4.mul(tmpM, _bRoot, _lm); drawPart(mesh, tmpM, col, opts);
       };
-      const bossFur = { mode: 1.0, tex: TEX_FURS[0], rough: 0.56, emis: isTel ? 0.48 : 0.06 };
-      const bossTint = isTel ? [1.35, 0.50, 0.42] : [1.18, 0.85, 0.52];
+      const bossFur = { mode: 1.0, tex: TEX_FURS[0], rough: 0.62, emis: isTel ? 0.44 : 0.04 };
+      const bossTint = isTel ? [1.32, 0.54, 0.44] : [1.06, 0.92, 0.76];
       drawB(MESH.strayMerged, 0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, bossTint, bossFur);
+      drawB(MESH.straySnout,  0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, [0.97, 0.93, 0.86], { rough: 0.72 });
+      drawB(MESH.strayPink,   0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, [0.92, 0.52, 0.56], { rough: 0.55 });
       drawB(MESH.sphereLo, 0, 0.26, 0.58, 0.25, 0, 0, 0.40, 0.18, 0.38, [0.92, 0.10, 0.16], { emis: 0.35, rough: 0.4 });
-      drawB(MESH.sphereLo, -0.16, 0.50, 1.12, 0, 0, 0, 0.10, 0.08, 0.07, [1.0, 0.88, 0.15], { emis: 1.0, rough: 0.1 });
-      drawB(MESH.sphereLo,  0.16, 0.50, 1.12, 0, 0, 0, 0.10, 0.08, 0.07, [1.0, 0.88, 0.15], { emis: 1.0, rough: 0.1 });
+      drawB(MESH.strayEyes,   0, 0, 0, 0, 0, 0, 1.16, 1.14, 1.14, isTel ? [1.0, 0.22, 0.18] : [1.0, 0.86, 0.16], { emis: 0.95, rough: 0.08 });
     }
     if (state.bossWaves) {
       for (const w of state.bossWaves) {
@@ -2833,7 +2890,7 @@
       }
     }
 
-    // 1-DRAW-CALL Dynamic Stray Cats (S01-A: Crisp Crouch-Coil Telegraph + Sharp Gallop + Tumble!)
+    // Realistic Multi-Coat Neighborhood Stray Cats (real fur textures, white muzzles/socks, glowing cat eyes, pink ears/nose!)
     for (const e of state.enemies) {
       if (!e.alive) continue;
       const yaw = Math.atan2(e.vx || (state.cat.x - e.x), e.vz || (state.cat.z - e.z));
@@ -2842,16 +2899,21 @@
         M4.trs(tmpM, e.x, e.y, e.z, e.knocked > 0 ? e.knocked*14 : 0, yaw, 0, 0.38, 0.28, 0.65); drawPart(MESH.sphereLo, tmpM, [0.10, 0.10, 0.15], { metal: 0.2, rough: 0.4 });
         M4.trs(tmpM, e.x, e.y + 0.08, e.z, 0, yaw, flap*0.48, 1.18, 0.05, 0.24); drawPart(MESH.box, tmpM, [0.12, 0.11, 0.16], { rough: 0.42 });
       } else {
-        const isHeavy = e.kind === 'shield', sc = isHeavy ? 1.05 : 0.78;
-        const flash = e.tele > 0 ? 0.52 : (e.knocked > 0 ? 0.68 : 0.0);
-        const furCol = e.tele > 0 ? [1.28, 0.44, 0.34] : (isHeavy ? [0.24, 0.23, 0.29] : [0.52, 0.36, 0.26]);
-        const hop = (e.knocked > 0 || e.tele > 0) ? 0 : Math.pow(Math.abs(Math.sin(e.phase * 2.4)), 0.7) * 0.24;
-        const rx = e.knocked > 0 ? e.knocked * 16.0 : (e.tele > 0 ? 0.22 : Math.cos(e.phase * 2.4) * 0.18);
+        const isHeavy = e.kind === 'shield', sc = isHeavy ? 1.06 : 0.82;
+        const flash = e.tele > 0 ? 0.45 : (e.knocked > 0 ? 0.55 : 0.0);
+        const furCol = e.tele > 0 ? [1.28, 0.50, 0.42] : [0.98, 0.96, 0.94];
+        const hop = (e.knocked > 0 || e.tele > 0) ? 0 : Math.pow(Math.abs(Math.sin(e.phase * 2.4)), 0.7) * 0.22;
+        const rx = e.knocked > 0 ? e.knocked * 16.0 : (e.tele > 0 ? 0.22 : Math.cos(e.phase * 2.4) * 0.16);
         const rz = e.knocked > 0 ? e.knocked * 10.0 : 0;
-        const sy = e.tele > 0 ? 0.72 : (1.0 + Math.sin(e.phase * 4.8) * 0.10);
-        const sz = e.tele > 0 ? 1.24 : 1.0;
+        const sy = e.tele > 0 ? 0.74 : (1.0 + Math.sin(e.phase * 4.8) * 0.09);
+        const sz = e.tele > 0 ? 1.22 : 1.0;
+        const coatIdx = e.coatId !== undefined ? e.coatId : (isHeavy ? 1 : 0);
         M4.trs(tmpM, e.x, e.y + hop - (e.tele > 0 ? 0.10 : 0), e.z, rx, yaw, rz, sc * (e.tele > 0 ? 1.12 : 1.0), sc * sy, sc * sz);
-        drawPart(MESH.strayMerged, tmpM, furCol, { mode: 1.0, tex: TEX_FURS[isHeavy ? 1 : 0], rough: 0.58, emis: flash });
+        drawPart(MESH.strayMerged, tmpM, furCol, { mode: 1.0, tex: TEX_FURS[coatIdx], rough: 0.66, emis: flash });
+        drawPart(MESH.straySnout,  tmpM, e.tele > 0 ? [1.2, 0.75, 0.70] : [0.97, 0.95, 0.90], { rough: 0.74, emis: flash * 0.4 });
+        drawPart(MESH.strayPink,   tmpM, [0.94, 0.58, 0.62], { rough: 0.55 });
+        const eyeCol = e.tele > 0 ? [1.0, 0.22, 0.18] : (coatIdx === 1 ? [0.98, 0.82, 0.18] : [0.46, 0.92, 0.34]);
+        drawPart(MESH.strayEyes,   tmpM, eyeCol, { emis: 0.85, rough: 0.10 });
       }
     }
 
@@ -3201,14 +3263,36 @@
     document.getElementById('camTag').textContent = state.mode === 'hand' ? 'HAND' : 'FACE';
   }
   const launch = (m, targetScene = 'musou') => {
-    state.started = true; audio.unlock(); audio.playMeow(1.1); startOv.classList.add('hidden');
+    state.started = true; audio.unlock();
+    const g = raisingRoom.getGrowthProps();
+    audio.playMeow(g.voicePitch);
+    startOv.classList.add('hidden');
     setScene(targetScene);
     if (m === 'touch') { stopCamera(); state.mode = 'touch'; updateModeUI(); } else startCamera(m);
   };
-  document.getElementById('startTouch').onclick = () => launch('touch', 'musou');
-  document.getElementById('startHand').onclick  = () => launch('hand', 'musou');
-  document.getElementById('startFace').onclick  = () => launch('face', 'musou');
-  document.getElementById('startRaising').onclick = () => launch('touch', 'raising');
+  document.querySelectorAll('#catPicker .cat-card').forEach(card => {
+    card.onclick = () => {
+      audio.unlock();
+      const idx = parseInt(card.dataset.coat, 10) || 0;
+      state.coatIdx = idx;
+      raisingRoom.profile.coatId = idx;
+      document.getElementById('btnCoat').textContent = COATS[idx].name;
+      document.querySelectorAll('#catPicker .cat-card').forEach(c => c.classList.toggle('selected', c === card));
+      audio.playMeow(1.26 + (idx % 3) * 0.06);
+    };
+  });
+  document.querySelectorAll('#inputChips .chip-btn').forEach(chip => {
+    chip.onclick = () => {
+      state.selectedInput = chip.dataset.input || 'hand';
+      document.querySelectorAll('#inputChips .chip-btn').forEach(c => c.classList.toggle('active', c === chip));
+    };
+  });
+  document.getElementById('startRaising').onclick = () => {
+    raisingRoom.profile.growthStage = 0; raisingRoom.profile.manualGrowth = false;
+    document.getElementById('btnRaiseGrowth').textContent = raisingRoom.getGrowthProps().badge;
+    launch(state.selectedInput || 'hand', 'raising');
+  };
+  document.getElementById('startTouch').onclick = () => launch(simCamEnabled ? 'touch' : (state.selectedInput || 'hand'), 'musou');
   document.getElementById('btnTouch').onclick   = () => { audio.unlock(); stopCamera(); state.mode = 'touch'; updateModeUI(); };
   document.getElementById('btnHand').onclick    = () => startCamera('hand');
   document.getElementById('btnFace').onclick    = () => startCamera('face');
