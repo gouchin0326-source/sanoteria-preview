@@ -264,24 +264,24 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.11 成長＆顔接近・Flutter連携対応</span></h1>
-    <p>主役は<b>鼻ぺちゃ＆むちむちボディのエキゾチックショートヘア（ぶさかわ猫）</b>！舞台は <b>1981年・夕焼けの近所の空き地</b>。手の向きとシンクロする猫アクションで無双し、<b>猫育成ルーム</b>でお気に入りの猫と触れ合おう！</p>
+    <h1>猫無双（仮）<span class="badge">v1.12 手操作＆ひっかき攻撃強化</span></h1>
+    <p>主役は<b>鼻ぺちゃ＆むちむちボディのエキゾチックショートヘア（ぶさかわ猫）</b>！舞台は <b>1981年・夕焼けの近所の空き地</b>。手で自在に猫を操り、ひっかき・指アタック・グー防御・パー必殺で無双しよう！</p>
 
     <div class="cmd-grid">
-      <div class="cmd-item"><b>👆 手の向きシンクロ</b>手の向き・傾きに合わせて猫が振り向き＆疾走！</div>
+      <div class="cmd-item"><b>🖐 手で移動＆払ってひっかき</b>手の位置に猫が1:1追従！横に払うと3本爪ひっかき攻撃！</div>
+      <div class="cmd-item"><b>👆 指の動き ＝ 猫パンチ</b>指の突き出し・縦フリックで敵へ飛びかかり攻撃！</div>
       <div class="cmd-item"><b>✊ グー ＝ 威嚇ガード</b>蒼いバリア！ボス突進をJUST弾き返し＆回復</div>
-      <div class="cmd-item"><b>🖐 パー ＝ 解放 / 必殺</b>高跳び解放バースト！ゲージ100%で神速猫乱舞</div>
-      <div class="cmd-item"><b>🐾 猫育成ルーム搭載</b>指に飛びつく・つまんで餌あげ・なでなで＆無双連動</div>
+      <div class="cmd-item"><b>🖐 パー ＝ 解放 / 必殺</b>グー→パー解放！ゲージ100%でパー必殺・神速猫乱舞</div>
     </div>
 
     <div class="mode-grid">
       <button class="mode-btn" id="startTouch">
         <strong>🌅 空き地バトル出撃！（タッチ / マウス）</strong>
-        <span>ドラッグ＆クリック＝立体飛びかかり / G長押し＝グーガード / Space＝パー解放＆必殺</span>
+        <span>横スワイプ＝ひっかき / タップ＝猫パンチ / G長押し＝グーガード / Space＝パー必殺</span>
       </button>
       <button class="mode-btn" id="startHand">
-        <strong>👆 手モードで出撃（手の向きシンクロ・グー・パー必殺）</strong>
-        <span>手の向き＆傾きで猫を自在に操る！グーで防御→パッとパーで解放＆必殺技！</span>
+        <strong>👆 手モードで出撃（手移動・ひっかき・指攻撃・グー・パー必殺）</strong>
+        <span>手で猫を自在に移動！横に払ってひっかき・指で攻撃・グーで防御・パーで必殺！</span>
       </button>
       <button class="mode-btn" id="startFace">
         <strong>😼 顔モードで出撃（顔の動き ＋ オート無双）</strong>
@@ -1775,6 +1775,31 @@
     hitIn3DSphere(hitX, c.y, hitZ, (isFinisher ? 2.8 : 2.3) * state.clawRange, fx, fz, isFinisher ? 22 : 17, false);
   }
 
+  // v1.12: Horizontal Hand-Sweep ("手を払う動き") -> Wide 3-Claw Swipe Attack!
+  function triggerClawSwipe(dirX) {
+    if (state.ended) return;
+    const c = state.cat;
+    const d = dirX >= 0 ? 1 : -1;
+    c.guarding = false; c.strikePending = false; c.lungeTimer = 0;
+    c.punchMax = 0.28; c.punchTimer = 0.28; c.punchSide = d;
+    c.animState = 'PUNCH';
+    c.yaw = Math.atan2(d, 0.35);
+    c.vx = clamp(c.vx + d * 14, -22, 22);
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const hitX = c.x + d * 1.45, hitZ = c.z + 0.45;
+    state.actionLabel = '🐾 ひっかき攻撃！';
+    input.lungeCool = 0.14;
+    spawnDust(c.x, 0.05, c.z, 5, 2.8);
+    state.fovKick = Math.max(state.fovKick, 3.4);
+    audio.playSlash(true);
+    audio.playBattleYowl(state.combo);
+    vibrate(14);
+    // Wide 3-claw horizontal slash arc + cross claw trace
+    state.slashes.push({ x: hitX, y: c.y + 0.44, z: hitZ, ang: c.yaw, life: 0.24, maxLife: 0.24, big: true });
+    state.slashes.push({ x: hitX - d * 0.45, y: c.y + 0.28, z: hitZ + 0.25, ang: c.yaw + d * 0.28, life: 0.20, maxLife: 0.20, big: false });
+    hitIn3DSphere(hitX, c.y, hitZ, 3.6 * state.clawRange, d, 0.25, 24, false);
+  }
+
   function trigger3DLunge(tx, tz, preferAir = false) {
     if (state.ended) return;
     const c = state.cat; c.guarding = false;
@@ -1978,10 +2003,13 @@
   glCanvas.addEventListener('pointermove', (e) => {
     if (!state.started || state.ended || state.mode !== 'touch') return;
     const [nx, ny] = screenToNorm(e.clientX, e.clientY);
-    const sp = Math.hypot(nx - input.nx, ny - input.ny);
+    const dx = nx - input.nx, dy = ny - input.ny;
+    const sp = Math.hypot(dx, dy);
     input.nx = nx; input.ny = ny;
-    // S01-A2: Gentle dragging steers & aims smoothly; deliberate fast flick triggers intentional pounce!
-    if (input.down && sp > 0.11) {
+    // v1.12: Fast horizontal swipe -> 3-claw swipe! Other fast flick -> finger/pounce lunge!
+    if (input.down && Math.abs(dx) > 0.14 && Math.abs(dx) > Math.abs(dy) * 1.4 && input.lungeCool <= 0) {
+      triggerClawSwipe(Math.sign(dx));
+    } else if (input.down && sp > 0.11) {
       requestLunge(nx*9.2, ny*6.8, ny < -0.22);
     }
   });
@@ -2087,13 +2115,13 @@
       const yawSyncLeft = Math.sin(state.cat.yaw) < -0.25;
       rep.T2_handDirSync = { pass: t2.nx < -0.35 && t2.catX < startX2 - 2.0 && yawSyncLeft && t2.handRoll < -0.10 && !accLunge, nx: t2.nx, catX: t2.catX, yawSin: +Math.sin(state.cat.yaw).toFixed(2), handRoll: t2.handRoll, accLunge };
 
-      // Test 3: Deliberate Hand Flick -> Physical Contact Cat-Punch
+      // Test 3: Horizontal Hand-Sweep ("手を払う動き") -> 3-Claw Swipe Attack!
       simCam.tilt = 0; simCam.x = 0.48; stepSim(2, 0.04);
       simCam.x = 0.84; stepSim(1, 0.04);
       const t3Flick = readSimState();
       stepSim(8, 0.04);
       const t3After = readSimState();
-      rep.T3_handFlick = { pass: (t3Flick.strikePending || t3Flick.punchTimer > 0 || t3After.punchTimer > 0 || t3After.combo > 0), flickPose: t3Flick.poseText, action: t3After.actionLabel, combo: t3After.combo };
+      rep.T3_handClawSwipe = { pass: (t3Flick.punchTimer > 0 && t3Flick.actionLabel.includes('ひっかき')), flickPose: t3Flick.poseText, action: t3Flick.actionLabel, combo: t3After.combo };
 
       // Test 4: Fist Hold (Guard) -> Open Palm (Paa-Burst)
       Object.assign(simCam, { pose: 'fist', x: 0.74, y: 0.66, scale: 1.0, tilt: 0 });
@@ -2107,11 +2135,15 @@
       // Test 5: Face Mode Auto-Action
       startCamera('face');
       handEngine.reset();
+      state.ultActive = 0; state.cat.x = 0; state.cat.z = 0; state.cat.vx = 0; state.cat.vz = 0; state.cat.lungeTimer = 0; state.cat.strikePending = false;
       Object.assign(simCam, { showFace: true, faceX: 0.46, faceY: 0.45 });
       stepSim(6, 0.04);
       const startX5 = state.cat.x;
-      simCam.faceX = 0.72;
-      stepSim(16, 0.04);
+      for (let i = 1; i <= 16; i++) {
+        simCam.faceX = 0.46 + (0.26 * i / 16);
+        stepSim(1, 0.04);
+      }
+      stepSim(6, 0.04);
       const t5 = readSimState();
       rep.T5_faceMode = { pass: t5.mode === 'face' && t5.nx > 0.35 && t5.catX > startX5 + 1.0, mode: t5.mode, nx: t5.nx, catX: t5.catX, startX: +startX5.toFixed(2), pose: t5.poseText };
 
@@ -2224,24 +2256,29 @@
       if (!raisingRoom.room.active) {
         if (hs.pose === 'fist') {
           setGuard(true); hs.wasFist = true;
-          document.getElementById('camPose').textContent = '✊グー(防御)';
-        } else if (hs.openFrames >= 2) {
+          document.getElementById('camPose').textContent = '✊グー(ガード)';
+        } else if (hs.openFrames >= 2 || hs.pose === 'point') {
           if (hs.wasFist) {
             triggerPaaBurst(); hs.wasFist = false;
-            document.getElementById('camPose').textContent = '🖐パー解放!';
+            document.getElementById('camPose').textContent = '🖐パー必殺/解放!';
           } else {
             setGuard(false);
-            const handSp = Math.hypot(hs.vx, hs.vy);
-            const isPoke = hs.vz > 1.8 && hs.nz > 0.22;
-            if ((handSp > 5.4 || isPoke) && input.lungeCool <= 0) {
-              requestLunge(hs.nx * 9.4, hs.ny * 7.0, hs.ny < -0.22 || isPoke);
-              document.getElementById('camPose').textContent = isPoke ? '👉突き出し!' : '⚡フリック斬!';
+            const isClawSweep = Math.abs(hs.vx) > 4.2 && Math.abs(hs.vx) > Math.abs(hs.vy) * 1.25;
+            const isFingerAttack = (hs.vz > 1.5 && hs.nz > 0.18) || (Math.abs(hs.vy) > 4.6) || (hs.pose === 'point' && Math.hypot(hs.vx, hs.vy) > 3.2);
+            if (isClawSweep && input.lungeCool <= 0) {
+              triggerClawSwipe(Math.sign(hs.vx));
+              document.getElementById('camPose').textContent = '🐾ひっかき攻撃!';
+            } else if (isFingerAttack && input.lungeCool <= 0) {
+              requestLunge(hs.nx * 9.4, hs.ny * 7.0, hs.ny < -0.22 || hs.vz > 1.5);
+              document.getElementById('camPose').textContent = '👆指アタック!';
+            } else if (hs.pose === 'open' && hs.openHoldTime >= 0.45 && state.ultGauge >= 100 && state.ultActive <= 0) {
+              triggerUltimate();
+              document.getElementById('camPose').textContent = '⚡パー必殺!';
             } else {
-              document.getElementById('camPose').textContent = '🎯向きシンクロ';
+              document.getElementById('camPose').textContent = '🖐手シンクロ移動';
             }
           }
         }
-        if (state.ultActive <= 0 && hs.nz > 0.62 && state.ultGauge >= 100) triggerUltimate();
       } else {
         document.getElementById('camPose').textContent = hs.pinch ? '🤏つまみ給餌' : (hs.pose === 'fist' ? '✊グー' : '🖐なで/じゃれ');
       }
