@@ -1,0 +1,3238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
+<title>猫無双（仮）v1.7 — S01-E 物理接触パンチ＆クリア画面</title>
+<style>
+  :root {
+    --bg: #160c14;
+    --panel: rgba(22, 12, 20, 0.80);
+    --border: rgba(255, 180, 96, 0.40);
+    --accent: #ff9e44;
+    --gold: #ffcf48;
+    --hot: #ff3e64;
+    --guard: #46b2ff;
+    --text: #fff7ee;
+    --muted: #d8b8a4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    touch-action: none;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #fx2d { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .hud-top {
+    position: fixed; top: max(6px, env(safe-area-inset-top, 6px)); left: 6px; right: 6px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+    pointer-events: none; z-index: 10;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: 11px; padding: 6px 9px; pointer-events: auto;
+  }
+  .ko-box { min-width: 126px; }
+  .ko-top { display: flex; align-items: baseline; gap: 4px; }
+  .ko-num { font-size: 22px; font-weight: 900; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .ko-unit { font-size: 10px; font-weight: 800; color: #ffdf80; }
+  .hp-row { font-size: 12px; letter-spacing: 1px; margin-top: 2px; line-height: 1.1; }
+  .combo-row { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+  .pill {
+    font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255, 158, 68, 0.18); color: var(--gold); border: 1px solid rgba(255,180,96,0.45);
+  }
+  .pill.lv { background: rgba(82, 255, 168, 0.16); color: #6bffb8; border-color: rgba(82,255,168,0.45); }
+
+  .center-hud { flex: 1; max-width: 260px; min-width: 120px; }
+  .bar-row { margin-bottom: 4px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 800; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
+  .bar-bg { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.08s linear; }
+  .bar-fill.ult { background: linear-gradient(90deg, #ff9e44, #ffcf48, #ff3e64); }
+  .bar-fill.exp { background: linear-gradient(90deg, #52ffa8, #38e8ff); }
+
+  .metrics-box { font-size: 9.5px; color: var(--muted); text-align: right; min-width: 82px; line-height: 1.4; }
+  .metrics-box b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .boss-hud {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+    width: min(340px, 90vw); background: rgba(34, 8, 16, 0.88);
+    border: 1.5px solid rgba(255, 62, 100, 0.7); border-radius: 11px;
+    padding: 5px 10px; z-index: 12; display: none; pointer-events: none;
+  }
+  .boss-hud.show { display: block; }
+  .boss-title { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: #ff94aa; }
+  .boss-bar-bg { margin-top: 3px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  .boss-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #ff3e64, #ff9d3b); transition: width 0.1s; }
+
+  .growth-bar {
+    position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 6px; z-index: 22; max-width: 96vw;
+  }
+  .growth-bar.show { display: flex; }
+  .grow-card {
+    background: rgba(18, 12, 26, 0.95); border: 1.5px solid var(--gold);
+    border-radius: 11px; padding: 7px 9px; color: #fff; cursor: pointer;
+    min-width: 96px; text-align: center; box-shadow: 0 6px 20px rgba(255,207,72,0.28);
+  }
+  .grow-card strong { display: block; font-size: 11px; color: var(--gold); }
+  .grow-card span { display: block; font-size: 9.5px; color: #ffe8d2; margin-top: 2px; }
+
+  .hud-bottom {
+    position: fixed; bottom: max(8px, env(safe-area-inset-bottom, 8px)); left: 6px; right: 6px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 5px;
+    pointer-events: none; z-index: 10;
+  }
+  .dock { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; align-items: center; }
+  .btn {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px 8px; font-size: 11px; font-weight: 800;
+    cursor: pointer; backdrop-filter: blur(8px); transition: transform 0.08s;
+  }
+  .btn:active { transform: scale(0.94); }
+  .btn.active { background: rgba(255, 158, 68, 0.28); border-color: var(--gold); color: #fff; }
+  .btn.guard-btn { border-color: rgba(70,178,255,0.7); color: #96d4ff; }
+  .btn.burst-btn { border-color: rgba(255,207,72,0.7); color: var(--gold); }
+  .btn.ult-btn { border-color: rgba(255,62,100,0.75); color: #ff94aa; }
+  .btn.ult-btn.ready { background: linear-gradient(135deg, rgba(255,62,100,0.55), rgba(255,180,60,0.55)); color: #fff; box-shadow: 0 0 16px rgba(255,62,100,0.7); }
+
+  .cam-pip {
+    position: fixed; right: 8px; bottom: 64px; width: 120px; height: 90px;
+    border-radius: 9px; overflow: hidden; border: 1px solid var(--border);
+    background: #0b060c; display: none; z-index: 11; pointer-events: none;
+  }
+  .cam-pip.show { display: block; }
+  .cam-pip canvas { width: 100%; height: 100%; display: block; }
+  .cam-tag { position: absolute; left: 4px; top: 3px; font-size: 8.5px; font-weight: 800; background: rgba(0,0,0,0.72); padding: 1px 4px; border-radius: 4px; color: var(--gold); }
+  .cam-pose { position: absolute; right: 4px; top: 3px; font-size: 8.5px; font-weight: 900; background: rgba(0,0,0,0.72); padding: 1px 4px; border-radius: 4px; color: #6bffb8; }
+
+  #toast {
+    position: fixed; top: 68px; left: 50%; transform: translate(-50%, -6px);
+    font-size: 12.5px; font-weight: 800; letter-spacing: 0.03em; text-align: center;
+    color: #fff; background: rgba(18, 10, 18, 0.78); border: 1px solid rgba(255, 190, 110, 0.45);
+    border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.14s, transform 0.14s;
+    max-width: 88vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(12, 6, 12, 0.86);
+    backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center;
+    padding: 12px; z-index: 30;
+  }
+  .overlay.hidden { display: none; }
+  .modal {
+    width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
+    background: rgba(22, 12, 20, 0.97); border: 1.5px solid rgba(255, 180, 96, 0.5);
+    border-radius: 16px; padding: 16px; box-shadow: 0 20px 55px rgba(0,0,0,0.78);
+  }
+  .modal h1 { margin: 0 0 4px; font-size: 21px; letter-spacing: 0.04em; }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    background: rgba(255,62,100,0.22); color: #ff94aa; border: 1px solid rgba(255,62,100,0.55);
+    vertical-align: middle; margin-left: 5px;
+  }
+  .modal p { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 6px 0 10px; }
+  .cmd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 8px 0 11px; font-size: 10.5px; }
+  .cmd-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; padding: 6px 7px; }
+  .cmd-item b { color: var(--gold); display: block; font-size: 11px; }
+  .mode-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .mode-btn {
+    text-align: left; padding: 9px 12px; border-radius: 11px; cursor: pointer;
+    background: rgba(255,158,68,0.12); border: 1px solid rgba(255,180,96,0.48); color: var(--text);
+  }
+  .mode-btn:hover { border-color: var(--gold); background: rgba(255,207,72,0.20); }
+  .mode-btn strong { display: block; font-size: 13.5px; color: #fff; }
+  .mode-btn span { font-size: 10.5px; color: var(--muted); display: block; margin-top: 2px; }
+  .privacy-box {
+    margin-top: 9px; padding: 8px 9px; border-radius: 9px;
+    background: rgba(255, 180, 96, 0.08); border: 1px solid rgba(255, 180, 96, 0.25);
+    font-size: 10px; color: #ffe6cc; line-height: 1.45;
+  }
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .res-cell { background: rgba(255,255,255,0.06); border-radius: 10px; padding: 8px; text-align: center; }
+  .res-cell small { display: block; font-size: 10px; color: var(--muted); }
+  .res-cell b { font-size: 20px; color: var(--gold); }
+  video#camVideo { display: none; }
+
+  /* 360x640dp Portrait Mobile Responsive Guarantee */
+  @media (max-width: 520px) {
+    .ko-box { min-width: 104px; padding: 5px 7px; }
+    .ko-num { font-size: 19px; }
+    .metrics-box { min-width: 68px; padding: 5px 6px; font-size: 9px; }
+    .btn { padding: 5px 7px; font-size: 10.5px; }
+    .hud-bottom { flex-direction: column; align-items: stretch; }
+    .dock { justify-content: center; }
+    .boss-hud { top: 76px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx2d"></canvas>
+<video id="camVideo" playsinline muted></video>
+
+<div class="hud-top">
+  <div class="card ko-box">
+    <div class="ko-top"><span class="ko-num" id="koVal">0</span><span class="ko-unit">体撃破</span></div>
+    <div class="hp-row" id="hpVal">🐾🐾🐾🐾🐾</div>
+    <div class="combo-row">
+      <span class="pill" id="comboVal">0 HIT</span>
+      <span class="pill lv" id="lvVal">LV.1</span>
+    </div>
+  </div>
+
+  <div class="card center-hud">
+    <div class="bar-row">
+      <div class="bar-label"><span style="color:var(--gold)">⚡ パー必殺ゲージ</span><span id="ultPct">0%</span></div>
+      <div class="bar-bg"><div class="bar-fill ult" id="ultBar"></div></div>
+    </div>
+    <div class="bar-row" style="margin-bottom:0">
+      <div class="bar-label"><span style="color:#6bffb8" id="expLabel">強化EXP (分身0)</span><span id="actionName">待機</span></div>
+      <div class="bar-bg"><div class="bar-fill exp" id="expBar"></div></div>
+    </div>
+  </div>
+
+  <div class="card metrics-box">
+    <div>FPS: <b id="fpsVal">60</b></div>
+    <div>品質: <b id="qualVal">HI</b></div>
+    <div>操作: <b id="modeBadge">タッチ</b></div>
+  </div>
+</div>
+
+<div class="boss-hud" id="bossHud">
+  <div class="boss-title">
+    <span>😾 空き地の番長：ボス猫・トラジロウ</span>
+    <span id="bossStateTag">縄張り降臨！</span>
+  </div>
+  <div class="boss-bar-bg"><div class="boss-bar" id="bossBar"></div></div>
+</div>
+
+<div class="growth-bar" id="growthBar"></div>
+<div id="toast">神速・猫乱舞!!</div>
+
+<div class="cam-pip" id="camPip">
+  <canvas id="camOverlay" width="128" height="96"></canvas>
+  <div class="cam-tag" id="camTag">HAND</div>
+  <div class="cam-pose" id="camPose">FREE</div>
+</div>
+
+<div id="raisingHud" class="hidden" style="position:fixed;left:8px;right:8px;top:62px;z-index:22;pointer-events:none;display:none;flex-direction:column;gap:6px;align-items:center;">
+  <div style="pointer-events:auto;background:rgba(20,12,24,0.88);border:1px solid rgba(255,204,112,0.55);border-radius:12px;padding:6px 10px;color:#fff6e5;font-size:11px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;backdrop-filter:blur(6px);">
+    <b id="raiseBond">💕 なつき LV.1</b>
+    <span id="raiseHunger">🐟 まんぷく 75%</span>
+    <span id="raiseMood">✨ ごきげん 85%</span>
+    <span id="raiseState" style="color:#ffdf80;">🐱 待機中</span>
+  </div>
+  <div id="raiseStatusMsg" style="background:rgba(16,10,20,0.78);border-radius:999px;padding:3px 10px;color:#ffecc8;font-size:11px;font-weight:700;">👆 指を動かすとじゃれつくよ！つまんで餌あげ・なでなでOK</div>
+  <div style="pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;">
+    <button class="btn" id="btnRaiseCoat">🎨 毛柄</button>
+    <button class="btn" id="btnRaiseGrowth">🐾 若猫</button>
+    <button class="btn" id="btnRaiseTreat">🐟 おやつ</button>
+    <button class="btn" id="btnRaisePet">💕 なでなで</button>
+    <button class="btn" id="btnRaiseFace">😊 顔近づけ</button>
+    <button class="btn burst-btn" id="btnGoMusou">⚔️ この猫で無双へ出撃！</button>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <div class="dock" id="battleDock">
+    <button class="btn guard-btn" id="btnGuard">✊ ガード(G)</button>
+    <button class="btn burst-btn" id="btnBurst">🖐 パー解放/必殺</button>
+    <button class="btn ult-btn" id="btnUlt">⚡ 奥義(F)</button>
+  </div>
+  <div class="dock">
+    <button class="btn active" id="btnTouch">タッチ</button>
+    <button class="btn" id="btnHand">手</button>
+    <button class="btn" id="btnFace">顔</button>
+    <button class="btn" id="btnRaising">🐾育成</button>
+    <button class="btn" id="btnCoat">クリーム</button>
+    <button class="btn" id="btnBgm">BGM:ON</button>
+    <button class="btn" id="btnSe">SE:ON</button>
+    <button class="btn" id="btnZoom">📷アップ</button>
+    <button class="btn" id="btnHelp">規約</button>
+  </div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="modal">
+    <h1>猫無双（仮）<span class="badge">v1.11 成長＆顔接近・Flutter連携対応</span></h1>
+    <p>主役は<b>鼻ぺちゃ＆むちむちボディのエキゾチックショートヘア（ぶさかわ猫）</b>！舞台は <b>1981年・夕焼けの近所の空き地</b>。手の向きとシンクロする猫アクションで無双し、<b>猫育成ルーム</b>でお気に入りの猫と触れ合おう！</p>
+
+    <div class="cmd-grid">
+      <div class="cmd-item"><b>👆 手の向きシンクロ</b>手の向き・傾きに合わせて猫が振り向き＆疾走！</div>
+      <div class="cmd-item"><b>✊ グー ＝ 威嚇ガード</b>蒼いバリア！ボス突進をJUST弾き返し＆回復</div>
+      <div class="cmd-item"><b>🖐 パー ＝ 解放 / 必殺</b>高跳び解放バースト！ゲージ100%で神速猫乱舞</div>
+      <div class="cmd-item"><b>🐾 猫育成ルーム搭載</b>指に飛びつく・つまんで餌あげ・なでなで＆無双連動</div>
+    </div>
+
+    <div class="mode-grid">
+      <button class="mode-btn" id="startTouch">
+        <strong>🌅 空き地バトル出撃！（タッチ / マウス）</strong>
+        <span>ドラッグ＆クリック＝立体飛びかかり / G長押し＝グーガード / Space＝パー解放＆必殺</span>
+      </button>
+      <button class="mode-btn" id="startHand">
+        <strong>👆 手モードで出撃（手の向きシンクロ・グー・パー必殺）</strong>
+        <span>手の向き＆傾きで猫を自在に操る！グーで防御→パッとパーで解放＆必殺技！</span>
+      </button>
+      <button class="mode-btn" id="startFace">
+        <strong>😼 顔モードで出撃（顔の動き ＋ オート無双）</strong>
+        <span>顔を向けるだけでノラ猫軍団・カラスへ自動飛びかかり連撃＆自動ガード反撃！</span>
+      </button>
+      <button class="mode-btn" id="startRaising" style="border-color:rgba(255,196,92,0.75);background:linear-gradient(135deg,rgba(82,42,68,0.88),rgba(48,26,52,0.92));">
+        <strong>🐾 猫育成ルームへ（お気に入り猫を育てる・なでる・餌あげ）</strong>
+        <span>指に飛びつき・つまんで餌あげ・なでなで！育てた猫の絆ボーナスでそのまま無双出撃！</span>
+      </button>
+    </div>
+
+    <div class="privacy-box">
+      <b>🔒 サノテリア安全・プライバシー約束（外部通信ゼロ・保存ゼロ）</b><br>
+      カメラ映像・手や顔の動きデータは端末の揮発メモリ内でリアルタイム計算した瞬間に破棄します。録画・保存・外部送信は一切行いません。
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="resultOverlay">
+  <div class="modal" style="text-align:center;">
+    <h1 id="resTitle">🏆 空き地の縄張り制覇！</h1>
+    <p id="resSub">番長ボス猫・トラジロウを撃破した！</p>
+    <div class="res-grid">
+      <div class="res-cell"><small>総合ランク</small><b id="resRank">S</b></div>
+      <div class="res-cell"><small>撃破数</small><b id="resKo">0</b></div>
+      <div class="res-cell"><small>最大コンボ</small><b id="resCombo">0 HIT</b></div>
+      <div class="res-cell"><small>到達レベル</small><b id="resLv">LV.1</b></div>
+    </div>
+    <div class="mode-grid">
+      <button class="mode-btn" id="btnContinueEndless" style="text-align:center;"><strong>🔥 この強さでエンドレス無双を続ける！</strong></button>
+      <button class="mode-btn" id="btnRetry" style="text-align:center;"><strong>🔄 最初から0.5秒リトライ</strong></button>
+    </div>
+  </div>
+</div>
+
+<script src="hand_engine.js"></script>
+<script src="raising_mode.js"></script>
+<script src="cat_voice.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  if (location.search.includes('nogl')) {
+    document.body.innerHTML = '<div style="padding:24px;color:#fff;font-family:sans-serif"><h2>猫無双（仮）軽量退避モード (?nogl)</h2><p>WebGL2 非対応環境向けフォールバック表示です。外部通信ゼロ・保存ゼロで動作しています。</p></div>';
+    return;
+  }
+
+  class OneEuro {
+    constructor(minCutoff = 1.9, beta = 0.16, dCutoff = 1.0) {
+      this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff;
+      this.x = null; this.dx = 0;
+    }
+    alpha(c, dt) { const r = 2 * Math.PI * c * dt; return r / (r + 1); }
+    filter(v, dt) {
+      if (this.x === null || dt <= 0) { this.x = v; this.dx = 0; return v; }
+      const rawDx = (v - this.x) / dt;
+      this.dx = lerp(this.dx, rawDx, this.alpha(this.dCutoff, dt));
+      this.x = lerp(this.x, v, this.alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt));
+      return this.x;
+    }
+    reset(v = null) { this.x = v; this.dx = 0; }
+  }
+
+  const M4 = {
+    create: () => new Float32Array(16),
+    identity(o) { o.fill(0); o[0] = o[5] = o[10] = o[15] = 1; return o; },
+    perspective(o, fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy * 0.5), nf = 1 / (near - far);
+      o.fill(0); o[0] = f / aspect; o[5] = f;
+      o[10] = (far + near) * nf; o[11] = -1; o[14] = (2 * far * near) * nf;
+      return o;
+    },
+    lookAt(o, eye, center, up) {
+      let zx = eye[0]-center[0], zy = eye[1]-center[1], zz = eye[2]-center[2];
+      let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+      let xx = up[1]*zz-up[2]*zy, xy = up[2]*zx-up[0]*zz, xz = up[0]*zy-up[1]*zx;
+      l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+      const yx = zy*xz-zz*xy, yy = zz*xx-zx*xz, yz = zx*xy-zy*xx;
+      o[0]=xx; o[1]=yx; o[2]=zx; o[3]=0;
+      o[4]=xy; o[5]=yy; o[6]=zy; o[7]=0;
+      o[8]=xz; o[9]=yz; o[10]=zz; o[11]=0;
+      o[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+      o[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+      o[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+      o[15]=1; return o;
+    },
+    mul(o, a, b) {
+      const r = new Float32Array(16);
+      for (let c = 0; c < 4; c++)
+        for (let row = 0; row < 4; row++)
+          r[c*4+row] = a[row]*b[c*4] + a[4+row]*b[c*4+1] + a[8+row]*b[c*4+2] + a[12+row]*b[c*4+3];
+      o.set(r); return o;
+    },
+    trs(o, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+      const cx = Math.cos(rx), sxr = Math.sin(rx);
+      const cy = Math.cos(ry), syr = Math.sin(ry);
+      const cz = Math.cos(rz), szr = Math.sin(rz);
+      const r00 = cy*cz + syr*sxr*szr, r01 = -cy*szr + syr*sxr*cz, r02 = syr*cx;
+      const r10 = cx*szr,              r11 = cx*cz,                r12 = -sxr;
+      const r20 = -syr*cz + cy*sxr*szr,r21 = syr*szr + cy*sxr*cz,  r22 = cy*cx;
+      o[0]=r00*sx; o[1]=r10*sx; o[2]=r20*sx; o[3]=0;
+      o[4]=r01*sy; o[5]=r11*sy; o[6]=r21*sy; o[7]=0;
+      o[8]=r02*sz; o[9]=r12*sz; o[10]=r22*sz; o[11]=0;
+      o[12]=tx; o[13]=ty; o[14]=tz; o[15]=1;
+      return o;
+    }
+  };
+
+  // =========================================================================
+  // 1. Lightweight Zero-Pop Procedural BGM + 10-Variant SE Engine (sound_lab rules)
+  // =========================================================================
+  class NekoSoundEngine {
+    constructor() {
+      this.ctx = null; this.bgmOn = true; this.seOn = true;
+      this.noiseBuf = null; this.step = 0; this.nextNoteT = 0; this.bgmTimer = null;
+      this.bossMode = false;
+    }
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        const len = Math.floor(this.ctx.sampleRate * 0.20);
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * Math.exp(-i / (len * 0.42));
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (!this.bgmTimer) {
+        this.nextNoteT = this.ctx.currentTime + 0.05;
+        this.bgmTimer = setInterval(() => this.scheduleBgm(), 50);
+      }
+    }
+    suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
+
+    // Japanese 1981 Sunset Pentatonic Rock BGM (Normal 142 BPM / Boss 158 BPM)
+    scheduleBgm() {
+      if (!this.bgmOn || !this.ctx || this.ctx.state !== 'running') return;
+      const stepDur = 60 / (this.bossMode ? 158 : 142) / 2; // 8th notes
+      const bassNormal = [110,110,130.8,146.8, 110,110,164.8,146.8, 98,98,110,130.8, 146.8,164.8,196,164.8];
+      const leadNormal = [440,0,523.25,587.3, 659.25,0,587.3,523.25, 440,392,440,523.25, 587.3,0,659.25,784];
+      const bassBoss   = [98,98,116.5,98, 130.8,98,146.8,130.8, 98,98,116.5,130.8, 146.8,155.6,146.8,116.5];
+      const leadBoss   = [587.3,0,659.25,698.5, 784,0,698.5,659.25, 587.3,523.25,587.3,698.5, 880,0,784,659.25];
+      while (this.nextNoteT < this.ctx.currentTime + 0.14) {
+        const s = this.step % 16;
+        const t = this.nextNoteT;
+        const bf = (this.bossMode ? bassBoss : bassNormal)[s];
+        const lf = (this.bossMode ? leadBoss : leadNormal)[s];
+        // Bass pulse
+        const bo = this.ctx.createOscillator(), bg = this.ctx.createGain();
+        bo.type = 'triangle'; bo.frequency.setValueAtTime(bf, t);
+        bg.gain.setValueAtTime(0.001, t); bg.gain.linearRampToValueAtTime(0.065, t + 0.01);
+        bg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.85);
+        bo.connect(bg).connect(this.ctx.destination); bo.start(t); bo.stop(t + stepDur * 0.9);
+        // Lead melody
+        if (lf > 0) {
+          const lo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+          lo.type = this.bossMode ? 'sawtooth' : 'square';
+          lo.frequency.setValueAtTime(lf, t);
+          const flt = this.ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1800;
+          lg.gain.setValueAtTime(0.001, t); lg.gain.linearRampToValueAtTime(0.032, t + 0.012);
+          lg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.82);
+          lo.connect(flt).connect(lg).connect(this.ctx.destination); lo.start(t); lo.stop(t + stepDur * 0.88);
+        }
+        // Kick / Hi-hat rhythm
+        if (s % 4 === 0) {
+          const ko = this.ctx.createOscillator(), kg = this.ctx.createGain();
+          ko.type = 'sine'; ko.frequency.setValueAtTime(125, t); ko.frequency.exponentialRampToValueAtTime(42, t + 0.07);
+          kg.gain.setValueAtTime(0.08, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+          ko.connect(kg).connect(this.ctx.destination); ko.start(t); ko.stop(t + 0.09);
+        }
+        this.nextNoteT += stepDur; this.step++;
+      }
+    }
+
+    playPyun(pitch = 1.0) {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(360*pitch, t); o.frequency.exponentialRampToValueAtTime(1240*pitch, t + 0.06);
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.14, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.09);
+    }
+    playSlash(big = false) {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime, src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass';
+      f.frequency.setValueAtTime(big ? 2000 : 1300, t); f.frequency.exponentialRampToValueAtTime(280, t + (big ? 0.14 : 0.08));
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(big ? 0.24 : 0.14, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + (big ? 0.15 : 0.10));
+      src.connect(f).connect(g).connect(this.ctx.destination); src.start(t); src.stop(t + 0.16);
+    }
+    playGlass() {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      [2100, 2950, 3600].forEach((fr, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(fr, t + i*0.015);
+        g.gain.setValueAtTime(0.07, t + i*0.015); g.gain.exponentialRampToValueAtTime(0.001, t + i*0.015 + 0.07);
+        o.connect(g).connect(this.ctx.destination); o.start(t + i*0.015); o.stop(t + i*0.015 + 0.08);
+      });
+    }
+    playOrb(combo = 1) {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime, sc = [587,659,784,880,1046,1175,1318];
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(sc[combo % sc.length], t);
+      g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.10);
+    }
+    _voice() {
+      if (!this._v && window.NekoCatVoice) {
+        this._v = window.NekoCatVoice.create(() => this.ctx, () => this.seOn, () => this.bgmOn);
+        this._v.startTwilightAmbience();
+      }
+      return this._v;
+    }
+    playGuard(just = false) {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      (just ? [880, 1318, 1760] : [440, 660]).forEach((fr, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(fr, t + i*0.02);
+        g.gain.setValueAtTime(just ? 0.16 : 0.09, t + i*0.02); g.gain.exponentialRampToValueAtTime(0.001, t + i*0.02 + 0.14);
+        o.connect(g).connect(this.ctx.destination); o.start(t + i*0.02); o.stop(t + i*0.02 + 0.15);
+      });
+      const v = this._voice(); if (v) v.playHiss();
+    }
+    playBurst() {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.22);
+      g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.25);
+      this.playSlash(true);
+      const v = this._voice(); if (v) v.playUltRoar();
+    }
+    playHurt() {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.16);
+      g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.19);
+      const v = this._voice(); if (v) v.playHurtMeow();
+    }
+    playFanfare(victory = false) {
+      if (!this.seOn || !this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const notes = victory ? [523,659,784,1046,1318] : [523,659,784,1046];
+      notes.forEach((fr, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(fr, t + i*0.065);
+        g.gain.setValueAtTime(0.15, t + i*0.065); g.gain.exponentialRampToValueAtTime(0.001, t + i*0.065 + 0.22);
+        o.connect(g).connect(this.ctx.destination); o.start(t + i*0.065); o.stop(t + i*0.065 + 0.24);
+      });
+    }
+    playMeow(pitch = 1.0) {
+      const v = this._voice(); if (v) v.playSweetMeow(pitch);
+    }
+    playPurr() {
+      const v = this._voice(); if (v) v.playPurr(1.15);
+    }
+    playNibble() {
+      const v = this._voice(); if (v) v.playNibble();
+    }
+    playChirp(pitch = 1.0) {
+      const v = this._voice(); if (v) v.playChirp(pitch);
+    }
+    playBattleYowl(combo = 1) {
+      const v = this._voice(); if (v) v.playBattleYowl(combo);
+    }
+  }
+
+  // =========================================================================
+  // 2. WebGL2 Engine + Pre-Baked 512x512 Procedural Textures (60fps Budget!)
+  // =========================================================================
+  const glCanvas = document.getElementById('gl');
+  const fxCanvas = document.getElementById('fx2d');
+  const fxCtx = fxCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  if (!gl) { alert('WebGL2 が利用できません。'); return; }
+
+  function createBakedTexture(size, drawFn) {
+    const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+    const ctx = cv.getContext('2d');
+    drawFn(ctx, size);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    return tex;
+  }
+
+  // Bake 4 High-Contrast Realistic Cat Fur Textures (512x512, 8000+ layered fur clumps!)
+  function bakeCatFurTex(coatId) {
+    return createBakedTexture(512, (ctx, S) => {
+      const palettes = [
+        { bg: '#8a6844', stripe: '#1a120b', belly: '#efe0ca', strands: ['#b89262','#5c4228','#21160d','#d6b88e'] }, // 0: Mackerel Tabby (Sub-cat)
+        { bg: '#101218', stripe: '#06070a', belly: '#181c26', strands: ['#262c3a','#0b0d12','#363f54','#161a22'] }, // 1: Black Panther (Sub-cat)
+        { bg: '#f4efe6', stripe: '#d45e1c', belly: '#fcf8f2', strands: ['#fffaf0','#e07834','#1a181c','#c44e12'] }, // 2: Calico
+        { bg: '#ebeff6', stripe: '#cfd6e4', belly: '#ffffff', strands: ['#ffffff','#cfd7e6','#f8faff','#b8c3d8'] }, // 3: Snow White
+        { bg: '#e8bc88', stripe: '#c98a4b', belly: '#faecd6', strands: ['#f8dcb2','#d99f62','#be7d3e','#fff2dc'] }, // 4: Exotic Cream-Apricot Tabby (Hero!)
+        { bg: '#6e7688', stripe: '#4d5464', belly: '#b4bcc8', strands: ['#8b94a6','#555d6e','#9aa3b4','#3e4554'] }, // 5: Exotic Blue-Grey Plush
+      ];
+      const p = palettes[coatId];
+      ctx.fillStyle = p.bg; ctx.fillRect(0, 0, S, S);
+      if (coatId === 0 || coatId === 4) {
+        // Soft feathered tabby markings (organic, warm plush coat!)
+        for (let i = 0; i < 32; i++) {
+          const cx = Math.random() * S, cy = Math.random() * S;
+          const rw = 18 + Math.random() * 28, rh = 30 + Math.random() * 54;
+          ctx.fillStyle = p.stripe;
+          ctx.globalAlpha = coatId === 4 ? (0.18 + Math.random() * 0.14) : (0.26 + Math.random() * 0.18);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rw, rh, (Math.random() - 0.5) * 0.5, 0, 6.28);
+          ctx.fill();
+        }
+        for (let i = 0; i < 24; i++) {
+          ctx.fillStyle = coatId === 4 ? '#fff3de' : '#efd8b4';
+          ctx.globalAlpha = 0.22;
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * S, Math.random() * S, 24 + Math.random() * 34, 24 + Math.random() * 34, 0, 0, 6.28);
+          ctx.fill();
+        }
+      } else if (coatId === 2) {
+        for (let i = 0; i < 22; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#d45e1c' : '#1b1820';
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.ellipse(Math.random()*S, Math.random()*S, 42+Math.random()*64, 28+Math.random()*52, Math.random()*3, 0, 6.28);
+          ctx.fill();
+        }
+      }
+      // 12,000 ultra-fine overlapping silky fur hairs (soft plush coat, no rough stripes)
+      for (let i = 0; i < 12000; i++) {
+        ctx.strokeStyle = p.strands[i % 4];
+        ctx.globalAlpha = (i % 4 === 3) ? 0.28 : 0.42;
+        ctx.lineWidth = (i % 4 === 3) ? 0.65 : 0.95;
+        const x = Math.random() * S, y = Math.random() * S;
+        const len = 6 + Math.random() * 10;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random()-0.5)*2.2, y + len); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  // Bake 512x512 Ultra-Fine Plush Fur Normal Map (gentle soft hair micro-relief at 60fps!)
+  const TEX_FUR_NRM = createBakedTexture(512, (ctx, S) => {
+    ctx.fillStyle = 'rgb(128,128,255)'; ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 11000; i++) {
+      const x = Math.random() * S, y = Math.random() * S, len = 6 + Math.random() * 10;
+      ctx.strokeStyle = 'rgba(172,142,255,0.28)'; ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(x - 0.6, y); ctx.lineTo(x - 0.6, y + len); ctx.stroke();
+      ctx.strokeStyle = 'rgba(84,114,250,0.28)'; ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(x + 0.6, y); ctx.lineTo(x + 0.6, y + len); ctx.stroke();
+    }
+  });
+
+  // Bake High-Definition 1981 Golden-Hour Packed-Earth & Fine Gravel Ground Texture (512x512)
+  const TEX_GROUND = createBakedTexture(512, (ctx, S) => {
+    ctx.fillStyle = '#8b542e'; ctx.fillRect(0, 0, S, S);
+    // Rich sunset soil patches & shaded earth depth
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#6e3f20' : (i % 3 === 1 ? '#a4683c' : '#7c4926');
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.ellipse(Math.random()*S, Math.random()*S, 18 + Math.random()*56, 12 + Math.random()*34, Math.random()*3.14, 0, 6.28);
+      ctx.fill();
+    }
+    // Subtle worn dirt ruts / dry earth striations
+    ctx.strokeStyle = 'rgba(72,38,16,0.22)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 28; i++) {
+      const y = Math.random()*S;
+      ctx.beginPath(); ctx.moveTo(0, y);
+      ctx.bezierCurveTo(S*0.33, y + (Math.random()-0.5)*26, S*0.66, y + (Math.random()-0.5)*26, S, y + (Math.random()-0.5)*16);
+      ctx.stroke();
+    }
+    // Crisp sunlit pebbles & dark mineral grit
+    for (let i = 0; i < 5200; i++) {
+      const px = Math.random()*S, py = Math.random()*S;
+      const sz = i % 9 === 0 ? 3.2 : (i % 3 === 0 ? 2.1 : 1.3);
+      ctx.globalAlpha = 0.24 + Math.random()*0.28;
+      ctx.fillStyle = i % 4 === 0 ? '#4d2a12' : (i % 4 === 1 ? '#d49e68' : (i % 4 === 2 ? '#6b3c1c' : '#b27a48'));
+      ctx.fillRect(px, py, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  });
+
+  // Bake High-Definition 512x512 Weathered Japanese Concrete Texture (Pipes & Block Walls)
+  const TEX_CONCRETE = createBakedTexture(512, (ctx, S) => {
+    ctx.fillStyle = '#9c978e'; ctx.fillRect(0, 0, S, S);
+    // Mold-cast weathering blotches
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(72,69,63,0.16)' : 'rgba(218,213,204,0.14)';
+      ctx.beginPath();
+      ctx.ellipse(Math.random()*S, Math.random()*S, 14 + Math.random()*46, 10 + Math.random()*32, Math.random()*3, 0, 6.28);
+      ctx.fill();
+    }
+    // Vertical rain streaks (iconic 1981 concrete block & pipe patina!)
+    for (let i = 0; i < 64; i++) {
+      const rx = Math.random()*S, rw = 2 + Math.random()*6, rh = 60 + Math.random()*260;
+      const g = ctx.createLinearGradient(0, 0, 0, rh);
+      g.addColorStop(0, 'rgba(54,52,48,0.24)'); g.addColorStop(1, 'rgba(54,52,48,0)');
+      ctx.fillStyle = g; ctx.fillRect(rx, Math.random()*S*0.4, rw, rh);
+    }
+    // Aggregate pores & mineral speckles
+    for (let i = 0; i < 5400; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(48,45,42,0.34)' : 'rgba(232,226,216,0.24)';
+      const sz = i % 7 === 0 ? 3 : 2;
+      ctx.fillRect(Math.random()*S, Math.random()*S, sz, sz);
+    }
+    // Crisp mortar joint seams with subtle highlight bevel
+    for (let y = 0; y < S; y += 64) {
+      ctx.fillStyle = 'rgba(45,42,38,0.44)'; ctx.fillRect(0, y, S, 3);
+      ctx.fillStyle = 'rgba(230,224,212,0.24)'; ctx.fillRect(0, y + 3, S, 2);
+    }
+    for (let row = 0; row < 8; row++) {
+      const off = (row % 2) * 64;
+      for (let x = off; x < S; x += 128) {
+        ctx.fillStyle = 'rgba(45,42,38,0.36)'; ctx.fillRect(x, row * 64, 3, 64);
+      }
+    }
+  });
+
+  const TEX_FURS = [0, 1, 2, 3, 4, 5].map(bakeCatFurTex);
+
+  // Bake 512x512 Ultra-Fine Plush Shell-Fur Hair-Density Heightmap (14,000 delicate fur tufts!)
+  const TEX_FUR_SHELL = createBakedTexture(512, (ctx, S) => {
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 14000; i++) {
+      const x = Math.random() * S, y = Math.random() * S;
+      const v = 165 + Math.floor(Math.random() * 90);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 1.4 + Math.random() * 1.3, 2.8 + Math.random() * 2.8, (Math.random() - 0.5) * 0.45, 0, 6.28);
+      ctx.fill();
+    }
+  });
+
+  // Bake 1024x1024 High-Definition Anatomical Exotic Shorthair Face Texture (1:1 UV on makeExoticHead, u=0.5 front center!)
+  function bakeExoticFaceTex(faceIdx) {
+    return createBakedTexture(1024, (ctx, S) => {
+      const cfg = [
+        { bg: '#e8bc88', mark: '#b06d30', muzzle: '#fdf3e2', tear: '#8a522c', strands: ['#fae0b8','#d89c5e','#b87638','#fff6e6'] }, // 0: Cream Tabby Exotic
+        { bg: '#6e7688', mark: '#434a5b', muzzle: '#d2d8e2', tear: '#393f4f', strands: ['#8f98aa','#525a6c','#9ea7b8','#dce2ec'] }, // 1: Blue-Grey Exotic
+        { bg: '#f5efe6', mark: '#d4621e', muzzle: '#fffcf6', tear: '#9a684a', strands: ['#fffaf0','#e07834','#242028','#f0d4b0'] }, // 2: Calico Exotic
+        { bg: '#edf1f7', mark: '#cbd3e2', muzzle: '#ffffff', tear: '#b09690', strands: ['#ffffff','#d8e0ee','#f8faff','#c4cede'] }, // 3: White Persian-Exotic
+      ][faceIdx];
+      ctx.fillStyle = cfg.bg; ctx.fillRect(0, 0, S, S);
+      // Soft top-of-head crown shading & plush cheek glow for 3D sculptural depth
+      const crown = ctx.createRadialGradient(S*0.5, S*0.36, S*0.04, S*0.5, S*0.44, S*0.46);
+      crown.addColorStop(0.0, 'rgba(255,248,236,0.18)');
+      crown.addColorStop(0.65, 'rgba(255,248,236,0.0)');
+      crown.addColorStop(1.0, 'rgba(42,24,18,0.16)');
+      ctx.fillStyle = crown; ctx.fillRect(0, 0, S, S);
+      // Calico asymmetric ear/cheek patches
+      if (faceIdx === 2) {
+        ctx.fillStyle = '#d4621e'; ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.ellipse(S*0.36, S*0.34, S*0.14, S*0.12, -0.3, 0, 6.28); ctx.fill();
+        ctx.fillStyle = '#201d24'; ctx.globalAlpha = 0.88;
+        ctx.beginPath(); ctx.ellipse(S*0.64, S*0.32, S*0.13, S*0.11, 0.3, 0, 6.28); ctx.fill();
+      }
+      // Classic Exotic Shorthair Forehead Tabby M-Mark & soft cheek stripes
+      if (faceIdx === 0 || faceIdx === 1) {
+        ctx.strokeStyle = cfg.mark; ctx.lineCap = 'round';
+        ctx.globalAlpha = faceIdx === 0 ? 0.44 : 0.24;
+        ctx.lineWidth = S * 0.013;
+        for (const dx of [-48, -20, 20, 48]) {
+          ctx.beginPath(); ctx.moveTo(S*0.5 + dx*0.7, S*0.42); ctx.quadraticCurveTo(S*0.5 + dx*1.1, S*0.33, S*0.5 + dx*1.4, S*0.25); ctx.stroke();
+        }
+        ctx.lineWidth = S * 0.011; ctx.globalAlpha = faceIdx === 0 ? 0.34 : 0.18;
+        for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {
+          ctx.beginPath(); ctx.moveTo(S*0.5 + s*112, S*(0.52 + k*0.05)); ctx.quadraticCurveTo(S*0.5 + s*192, S*(0.54 + k*0.05), S*0.5 + s*256, S*(0.51 + k*0.06)); ctx.stroke();
+        }
+      }
+      // Seamless Soft Plush Muzzle, Whisker Pads & Chin Highlight
+      const mg = ctx.createRadialGradient(S*0.5, S*0.60, S*0.02, S*0.5, S*0.60, S*0.165);
+      mg.addColorStop(0.0, cfg.muzzle);
+      mg.addColorStop(0.58, cfg.muzzle);
+      mg.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.94; ctx.fillStyle = mg; ctx.fillRect(S*0.30, S*0.44, S*0.40, S*0.34);
+      // Soft plush puff highlights on left & right whisker pads (ω cheeks)
+      for (const s of [-1, 1]) {
+        const wp = ctx.createRadialGradient(S*(0.5 + s*0.044), S*0.578, S*0.006, S*(0.5 + s*0.044), S*0.578, S*0.056);
+        wp.addColorStop(0.0, 'rgba(255,252,246,0.52)');
+        wp.addColorStop(1.0, 'rgba(255,252,246,0)');
+        ctx.fillStyle = wp; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.044), S*0.578, S*0.056, 0, 6.28); ctx.fill();
+      }
+      // Iconic Exotic Shorthair soft dark tear-track & flat-nose bridge crease shading
+      for (const s of [-1, 1]) {
+        const tg = ctx.createRadialGradient(S*(0.5 + s*0.048), S*0.50, 4, S*(0.5 + s*0.056), S*0.52, S*0.052);
+        tg.addColorStop(0.0, cfg.tear);
+        tg.addColorStop(1.0, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.44; ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.054), S*0.51, S*0.052, 0, 6.28); ctx.fill();
+      }
+      // 28,000 ultra-fine radial plush fur strands across 1024px head canvas
+      for (let i = 0; i < 28000; i++) {
+        const x = Math.random() * S, y = Math.random() * S;
+        const dx = x - S*0.5, dy = y - S*0.48;
+        const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.16;
+        const len = 8 + Math.random() * 14;
+        ctx.strokeStyle = cfg.strands[i % 4];
+        ctx.globalAlpha = (i % 4 === 3) ? 0.24 : 0.36;
+        ctx.lineWidth = 1.05;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang)*len, y + Math.sin(ang)*len); ctx.stroke();
+      }
+      // Delicate dark philtrum + soft curved grumpy-cute "ω / へ" Exotic mouth
+      ctx.globalAlpha = 0.80; ctx.strokeStyle = '#36201e'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(S*0.5, S*0.535); ctx.lineTo(S*0.5, S*0.578); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(S*0.5 - 46, S*0.605); ctx.quadraticCurveTo(S*0.5 - 20, S*0.584, S*0.5, S*0.578); ctx.quadraticCurveTo(S*0.5 + 20, S*0.584, S*0.5 + 46, S*0.605); ctx.stroke();
+      // Subtle plush whisker-pad follicle dots
+      ctx.fillStyle = '#4a322c'; ctx.globalAlpha = 0.36;
+      for (const s of [-1, 1]) for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+        ctx.beginPath(); ctx.arc(S*0.5 + s*(36 + c*16), S*(0.562 + r*0.018), 3.0, 0, 6.28); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
+  const TEX_EXOTIC_FACES = [0, 1, 2, 3].map(bakeExoticFaceTex);
+
+  const VS_SRC = `#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNorm;
+  layout(location=2) in vec2 aUv;
+  uniform mat4 uProj;
+  uniform mat4 uView;
+  uniform mat4 uModel;
+  uniform float uShell;
+  out vec3 vWorldPos;
+  out vec3 vLocalPos;
+  out vec3 vNormal;
+  out vec2 vUv;
+  void main() {
+    vec3 p = aPos + aNorm * (uShell * 0.062);
+    p.y -= uShell * uShell * 0.014;
+    vec4 wp = uModel * vec4(p, 1.0);
+    vWorldPos = wp.xyz;
+    vLocalPos = aPos;
+    vNormal = normalize(mat3(uModel) * aNorm);
+    vUv = aUv;
+    gl_Position = uProj * uView * wp;
+  }`;
+
+  // v1.9.0 High-Definition Mobile FP16 PBR + Multi-Shell Plush Fur + Parallax Wet Cornea + Velvet SSS Shader
+  const FS_SRC = `#version 300 es
+  precision mediump float;
+  in highp vec3 vWorldPos;
+  in vec3 vLocalPos;
+  in vec3 vNormal;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform sampler2D uNormalTex;
+  uniform sampler2D uShellTex;
+  uniform highp vec3 uCamPos;
+  uniform vec3 uColor;
+  uniform vec3 uAccent;
+  uniform float uRoughness;
+  uniform float uMetallic;
+  uniform float uEmissive;
+  uniform float uMatMode; // 0:PBR, 1:tiled fur, 2:cat eye+lid, 3:ground, 5:shadow, 6:shield, 7:sky, 8:concrete, 9:solid fur, 10:shell fur, 11:1:1 face fur
+  uniform float uPupil;
+  uniform float uExpr;
+  uniform float uOverdrive;
+  uniform float uAlpha;
+  uniform float uTime;
+  uniform highp float uShell;
+  out vec4 outColor;
+
+  vec3 acesTone(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+
+  vec3 perturbN(vec3 nrm, vec2 nmXY, float strength) {
+    vec3 upVec = abs(nrm.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 T = normalize(cross(upVec, nrm));
+    vec3 B = cross(nrm, T);
+    return normalize(nrm + (T * nmXY.x + B * nmXY.y) * strength);
+  }
+
+  void main() {
+    if (uMatMode > 4.5 && uMatMode < 5.5) {
+      float sr = length(vLocalPos.xz);
+      outColor = vec4(0.08, 0.03, 0.05, smoothstep(1.0, 0.14, sr) * 0.52 * uAlpha);
+      return;
+    }
+    if (uMatMode > 6.5 && uMatMode < 7.5) {
+      // Fast 1981 Golden-Hour Sunset Sky Dome
+      vec3 dir = normalize(vLocalPos);
+      float h = max(dir.y, 0.0);
+      vec3 sky = mix(vec3(1.05, 0.66, 0.28), vec3(0.78, 0.26, 0.22), smoothstep(0.0, 0.25, h));
+      sky = mix(sky, mix(vec3(0.10, 0.09, 0.26), vec3(0.24, 0.05, 0.20), uOverdrive), smoothstep(0.18, 0.82, h));
+      float sunAmt = max(dot(dir, vec3(0.26, 0.15, -0.95)), 0.0);
+      sky += vec3(1.0, 0.84, 0.42) * (pow(sunAmt, 8.0) * 0.55 + pow(sunAmt, 160.0) * 1.9);
+      float ang = atan(dir.z, dir.x);
+      float ridge = 0.02 + 0.032 * sin(ang * 4.0 + 0.5) + step(0.36, fract(ang * 14.0)) * 0.024 + step(0.66, fract(ang * 23.0)) * 0.016;
+      sky = mix(sky, vec3(0.13, 0.06, 0.12), smoothstep(ridge + 0.006, ridge - 0.003, dir.y) * 0.94);
+      outColor = vec4(acesTone(sky), 1.0);
+      return;
+    }
+
+    highp vec3 camDelta = uCamPos - vWorldPos;
+    float camDist = length(camDelta);
+    vec3 V = vec3(camDelta / max(camDist, 0.001));
+
+    // Fast-path Lit 1981 Sunlit Terracotta Ground (1 single texture fetch + wall/pipe contact AO + ACES!)
+    if (uMatMode > 2.5 && uMatMode < 3.5) {
+      vec3 gTex = texture(uTex, vWorldPos.xz * 0.17).rgb;
+      float wallAO = smoothstep(10.8, 8.6, abs(vWorldPos.z + 0.8)) * smoothstep(12.2, 10.2, abs(vWorldPos.x));
+      float pipeAO = smoothstep(0.55, 1.35, length((vWorldPos.xz - vec2(0.0, -7.8)) * vec2(0.32, 0.65)));
+      float ao = mix(0.54, 1.0, wallAO * pipeAO);
+      vec3 col = gTex * vec3(1.18, 0.86, 0.64) * ao + vec3(0.16, 0.06, 0.03) * uOverdrive;
+      float fogT = smoothstep(16.0, 44.0, camDist);
+      col = mix(col, mix(vec3(0.66, 0.31, 0.18), vec3(0.46, 0.14, 0.22), uOverdrive * 0.6), fogT * 0.72);
+      outColor = vec4(acesTone(col * 0.96), 1.0);
+      return;
+    }
+
+    vec3 N = normalize(vNormal);
+    if (uMatMode > 5.5 && uMatMode < 6.5) {
+      float edge = pow(1.0 - max(dot(N, V), 0.0), 2.1);
+      float hex = 0.5 + 0.5 * sin(vLocalPos.y * 26.0 + uTime * 8.0) * sin(vLocalPos.x * 26.0);
+      outColor = vec4(uColor * (0.75 + 0.65 * edge + 0.22 * hex), clamp(0.18 + edge * 0.72, 0.0, 0.86) * uAlpha);
+      return;
+    }
+
+    vec3 L1 = vec3(0.44, 0.66, 0.60);
+    vec3 L2 = vec3(-0.66, 0.45, -0.60);
+    vec3 albedo = uColor;
+    float rough = uRoughness, metal = uMetallic, emis = uEmissive, ao = 1.0;
+    bool isFur = false;
+
+    if (uMatMode > 10.5) {
+      // Mode 11: 1:1 High-Def Anatomical Exotic Face Fur + Multi-Layer Shell Strands + Micro-Bump
+      isFur = true;
+      if (uShell > 0.01) {
+        float strand = texture(uShellTex, vUv * 6.0).r;
+        // Keep eyes/nose bridge crystal clean while cheeks/ears/crown burst with soft plush strands!
+        float faceClean = smoothstep(0.09, 0.21, length((vUv - vec2(0.50, 0.52)) * vec2(1.15, 1.35)));
+        if (strand < mix(0.95, 0.26 + uShell * 0.54, faceClean)) discard;
+      }
+      albedo = texture(uTex, vUv).rgb * uColor * (0.86 + uShell * 0.26);
+      vec2 nMap = texture(uNormalTex, vUv * 3.4).rg * 2.0 - 1.0;
+      N = perturbN(N, nMap, 0.30);
+      ao = mix(0.64, 1.08, smoothstep(-0.78, 0.48, vNormal.y)) * (0.88 + uShell * 0.28);
+    } else if (uMatMode > 9.5 && uMatMode < 10.5) {
+      // Mode 10: Volumetric Plush Body Shell-Fur (5-layer in Raising Room, 2-layer LOD in Musou)
+      isFur = true;
+      float strand = texture(uShellTex, vUv * 5.2).r;
+      if (strand < 0.22 + uShell * 0.56) discard;
+      albedo = texture(uTex, vUv * 2.4).rgb * uColor * (0.82 + uShell * 0.32);
+      vec2 nMap = texture(uNormalTex, vUv * 4.0).rg * 2.0 - 1.0;
+      N = perturbN(N, nMap, 0.22);
+      ao = mix(0.66, 1.10, smoothstep(-0.75, 0.45, vNormal.y)) * (0.84 + uShell * 0.30);
+    } else if (uMatMode > 0.5 && uMatMode < 1.5) {
+      // Mode 1: High-Def Velvet Cat Body Fur (micro-bump + deep directional AO + warm rim!)
+      isFur = true;
+      albedo = texture(uTex, vUv * 2.6).rgb * uColor;
+      vec2 nMap = texture(uNormalTex, vUv * 3.8).rg * 2.0 - 1.0;
+      N = perturbN(N, nMap, 0.26);
+      ao = mix(0.58, 1.08, smoothstep(-0.80, 0.46, vNormal.y));
+    } else if (uMatMode > 8.5 && uMatMode < 9.5) {
+      isFur = true;
+      ao = mix(0.68, 1.06, smoothstep(-0.75, 0.45, vNormal.y));
+      albedo = uColor;
+    } else if (uMatMode > 7.5 && uMatMode < 8.5) {
+      // Mode 8: Weathered 1981 Concrete Pipes & Block Walls (1 fetch + mossy base + contact AO!)
+      vec3 texC = texture(uTex, vUv * 1.35).rgb;
+      float dampBase = smoothstep(0.0, 0.95, vWorldPos.y);
+      albedo = texC * uColor * mix(vec3(0.58, 0.64, 0.50), vec3(1.0), dampBase);
+      ao = mix(0.48, 1.0, smoothstep(0.0, 0.72, vWorldPos.y));
+    } else if (uMatMode > 1.5 && uMatMode < 2.5) {
+      // Mode 2: 2-Layer Parallax Wet Corneal Cat Eye + Seamless Integrated Fur Upper Eyelid
+      vec2 ep = vLocalPos.xy * 1.08;
+      float r = length(ep);
+      metal = 0.0;
+      if (vLocalPos.z < -0.05) {
+        albedo = vec3(0.04, 0.03, 0.04); rough = 0.6;
+      } else if (uExpr > 3.5) {
+        albedo = mix(uColor * 0.85, vec3(0.06, 0.05, 0.05), smoothstep(0.16, 0.04, abs(ep.y + 0.05)));
+        rough = 0.58; isFur = true;
+      } else if (uExpr > 2.5) {
+        // Happy arched squint eye (^ ^) for petting purr & victory!
+        albedo = mix(uColor * 0.88, vec3(0.04, 0.03, 0.03), smoothstep(0.18, 0.04, abs(ep.y - (0.28 - ep.x * ep.x * 0.65))));
+        rough = 0.55; isFur = true;
+      } else {
+        float lidDroop = uMetallic;
+        float droopLine = 0.72 - lidDroop * 0.92 - ep.x * ep.x * 0.28 - (uExpr > 0.5 ? abs(ep.x) * 0.26 : 0.0);
+        if (lidDroop > 0.02 && ep.y > droopLine) {
+          albedo = mix(uColor * 0.96, vec3(0.08, 0.05, 0.05), smoothstep(0.08, 0.01, ep.y - droopLine) * 0.92);
+          rough = 0.60; emis = 0.0; isFur = true;
+        } else {
+          // Subtle corneal refraction parallax so iris feels deep under a wet glass dome
+          vec2 irisP = ep - vec2(V.x * 0.045, V.y * 0.035);
+          float rI = length(irisP);
+          float pWidth = lidDroop > 0.02 ? clamp(uPupil * 1.18, 0.22, 0.46) : clamp(uPupil * 0.92, 0.14, 0.42);
+          float pHeight = lidDroop > 0.02 ? 0.58 : 0.68;
+          float pupilMask = smoothstep(1.02, 0.78, length(vec2(irisP.x / pWidth, irisP.y / pHeight)));
+          float angE = atan(irisP.y, irisP.x);
+          float radial = 0.72 + 0.28 * sin(angE * 34.0 + rI * 9.0) * 0.65 + 0.16 * cos(angE * 15.0 - rI * 6.0);
+          vec3 irisCol = mix(mix(uAccent * 1.38 + vec3(0.28, 0.20, 0.02), vec3(1.0, 0.92, 0.40), 0.42), uAccent * 0.52, smoothstep(0.18, 0.85, rI)) * radial;
+          // Warm lower-iris internal light bounce (authentic live cat eye glow!)
+          irisCol += vec3(0.38, 0.24, 0.06) * smoothstep(0.05, -0.58, irisP.y) * (1.0 - pupilMask);
+          irisCol *= mix(1.0, 0.26, smoothstep(droopLine - 0.36, droopLine, ep.y));
+          float rimDark = smoothstep(0.74, 0.96, length(vec2(ep.x * 0.90, ep.y * 1.04)));
+          albedo = mix(irisCol, vec3(0.012, 0.012, 0.022), max(pupilMask, rimDark * 0.97));
+          // Dual wet-cornea specular catchlights (sky window + sunset accent)
+          float catch1 = smoothstep(0.21, 0.035, length(ep - vec2(-0.26, 0.18)));
+          float catch2 = smoothstep(0.10, 0.022, length(ep - vec2(0.25, -0.22)));
+          albedo += vec3(1.0, 0.98, 0.94) * (catch1 * 1.85 + catch2 * 0.75);
+          rough = 0.03; emis = 0.25 + uOverdrive * 0.35;
+        }
+      }
+    } else {
+      // Mode 0: Props (Vertical Cedar Wood Grain + Ground Contact AO + Glossy Metal, zero texture fetch!)
+      float grain = 0.90 + 0.13 * sin((vWorldPos.x + vWorldPos.z) * 14.0);
+      albedo = uColor * mix(1.0, grain, smoothstep(0.50, 0.88, rough));
+      ao = mix(0.48, 1.0, smoothstep(0.0, 0.72, vWorldPos.y));
+    }
+
+    // Ultra-Fast Mobile PBR Lighting (Blinn-GGX + Velvet Fur SSS + Schlick Fresnel + Twilight Bounce + ACES)
+    float ndv = max(dot(N, V), 0.001);
+    float ndl1 = isFur ? max((dot(N, L1) + 0.24) / 1.24, 0.0) : max(dot(N, L1), 0.0);
+    float ndl2 = max(dot(N, L2), 0.0);
+    vec3 H1 = normalize(L1 + V);
+    float spec = pow(max(dot(N, H1), 0.0), mix(112.0, 14.0, rough)) * mix(1.25, isFur ? 0.18 : 0.18, rough);
+    float rimPow = pow(1.0 - ndv, isFur ? 2.2 : 3.6);
+    // Warm sunset subsurface scatter through fluffy cat ears & cheek fur
+    float furSSS = isFur ? pow(clamp(dot(-V, L1) * 0.5 + 0.5, 0.0, 1.0), 2.5) * rimPow * 0.32 : 0.0;
+
+    vec3 hemi = mix(vec3(0.09, 0.06, 0.12), vec3(0.40, 0.29, 0.26), N.y * 0.5 + 0.5);
+    vec3 diff = albedo * (hemi * ao + ndl1 * vec3(1.14, 0.82, 0.56) * (0.28 + 0.72 * ao) + ndl2 * vec3(0.26, 0.36, 0.62) * ao);
+    vec3 specCol = mix(vec3(1.0, 0.90, 0.74), albedo, metal) * spec;
+    vec3 sheenCol = isFur
+      ? mix(albedo * 1.18 + vec3(0.28, 0.15, 0.07), vec3(1.0, 0.42, 0.24), uOverdrive)
+      : mix(vec3(0.95, 0.58, 0.28), vec3(1.0, 0.34, 0.22), uOverdrive);
+    float odRim = pow(1.0 - ndv, 3.4) * uOverdrive * 0.42;
+    vec3 rimCol = sheenCol * (rimPow * (isFur ? (0.48 + uShell * 0.32) : 0.28) + odRim) + vec3(1.0, 0.58, 0.28) * furSSS;
+
+    vec3 col = diff * (1.0 - metal * 0.70) + specCol + rimCol + albedo * emis;
+    float fogT = smoothstep(16.0, 46.0, camDist);
+    col = mix(col, mix(vec3(0.68, 0.32, 0.18), vec3(0.48, 0.15, 0.24), uOverdrive * 0.6), fogT * 0.42);
+    outColor = vec4(acesTone(col * 0.94), uAlpha);
+  }`;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+
+  const U = {};
+  ['uProj','uView','uModel','uTex','uNormalTex','uShellTex','uCamPos','uColor','uAccent','uRoughness','uMetallic','uEmissive','uMatMode','uPupil','uExpr','uOverdrive','uAlpha','uTime','uShell']
+    .forEach(k => U[k] = gl.getUniformLocation(prog, k));
+  gl.uniform1i(U.uTex, 0);
+  gl.uniform1i(U.uNormalTex, 1);
+  gl.uniform1i(U.uShellTex, 2);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, TEX_FUR_NRM);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, TEX_FUR_SHELL);
+  gl.activeTexture(gl.TEXTURE0);
+
+  function createMesh(pos, norm, uv, idx) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const bindBuf = (loc, arr, size) => {
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    };
+    bindBuf(0, pos, 3); bindBuf(1, norm, 3); bindBuf(2, uv, 2);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, _pos: pos, _norm: norm, _uv: uv, _idx: idx };
+  }
+
+  // Static Geometry Batcher: merges multiple meshes + transforms into 1 single VAO (1 draw call!)
+  function batchMeshes(items) {
+    const pos = [], norm = [], uv = [], idx = [], m = M4.create();
+    let baseV = 0;
+    for (const it of items) {
+      M4.trs(m, it.tx||0, it.ty||0, it.tz||0, it.rx||0, it.ry||0, it.rz||0, it.sx??1, it.sy??1, it.sz??1);
+      const mp = it.mesh._pos, mn = it.mesh._norm, mu = it.mesh._uv, mi = it.mesh._idx;
+      const vCount = mp.length / 3;
+      for (let i = 0; i < vCount; i++) {
+        const x = mp[i*3], y = mp[i*3+1], z = mp[i*3+2];
+        pos.push(m[0]*x + m[4]*y + m[8]*z + m[12], m[1]*x + m[5]*y + m[9]*z + m[13], m[2]*x + m[6]*y + m[10]*z + m[14]);
+        const nx = mn[i*3], ny = mn[i*3+1], nz = mn[i*3+2];
+        let rnx = m[0]*nx + m[4]*ny + m[8]*nz, rny = m[1]*nx + m[5]*ny + m[9]*nz, rnz = m[2]*nx + m[6]*ny + m[10]*nz;
+        const nl = Math.hypot(rnx, rny, rnz) || 1;
+        norm.push(rnx/nl, rny/nl, rnz/nl);
+        uv.push(mu[i*2], mu[i*2+1]);
+      }
+      for (let i = 0; i < mi.length; i++) idx.push(mi[i] + baseV);
+      baseV += vCount;
+    }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function computeNormals(pos, idx) {
+    const n = new Float32Array(pos.length);
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i]*3, b = idx[i+1]*3, c = idx[i+2]*3;
+      const e1x = pos[b]-pos[a], e1y = pos[b+1]-pos[a+1], e1z = pos[b+2]-pos[a+2];
+      const e2x = pos[c]-pos[a], e2y = pos[c+1]-pos[a+1], e2z = pos[c+2]-pos[a+2];
+      const nx = e1y*e2z - e1z*e2y, ny = e1z*e2x - e1x*e2z, nz = e1x*e2y - e1y*e2x;
+      n[a]+=nx; n[a+1]+=ny; n[a+2]+=nz; n[b]+=nx; n[b+1]+=ny; n[b+2]+=nz; n[c]+=nx; n[c+1]+=ny; n[c+2]+=nz;
+    }
+    for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i+1], n[i+2]) || 1; n[i]/=l; n[i+1]/=l; n[i+2]/=l; }
+    return n;
+  }
+
+  // True Hollow Concrete Pipe Mesh (Outer wall + Inner wall + Front/Back rims!)
+  function makeHollowPipe(seg = 24, rOut = 1.15, rIn = 0.90, halfLen = 2.2) {
+    const pos = [], uv = [], idx = [];
+    const ringPts = (r, z, uScale = 1) => {
+      const start = pos.length / 3;
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg, a = u * Math.PI * 2;
+        pos.push(Math.cos(a) * r, Math.sin(a) * r, z);
+        uv.push(u * uScale, (z + halfLen) / (halfLen * 2));
+      }
+      return start;
+    };
+    const connect = (r0, r1, flip = false) => {
+      for (let i = 0; i < seg; i++) {
+        const a = r0 + i, b = r1 + i;
+        if (flip) idx.push(a, a+1, b, b, a+1, b+1);
+        else idx.push(a, b, a+1, b, b+1, a+1);
+      }
+    };
+    // Outer cylinder
+    connect(ringPts(rOut, -halfLen, 2), ringPts(rOut, halfLen, 2), false);
+    // Inner hollow cylinder
+    connect(ringPts(rIn, -halfLen, 2), ringPts(rIn, halfLen, 2), true);
+    // Front & Back rims
+    connect(ringPts(rIn, halfLen, 2), ringPts(rOut, halfLen, 2), false);
+    connect(ringPts(rIn, -halfLen, 2), ringPts(rOut, -halfLen, 2), true);
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  function makeSculptedCatHead(lat = 26, lon = 34) {
+    const pos = [], uv = [], idx = [];
+    for (let y = 0; y <= lat; y++) {
+      const v = y/lat, th = v*Math.PI, st = Math.sin(th), ct = Math.cos(th);
+      for (let x = 0; x <= lon; x++) {
+        // Offset ph by -PI so UV seam sits cleanly on the back of the head (-Z), never on the face (+Z)!
+        const u = x/lon, ph = (u - 0.5)*Math.PI*2, nx = st*Math.sin(ph), ny = ct, nz = st*Math.cos(ph);
+        let sx = 1.00, sy = 0.94, sz = 0.98;
+        // Soft feline cheeks (gentle roundness without wide pancake distortion)
+        if (ny < 0.14 && ny > -0.52) {
+          const cheekBand = Math.exp(-Math.pow(ny + 0.18, 2) * 14);
+          const sideMask = Math.min(1, Math.abs(nx) * 1.3);
+          const fluffWave = 0.012 * Math.sin(ph * 10.0) * sideMask;
+          sx += (0.12 + fluffWave) * cheekBand;
+        }
+        // Subtle brow ridges framing upper eyelids
+        if (nz > 0.30 && ny > 0.14 && ny < 0.50) {
+          sz += 0.055 * (Math.exp(-(Math.pow(nx+0.34,2)*16 + Math.pow(ny-0.30,2)*24)) + Math.exp(-(Math.pow(nx-0.34,2)*16 + Math.pow(ny-0.30,2)*24)));
+        }
+        // Sleek feline nose bridge protruding cleanly between the eyes
+        if (nz > 0.30 && ny < 0.24 && ny > -0.52) {
+          const bridge = Math.exp(-(nx*nx*12.0 + Math.pow(ny + 0.08, 2)*9.0));
+          sz += 0.22 * bridge;
+        }
+        // Recessed eye sockets so almond eyes nest naturally behind the brow & cheek
+        if (nz > 0.35 && ny > -0.06 && ny < 0.42) {
+          sz -= 0.105 * (Math.exp(-(Math.pow(nx+0.38,2)*18 + Math.pow(ny-0.14,2)*18)) + Math.exp(-(Math.pow(nx-0.38,2)*18 + Math.pow(ny-0.14,2)*18)));
+        }
+        if (ny < -0.44) sx *= 0.80;
+        pos.push(nx*sx*0.37, ny*sy*0.35, nz*sz*0.38); uv.push(u, v);
+      }
+    }
+    for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) { const a = y*(lon+1)+x, b = a+lon+1; idx.push(a,a+1,b, b,a+1,b+1); }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  function makeSculptedTorso(segZ = 20, segR = 20) {
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= segZ; i++) {
+      const t = i/segZ, z = (t-0.5)*1.52, cap = Math.sin(t*Math.PI);
+      const chest = Math.exp(-Math.pow(t-0.76,2)*16)*0.13, waist = -Math.exp(-Math.pow(t-0.44,2)*20)*0.065, haunch = Math.exp(-Math.pow(t-0.22,2)*18)*0.095;
+      const rx = (0.35+chest+waist+haunch)*Math.pow(cap,0.42), ry = (0.36+chest*1.1+waist*1.2+haunch)*Math.pow(cap,0.42);
+      const archY = Math.sin(t*Math.PI)*0.075;
+      for (let j = 0; j <= segR; j++) {
+        const u = j/segR, a = u*Math.PI*2, ca = Math.cos(a), sa = Math.sin(a);
+        const bellyLift = sa < 0 ? Math.abs(sa)*0.055*Math.exp(-Math.pow(t-0.42,2)*18) : 0;
+        pos.push(ca*rx, sa*ry + archY + bellyLift, z); uv.push(u, t);
+      }
+    }
+    for (let i = 0; i < segZ; i++) for (let j = 0; j < segR; j++) { const a = i*(segR+1)+j, b = a+segR+1; idx.push(a,b,a+1, b,b+1,a+1); }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  function makeCatEar(seg = 14) {
+    const pos = [], uv = [], idx = [], rings = 7;
+    for (let r = 0; r <= rings; r++) {
+      const t = r/rings, radX = (1-t*0.88)*0.22, radZ = (1-t*0.90)*0.16, y = t*0.46;
+      for (let i = 0; i <= seg; i++) {
+        const u = i/seg, a = u*Math.PI*2; let x = Math.cos(a)*radX, z = Math.sin(a)*radZ;
+        if (z > 0) z *= (0.30 + 0.2*t);
+        pos.push(x, y, z); uv.push(u, t);
+      }
+    }
+    for (let r = 0; r < rings; r++) for (let i = 0; i < seg; i++) { const a = r*(seg+1)+i, b = a+seg+1; idx.push(a,a+1,b, b,a+1,b+1); }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  function makeTaperedLimb(seg = 12) {
+    const pos = [], uv = [], idx = [], rings = 8;
+    for (let r = 0; r <= rings; r++) {
+      const t = r/rings, y = -t*0.64, rad = lerp(0.148, 0.088, t)*(1 + Math.sin(t*Math.PI)*0.12);
+      for (let i = 0; i <= seg; i++) { const u = i/seg, a = u*Math.PI*2; pos.push(Math.cos(a)*rad, y, Math.sin(a)*rad*1.12); uv.push(u, t); }
+    }
+    for (let r = 0; r < rings; r++) for (let i = 0; i < seg; i++) { const a = r*(seg+1)+i, b = a+seg+1; idx.push(a,b,a+1, b,b+1,a+1); }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Continuous seamless S-curved feline tail mesh (eliminates disconnected sphere beads!)
+  function makeCatTailMesh(segL = 22, segR = 12) {
+    const pos = [], uv = [], idx = [];
+    const spine = (t) => [
+      Math.sin(t * Math.PI * 1.15) * 0.10,
+      Math.sin(t * Math.PI * 0.72) * 0.62 + t * 0.34,
+      -t * 0.96 - Math.sin(t * Math.PI) * 0.14
+    ];
+    for (let i = 0; i <= segL; i++) {
+      const t = i / segL;
+      const p0 = spine(Math.max(0, t - 0.02)), p1 = spine(Math.min(1, t + 0.02));
+      let tx = p1[0] - p0[0], ty = p1[1] - p0[1], tz = p1[2] - p0[2];
+      const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      // Right = cross(up(0,1,0), tan)
+      let rx = tz, ry = 0, rz = -tx;
+      const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
+      // Up = cross(tan, right)
+      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+      const p = spine(t);
+      const tipCap = t > 0.90 ? Math.sqrt(Math.max(0.02, 1 - Math.pow((t - 0.90) / 0.10, 2))) : 1.0;
+      const rad = lerp(0.095, 0.052, t) * tipCap;
+      for (let j = 0; j <= segR; j++) {
+        const u = j / segR, a = u * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        pos.push(
+          p[0] + (rx * ca + ux * sa) * rad,
+          p[1] + (ry * ca + uy * sa) * rad,
+          p[2] + (rz * ca + uz * sa) * rad
+        );
+        uv.push(u, t * 2.0);
+      }
+    }
+    for (let i = 0; i < segL; i++) for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j, b = a + segR + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Continuous smooth flowing hero scarf ribbon (eliminates stair-stepped blocks!)
+  function makeScarfMesh(segL = 18) {
+    const pos = [], uv = [], idx = [], segR = 6;
+    for (let i = 0; i <= segL; i++) {
+      const t = i / segL;
+      const cx = Math.sin(t * Math.PI * 1.45) * 0.14 * t;
+      const cy = 0.04 * Math.sin(t * Math.PI) + t * 0.12;
+      const cz = -t * 1.12;
+      const halfW = lerp(0.115, 0.045, t) * (t > 0.92 ? (1 - (t - 0.92) / 0.08) : 1);
+      const halfH = 0.018 * (1 - t * 0.4);
+      for (let j = 0; j <= segR; j++) {
+        const u = j / segR, a = u * Math.PI * 2;
+        pos.push(cx + Math.cos(a) * halfW, cy + Math.sin(a) * halfH, cz);
+        uv.push(u, t);
+      }
+    }
+    for (let i = 0; i < segL; i++) for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j, b = a + segR + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Delicate sculpted inverted-triangle feline nose
+  function makeCatNose(lat = 8, lon = 12) {
+    const pos = [], uv = [], idx = [];
+    for (let y = 0; y <= lat; y++) {
+      const v = y / lat, th = v * Math.PI, st = Math.sin(th), ct = Math.cos(th);
+      for (let x = 0; x <= lon; x++) {
+        const u = x / lon, ph = (u - 0.5) * Math.PI * 2;
+        let nx = st * Math.sin(ph), ny = ct, nz = st * Math.cos(ph);
+        // Wider at top (+Y), tapering to delicate point at bottom (-Y)
+        const triScale = lerp(0.35, 1.18, (ny + 1) * 0.5);
+        pos.push(nx * triScale * 0.048, ny * 0.032, nz * 0.034);
+        uv.push(u, v);
+      }
+    }
+    for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) {
+      const a = y * (lon + 1) + x, b = a + lon + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  function makeSphere(lat = 12, lon = 16) {
+    const pos = [], norm = [], uv = [], idx = [];
+    for (let y = 0; y <= lat; y++) {
+      const v = y/lat, th = v*Math.PI, st = Math.sin(th), ct = Math.cos(th);
+      for (let x = 0; x <= lon; x++) {
+        const u = x/lon, ph = u*Math.PI*2, nx = st*Math.cos(ph), ny = ct, nz = st*Math.sin(ph);
+        pos.push(nx,ny,nz); norm.push(nx,ny,nz); uv.push(u,v);
+      }
+    }
+    for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) { const a = y*(lon+1)+x, b = a+lon+1; idx.push(a,b,a+1, b,b+1,a+1); }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function makeCone(seg = 8, r = 0.2, h = 0.8) {
+    const pos = [], norm = [], uv = [], idx = [];
+    for (let i = 0; i <= seg; i++) {
+      const u = i/seg, a = u*Math.PI*2, ca = Math.cos(a), sa = Math.sin(a);
+      pos.push(ca*r,0,sa*r); norm.push(ca,0.4,sa); uv.push(u,0);
+      pos.push(0,h,0);       norm.push(ca,0.7,sa); uv.push(u,1);
+    }
+    for (let i = 0; i < seg; i++) { const k = i*2; idx.push(k,k+2,k+1); }
+    return createMesh(pos, norm, uv, idx);
+  }
+
+  function makeBox() {
+    const p = [-1,-1,1,1,-1,1,1,1,1,-1,1,1, 1,-1,-1,-1,-1,-1,-1,1,-1,1,1,-1, -1,1,1,1,1,1,1,1,-1,-1,1,-1, -1,-1,-1,1,-1,-1,1,-1,1,-1,-1,1, 1,-1,1,1,-1,-1,1,1,-1,1,1,1, -1,-1,-1,-1,-1,1,-1,1,1,-1,1,-1];
+    const n = [0,0,1,0,0,1,0,0,1,0,0,1, 0,0,-1,0,0,-1,0,0,-1,0,0,-1, 0,1,0,0,1,0,0,1,0,0,1,0, 0,-1,0,0,-1,0,0,-1,0,0,-1,0, 1,0,0,1,0,0,1,0,0,1,0,0, -1,0,0,-1,0,0,-1,0,0,-1,0,0];
+    const u = []; for (let i = 0; i < 6; i++) u.push(0,0,1,0,1,1,0,1);
+    const ix = []; for (let i = 0; i < 6; i++) { const k = i*4; ix.push(k,k+1,k+2, k,k+2,k+3); }
+    return createMesh(p, n, u, ix);
+  }
+
+  function makePlane(size = 34) {
+    return createMesh([-size,0,-size, size,0,-size, size,0,size, -size,0,size], [0,1,0,0,1,0,0,1,0,0,1,0], [0,0,1,0,1,1,0,1], [0,2,1,0,3,2]);
+  }
+
+  // === Exotic Shorthair "Busakawa" Hero Sculpted Meshes (Flat-faced, chubby, plush & adorable!) ===
+  function makeExoticHead(lat = 30, lon = 38) {
+    const pos = [], uv = [], idx = [];
+    for (let y = 0; y <= lat; y++) {
+      const v = y / lat, th = v * Math.PI, st = Math.sin(th), ct = Math.cos(th);
+      for (let x = 0; x <= lon; x++) {
+        const u = x / lon, ph = (u - 0.5) * Math.PI * 2;
+        const nx = st * Math.sin(ph), ny = ct, nz = st * Math.cos(ph);
+        let sx = 1.08, sy = 0.96, sz = 0.92;
+        // Authentic flat-faced brachycephalic front plane ("ペチャ顔")
+        if (nz > 0.30) {
+          sz -= 0.17 * Math.pow((nz - 0.30) / 0.70, 1.45);
+        }
+        // Chubby, squishy drooping lower cheeks ("むちむちほっぺ")
+        if (ny < 0.14 && ny > -0.72) {
+          const cheekBand = Math.exp(-Math.pow(ny + 0.24, 2) * 8.5);
+          const sideMask = Math.min(1.0, Math.abs(nx) * 1.35);
+          sx += (0.22 + 0.014 * Math.sin(ph * 10.0) * sideMask) * cheekBand;
+          if (ny < -0.10) sy += 0.07 * cheekBand * sideMask;
+        }
+        // Integrated sculpted plump "ω" jowl whisker pads directly on the face (zero glued-on balls!)
+        if (nz > 0.45 && ny < 0.02 && ny > -0.58) {
+          const padL = Math.exp(-(Math.pow(nx + 0.21, 2) * 28 + Math.pow(ny + 0.21, 2) * 24));
+          const padR = Math.exp(-(Math.pow(nx - 0.21, 2) * 28 + Math.pow(ny + 0.21, 2) * 24));
+          const chin = Math.exp(-(nx * nx * 32 + Math.pow(ny + 0.42, 2) * 28));
+          sz += 0.155 * (padL + padR) + 0.075 * chin;
+          // Soft philtrum cleft right down the center between the two plump jowls
+          sz -= 0.045 * Math.exp(-(nx * nx * 160 + Math.pow(ny + 0.22, 2) * 20));
+        }
+        // Soft plush brow ridge overhanging the upper eyelids
+        if (nz > 0.32 && ny > 0.16 && ny < 0.48) {
+          const brow = Math.exp(-Math.pow(ny - 0.30, 2) * 26) * Math.exp(-nx * nx * 2.8);
+          sz += 0.085 * brow;
+        }
+        // Wide-set shallow eye sockets
+        if (nz > 0.35 && ny > -0.10 && ny < 0.34) {
+          sz -= 0.085 * (Math.exp(-(Math.pow(nx + 0.41, 2) * 16 + Math.pow(ny - 0.07, 2) * 18)) + Math.exp(-(Math.pow(nx - 0.41, 2) * 16 + Math.pow(ny - 0.07, 2) * 18)));
+        }
+        pos.push(nx * sx * 0.45, ny * sy * 0.41, nz * sz * 0.36);
+        uv.push(u, v);
+      }
+    }
+    for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) {
+      const a = y * (lon + 1) + x, b = a + lon + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Small, short, rounded-tip Exotic Shorthair ear (teddy-bear silhouette!)
+  function makeExoticEar(seg = 14) {
+    const pos = [], uv = [], idx = [], rings = 8;
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      const dome = Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.max(0, (t - 0.45) / 0.55), 2.2)));
+      const radX = lerp(0.18, 0.11, t) * dome;
+      const radZ = lerp(0.12, 0.07, t) * dome;
+      const y = t * 0.28;
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg, a = u * Math.PI * 2;
+        let x = Math.cos(a) * radX, z = Math.sin(a) * radZ;
+        if (z > 0) z *= 0.45;
+        pos.push(x, y, z); uv.push(u, t);
+      }
+    }
+    for (let r = 0; r < rings; r++) for (let i = 0; i < seg; i++) {
+      const a = r * (seg + 1) + i, b = a + seg + 1;
+      idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Chubby, compact, plush cobby Exotic Shorthair torso ("ずんぐりむっくり・もっちり")
+  function makeExoticTorso(segZ = 20, segR = 20) {
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= segZ; i++) {
+      const t = i / segZ, z = (t - 0.5) * 1.32, cap = Math.sin(t * Math.PI);
+      const belly = Math.exp(-Math.pow(t - 0.48, 2) * 8) * 0.14;
+      const chest = Math.exp(-Math.pow(t - 0.78, 2) * 14) * 0.11;
+      const rx = (0.39 + belly + chest) * Math.pow(cap, 0.38);
+      const ry = (0.38 + belly * 1.05 + chest) * Math.pow(cap, 0.38);
+      const archY = Math.sin(t * Math.PI) * 0.05;
+      for (let j = 0; j <= segR; j++) {
+        const u = j / segR, a = u * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        pos.push(ca * rx, sa * ry + archY, z);
+        uv.push(u, t);
+      }
+    }
+    for (let i = 0; i < segZ; i++) for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j, b = a + segR + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Thick, fluffy plush bottle-brush tail with rounded pom-pom tip!
+  function makeExoticTail(segL = 20, segR = 12) {
+    const pos = [], uv = [], idx = [];
+    const spine = (t) => [
+      Math.sin(t * Math.PI * 1.1) * 0.08,
+      Math.sin(t * Math.PI * 0.70) * 0.50 + t * 0.26,
+      -t * 0.78 - Math.sin(t * Math.PI) * 0.12
+    ];
+    for (let i = 0; i <= segL; i++) {
+      const t = i / segL;
+      const p0 = spine(Math.max(0, t - 0.02)), p1 = spine(Math.min(1, t + 0.02));
+      let tx = p1[0] - p0[0], ty = p1[1] - p0[1], tz = p1[2] - p0[2];
+      const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      let rx = tz, ry = 0, rz = -tx;
+      const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
+      const ux = ty * rz - tz * ry, uy = tz * rx - tx * rz, uz = tx * ry - ty * rx;
+      const p = spine(t);
+      const tipCap = t > 0.85 ? Math.sqrt(Math.max(0.03, 1 - Math.pow((t - 0.85) / 0.15, 2))) : 1.0;
+      const rad = (0.118 + Math.sin(t * Math.PI) * 0.025) * tipCap;
+      for (let j = 0; j <= segR; j++) {
+        const u = j / segR, a = u * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        pos.push(
+          p[0] + (rx * ca + ux * sa) * rad,
+          p[1] + (ry * ca + uy * sa) * rad,
+          p[2] + (rz * ca + uz * sa) * rad
+        );
+        uv.push(u, t * 1.8);
+      }
+    }
+    for (let i = 0; i < segL; i++) for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j, b = a + segR + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  const MESH = {
+    pipe: makeHollowPipe(20, 1.15, 0.90, 2.2),
+    exoticHead: makeExoticHead(24, 30),
+    exoticEar: makeExoticEar(12),
+    exoticTorso: makeExoticTorso(18, 18),
+    exoticTail: makeExoticTail(16, 10),
+    catHead: makeSculptedCatHead(16, 20),
+    catTorso: makeSculptedTorso(14, 14),
+    catEar: makeCatEar(10),
+    catLimb: makeTaperedLimb(10),
+    catTail: makeCatTailMesh(14, 8),
+    catNose: makeCatNose(8, 10),
+    scarf: makeScarfMesh(14),
+    sphereLo: makeSphere(10, 14),
+    sphereShield: makeSphere(14, 18),
+    claw: makeCone(8, 0.13, 0.78),
+    box: makeBox(),
+    floor: makePlane(34),
+  };
+
+  // Single-draw-call enemy stray cat (Torso + Head + Ears + 4 Legs + Tail = 1 VAO!)
+  MESH.strayMerged = batchMeshes([
+    { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0 },
+    { mesh: MESH.catHead,  tx: 0, ty: 0.42, tz: 0.78 },
+    { mesh: MESH.catEar,   tx: -0.20, ty: 0.65, tz: 0.79, rx: -0.2, rz:  0.28, sx: 0.9, sy: 0.9, sz: 0.9 },
+    { mesh: MESH.catEar,   tx:  0.20, ty: 0.65, tz: 0.79, rx: -0.2, rz: -0.28, sx: 0.9, sy: 0.9, sz: 0.9 },
+    { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catTail,  tx: 0, ty: 0.22, tz: -0.66, rx: -0.1, sx: 0.9, sy: 0.9, sz: 0.9 },
+  ]);
+  // Merged Hero Exotic Head + Rounded Ears (1 draw call instead of 5 in normal play!)
+  MESH.exoticHeadMerged = batchMeshes([
+    { mesh: MESH.exoticHead, tx: 0, ty: 0, tz: 0, sx: 1.06, sy: 1.03, sz: 1.02 },
+    { mesh: MESH.exoticEar,  tx: -0.30, ty: 0.20, tz: 0.00, rx: -0.10, ry: -0.18, rz:  0.56, sx: 0.96, sy: 0.94, sz: 0.96 },
+    { mesh: MESH.exoticEar,  tx:  0.30, ty: 0.20, tz: 0.00, rx: -0.10, ry:  0.18, rz: -0.56, sx: 0.96, sy: 0.94, sz: 0.96 },
+  ]);
+
+  // Static Batched 1981 Vacant Lot Stage (104 draw calls -> 6 draw calls total!)
+  const STAGE_BATCH = (() => {
+    const conc = [
+      { mesh: MESH.pipe, tx: -1.35, ty: 1.15, tz: -7.8 },
+      { mesh: MESH.pipe, tx:  1.35, ty: 1.15, tz: -7.8 },
+      { mesh: MESH.pipe, tx:  0.00, ty: 3.12, tz: -7.8 },
+    ];
+    for (let x = -11; x <= 11; x += 2.2) conc.push({ mesh: MESH.box, tx: x, ty: 1.1, tz: -10.8, sx: 1.04, sy: 1.1, sz: 0.24 });
+    for (let z = -9; z <= 7; z += 2.2) {
+      conc.push({ mesh: MESH.box, tx: -12.2, ty: 1.1, tz: z, sx: 0.24, sy: 1.1, sz: 1.04 });
+      conc.push({ mesh: MESH.box, tx:  12.2, ty: 1.1, tz: z, sx: 0.24, sy: 1.1, sz: 1.04 });
+    }
+    const wood = [
+      { mesh: MESH.box, tx: -11.2, ty: 4.6, tz: -9.8, sx: 0.22, sy: 4.6, sz: 0.22 },
+      { mesh: MESH.box, tx:  11.2, ty: 4.6, tz: -9.8, sx: 0.22, sy: 4.6, sz: 0.22 },
+      { mesh: MESH.box, tx: -8.6, ty: 0.65, tz: -5.8, ry: 0.3, sx: 0.72, sy: 0.62, sz: 0.72 },
+      { mesh: MESH.box, tx: -7.4, ty: 0.55, tz: -6.4, ry: 0.3, sx: 0.72, sy: 0.62, sz: 0.72 },
+      { mesh: MESH.box, tx:  8.5, ty: 0.65, tz: -5.2, ry: 0.3, sx: 0.72, sy: 0.62, sz: 0.72 },
+      { mesh: MESH.box, tx:  9.2, ty: 1.65, tz: -5.4, ry: 0.3, sx: 0.72, sy: 0.62, sz: 0.72 },
+    ];
+    const dark = [
+      { mesh: MESH.box, tx: -11.2, ty: 7.8, tz: -9.8, sx: 1.6, sy: 0.10, sz: 0.10 },
+      { mesh: MESH.box, tx:  11.2, ty: 7.8, tz: -9.8, sx: 1.6, sy: 0.10, sz: 0.10 },
+    ];
+    for (const wy of [7.6, 7.1, 6.6]) {
+      for (let s = 0; s < 10; s++) {
+        const t0 = s / 10, t1 = (s + 1) / 10;
+        const x0 = lerp(-11.2, 11.2, t0), x1 = lerp(-11.2, 11.2, t1);
+        const y0 = wy - Math.sin(t0 * Math.PI) * 1.15, y1 = wy - Math.sin(t1 * Math.PI) * 1.15;
+        dark.push({ mesh: MESH.box, tx: (x0+x1)*0.5, ty: (y0+y1)*0.5, tz: -9.8, rz: Math.atan2(y1-y0, x1-x0), sx: 1.18, sy: 0.025, sz: 0.025 });
+      }
+    }
+    for (let i = 0; i < 3; i++) dark.push({ mesh: MESH.sphereLo, tx: -7.8 + i*1.15, ty: 0.32, tz: 4.2 - i*0.4, ry: 0.4, sx: 0.45, sy: 0.48, sz: 0.20 });
+    const red = [
+      { mesh: MESH.box,      tx: -10.2, ty: 1.45, tz: -8.8, ry: 0.35, sx: 0.72, sy: 1.45, sz: 0.55 },
+      { mesh: MESH.sphereLo, tx:  10.2, ty: 0.95, tz: -8.8, sx: 0.34, sy: 0.95, sz: 0.34 },
+      { mesh: MESH.sphereLo, tx:  10.2, ty: 1.72, tz: -8.8, sx: 0.42, sy: 0.16, sz: 0.42 },
+    ];
+    const glow = [
+      { mesh: MESH.sphereLo, tx: -11.2*0.92, ty: 6.8, tz: -9.3, sx: 0.28, sy: 0.22, sz: 0.28 },
+      { mesh: MESH.sphereLo, tx:  11.2*0.92, ty: 6.8, tz: -9.3, sx: 0.28, sy: 0.22, sz: 0.28 },
+      { mesh: MESH.box,      tx: -9.95,      ty: 1.85, tz: -8.32, ry: 0.35, sx: 0.54, sy: 0.55, sz: 0.06 },
+    ];
+    const grass = [];
+    for (const [gx, gz] of [[-9.2, 1.5], [9.4, 2.2], [-4.8, -8.8], [5.2, -8.6], [8.8, -1.8]]) {
+      for (let b = -1; b <= 1; b++) grass.push({ mesh: MESH.claw, tx: gx + b*0.24, ty: 0.45, tz: gz, ry: b*0.6, sx: 0.08, sy: 0.48, sz: 0.08 });
+    }
+    return {
+      concrete: batchMeshes(conc),
+      wood: batchMeshes(wood),
+      dark: batchMeshes(dark),
+      red: batchMeshes(red),
+      glow: batchMeshes(glow),
+      grass: batchMeshes(grass),
+    };
+  })();
+
+  // Zero-GC Pre-Allocated Matrix Pool (eliminates 400+ Float32Array allocations per frame!)
+  const projM = M4.create(), viewM = M4.create(), tmpM = M4.create(), identM = M4.create();
+  const _lm = M4.create(), _rootM = M4.create(), _eRoot = M4.create(), _bRoot = M4.create(), _vp = M4.create();
+  M4.identity(identM);
+  let activeTex = null, frameDrawCalls = 0, lastDrawCalls = 0;
+  function bindTex(tex) {
+    if (tex && tex !== activeTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); activeTex = tex; }
+  }
+  function drawPart(mesh, modelM, col, opts = {}) {
+    frameDrawCalls++;
+    if (opts.tex) bindTex(opts.tex);
+    gl.uniformMatrix4fv(U.uModel, false, modelM);
+    gl.uniform3fv(U.uColor, col);
+    gl.uniform3fv(U.uAccent, opts.accent || [0.30, 0.90, 0.48]);
+    gl.uniform1f(U.uRoughness, opts.rough ?? 0.52);
+    gl.uniform1f(U.uMetallic, opts.metal ?? 0.04);
+    gl.uniform1f(U.uEmissive, opts.emis ?? 0.0);
+    gl.uniform1f(U.uMatMode, opts.mode ?? 0.0);
+    gl.uniform1f(U.uAlpha, opts.alpha ?? 1.0);
+    gl.uniform1f(U.uShell, opts.shell ?? 0.0);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  // =========================================================================
+  // 3. Full Game Loop State (Life, Animation State Machine, Boss Victory)
+  // =========================================================================
+  const COATS = [
+    { name: 'クリーム', id: 4, iris: [0.98, 0.52, 0.10], scarf: [0.95, 0.16, 0.24], muzzle: [0.98, 0.94, 0.87], lidCol: [0.90, 0.72, 0.52] },
+    { name: 'グレー',   id: 5, iris: [1.00, 0.62, 0.10], scarf: [0.98, 0.42, 0.14], muzzle: [0.84, 0.86, 0.90], lidCol: [0.46, 0.50, 0.58] },
+    { name: 'ミケ',     id: 2, iris: [0.94, 0.56, 0.12], scarf: [0.16, 0.82, 1.00], muzzle: [0.98, 0.96, 0.92], lidCol: [0.94, 0.90, 0.84] },
+    { name: 'シロ',     id: 3, iris: [0.22, 0.80, 1.00], scarf: [0.88, 0.20, 0.82], muzzle: [0.99, 0.99, 1.00], lidCol: [0.93, 0.95, 0.98] },
+  ];
+
+  const state = {
+    started: false, ended: false, endless: false,
+    mode: 'touch', coatIdx: 0,
+    hp: 5, maxHp: 5, invuln: 0,
+    ko: 0, combo: 0, maxCombo: 0, comboTimer: 0,
+    lv: 1, exp: 0, expNext: 8,
+    ultGauge: 40, ultActive: 0, ultJumpTimer: 0,
+    speedBoost: 1.0, clawRange: 1.0, burstPower: 1.0,
+    clones: [], growthTimer: 0,
+    hitstop: 0, slowmo: 0, shake: 0, time: 0,
+    actionLabel: '待機',
+    cat: {
+      x: 0, y: 0.78, z: 2.5, vx: 0, vy: 0, vz: 0,
+      tx: 0, tz: 2.5, yaw: Math.PI, roll: 0, flipSpin: 0,
+      animState: 'IDLE', // IDLE | GALLOP | LUNGE | PUNCH | GUARD | BURST | ULTIMATE | VICTORY
+      idleTimer: 0, stride: 0, guarding: false, guardTime: 0, guardEnergy: 0,
+      punchTimer: 0, punchMax: 0.24, punchSide: 1, punchSeq: 0, lungeTimer: 0,
+      strikePending: false, strikeTarget: null, strikeX: 0, strikeZ: 0, strikeAir: false,
+      landSquash: 0, guardSnap: 0, burstSnap: 0, hurtTimer: 0, prevY: 0.78,
+      pupil: 0.24, earFold: 0, tailPhase: 0, scarfPhase: 0,
+      trail: [],
+    },
+    enemies: [], bottles: [], boss: null, nextBossKo: 20,
+    orbs: [], slashes: [], rings: [], sparks: [], popups: [],
+    camPos: [0, 7.6, 12.2], fov: 52, fovKick: 0,
+  };
+
+  // S01-B: Zero-GC Fixed-Size Ground Dust Puff Ring Buffer (36 pre-allocated slots, zero array churn!)
+  const FX_DUST = Array.from({ length: 36 }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 8, life: 0, maxLife: 0.35 }));
+  let fxDustHead = 0;
+  function spawnDust(x, y, z, count = 5, spread = 2.6) {
+    for (let i = 0; i < count; i++) {
+      const d = FX_DUST[fxDustHead]; fxDustHead = (fxDustHead + 1) % FX_DUST.length;
+      const a = Math.random() * 6.283, sp = (0.45 + Math.random() * 0.75) * spread;
+      d.active = true; d.x = x + Math.cos(a) * 0.25; d.y = y + 0.08; d.z = z + Math.sin(a) * 0.25;
+      d.vx = Math.cos(a) * sp; d.vy = 0.65 + Math.random() * 1.1; d.vz = Math.sin(a) * sp;
+      d.r = 9 + Math.random() * 9; d.maxLife = 0.28 + Math.random() * 0.16; d.life = d.maxLife;
+    }
+  }
+
+  // S01-A: 3-Phase Crisp Motion Curve (Anticipation 0..0.15 -> Explosive Snap 0.15..0.45 -> Crisp Settle 0.45..1.0)
+  function snapCurve(u) {
+    const t = clamp(u, 0, 1);
+    if (t < 0.15) return -0.22 * (t / 0.15);
+    if (t < 0.45) { const p = (t - 0.15) / 0.30; return -0.22 + 1.40 * (1 - Math.pow(1 - p, 3)); }
+    const p = (t - 0.45) / 0.55;
+    return 1.18 * Math.pow(1 - p, 2);
+  }
+
+  const audio = new NekoSoundEngine();
+  function showToast(text, color = '#ffffff') {
+    const el = document.getElementById('toast');
+    el.textContent = text; el.style.color = color;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 720);
+  }
+  function addPopup(wx, wy, wz, text, col = '#ffcf48') {
+    state.popups.push({ x: wx, y: wy + 1.1, z: wz, text, col, life: 0.65, maxLife: 0.65 });
+  }
+  function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (_) {} } }
+
+  function spawnBottles() {
+    state.bottles.length = 0;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      state.bottles.push({
+        x: Math.cos(a) * 6.4, y: 0.36, z: Math.sin(a) * 4.6,
+        col: i % 2 === 0 ? [0.22, 0.78, 0.42] : [0.85, 0.56, 0.16], alive: true
+      });
+    }
+  }
+
+  function maintainEnemyHorde() {
+    if (state.ended) return;
+    const targetCount = Math.min(5 + state.lv * 2, state.endless ? 16 : 11); // Dynamic swarm scaling within 60fps 1-DC budget
+    while (state.enemies.length < targetCount) {
+      const ang = Math.random() * Math.PI * 2, rad = 6.2 + Math.random() * 3.4;
+      const roll = Math.random();
+      const kind = roll < 0.24 ? 'crow' : (roll < 0.44 ? 'shield' : 'soldier');
+      state.enemies.push({
+        kind,
+        x: clamp(Math.cos(ang)*rad, -10.0, 10.0),
+        y: kind === 'crow' ? (2.8 + Math.random()*1.2) : 0.68,
+        z: clamp(Math.sin(ang)*(rad*0.72), -7.4, 7.2),
+        vx: 0, vy: 0, vz: 0,
+        hp: kind === 'shield' ? 2 : 1, r: kind === 'shield' ? 0.85 : 0.64,
+        knocked: 0, phase: Math.random()*6.28, atkCool: 1.8 + Math.random()*2.2, tele: 0, alive: true,
+      });
+    }
+    if (!state.boss && state.ko >= state.nextBossKo) {
+      state.nextBossKo += 25;
+      state.boss = {
+        x: 0, y: 0.95, z: -3.5, vx: 0, vz: 0, r: 1.85,
+        hp: 16 + state.lv * 3, maxHp: 16 + state.lv * 3,
+        phase: 0, state: 'move', timer: 1.9, targetX: 0, targetZ: 0,
+      };
+      audio.bossMode = true;
+      document.getElementById('bossHud').classList.add('show');
+      showToast('😾 空き地の番長・ボス猫トラジロウ 降臨！', '#ff3e64');
+      audio.playBurst();
+    }
+  }
+
+  function resetGame() {
+    state.ended = false; state.endless = false;
+    state.hp = state.maxHp; state.invuln = 0;
+    state.ko = 0; state.combo = 0; state.maxCombo = 0; state.comboTimer = 0;
+    state.lv = 1; state.exp = 0; state.expNext = 8;
+    state.ultGauge = 40; state.ultActive = 0;
+    state.speedBoost = 1.0; state.clawRange = 1.0; state.burstPower = 1.0;
+    state.clones.length = 0; state.enemies.length = 0; state.orbs.length = 0;
+    state.boss = null; state.nextBossKo = 15; audio.bossMode = false;
+    state.cat.x = 0; state.cat.y = 0.78; state.cat.z = 2.5; state.cat.vx = 0; state.cat.vy = 0; state.cat.vz = 0;
+    state.cat.animState = 'IDLE'; state.cat.guarding = false;
+    document.getElementById('bossHud').classList.remove('show');
+    document.getElementById('growthBar').classList.remove('show');
+    document.getElementById('resultOverlay').classList.add('hidden');
+    spawnBottles(); maintainEnemyHorde();
+  }
+  spawnBottles(); maintainEnemyHorde();
+
+  function showResult(victory) {
+    state.ended = true;
+    audio.bossMode = false;
+    state.cat.animState = victory ? 'VICTORY' : 'IDLE';
+    document.getElementById('resTitle').textContent = victory ? '🏆 空き地の縄張り制覇！' : '😿 体力が尽きた…リベンジだ！';
+    document.getElementById('resSub').textContent = victory ? '番長ボス猫・トラジロウを見事に撃破した！' : 'グーガードで攻撃を弾き返して反撃しよう！';
+    const rank = victory ? (state.hp >= 4 && state.maxCombo >= 20 ? 'S' : 'A') : 'B';
+    document.getElementById('resRank').textContent = rank;
+    document.getElementById('resKo').textContent = `${state.ko}体`;
+    document.getElementById('resCombo').textContent = `${state.maxCombo} HIT`;
+    document.getElementById('resLv').textContent = `LV.${state.lv}`;
+    document.getElementById('btnContinueEndless').style.display = victory ? 'block' : 'none';
+    document.getElementById('resultOverlay').classList.remove('hidden');
+    if (victory) audio.playFanfare(true);
+  }
+
+  const UPGRADES = [
+    { id: 'spd',   title: '⚡ 神速ブースト', desc: '飛翔速度 +22%', apply: () => { state.speedBoost += 0.22; } },
+    { id: 'claw',  title: '🐾 蒼炎クロウ',   desc: '爪範囲＆威力 +28%', apply: () => { state.clawRange += 0.28; } },
+    { id: 'burst', title: '🖐 パー解放強化', desc: '解放衝撃波 +35%', apply: () => { state.burstPower += 0.35; } },
+    { id: 'clone', title: '👥 分身シャドウ', desc: '共闘分身 +1体', apply: () => { state.clones.push({ x: state.cat.x, y: 0.8, z: state.cat.z, yaw: 0, phase: Math.random()*6 }); } },
+  ];
+
+  function openLevelUp() {
+    state.lv++; state.exp = 0; state.expNext = Math.round(state.expNext * 1.35 + 4);
+    audio.playFanfare(false);
+    showToast(`✨ LEVEL UP! LV.${state.lv}`, '#52ffa8');
+    const pool = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
+    const bar = document.getElementById('growthBar'); bar.innerHTML = '';
+    pool.forEach(u => {
+      const btn = document.createElement('button'); btn.className = 'grow-card';
+      btn.innerHTML = `<strong>${u.title}</strong><span>${u.desc}</span>`;
+      btn.onclick = () => { u.apply(); bar.classList.remove('show'); showToast(`🔥 強化：${u.title}`, '#ffcf48'); audio.playPyun(1.3); };
+      bar.appendChild(btn);
+    });
+    bar.classList.add('show'); state.growthTimer = 5.5; bar._auto = pool[0];
+  }
+
+  // =========================================================================
+  // 4. Combat Commands (3D High Vault, Guu-Guard, Paa-Burst/Ultimate)
+  // =========================================================================
+  // S01-E: Zero-Teleport Physical Approach -> Contact Paw-Swipe Strike!
+  function executeContactStrike(c, isBig) {
+    c.strikePending = false;
+    c.punchMax = isBig ? 0.28 : 0.24;
+    c.punchTimer = c.punchMax;
+    c.punchSide *= -1;
+    c.punchSeq = (c.punchSeq + 1) % 3;
+    const isFinisher = c.punchSeq === 2 || isBig;
+    c.animState = 'PUNCH';
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const hitX = c.x + fx * 1.15, hitZ = c.z + fz * 1.15;
+    state.actionLabel = isFinisher ? '🐾 クロス猫パンチ！' : '🐾 猫パンチ！';
+    spawnDust(c.x, 0.05, c.z, isFinisher ? 5 : 3, 2.4);
+    if (isFinisher) state.fovKick = Math.max(state.fovKick, 4.0);
+    audio.playSlash(isFinisher);
+    if (isFinisher || (state.combo % 3 === 0)) audio.playBattleYowl(state.combo);
+    state.slashes.push({ x: hitX, y: c.y + 0.35, z: hitZ, ang: c.yaw, life: 0.20, maxLife: 0.20, big: isFinisher });
+    hitIn3DSphere(hitX, c.y, hitZ, (isFinisher ? 2.8 : 2.3) * state.clawRange, fx, fz, isFinisher ? 22 : 17, false);
+  }
+
+  function trigger3DLunge(tx, tz, preferAir = false) {
+    if (state.ended) return;
+    const c = state.cat; c.guarding = false;
+    let best = null, bestD = 7.8;
+    if (state.boss) { const d = Math.hypot(state.boss.x - tx, state.boss.z - tz); if (d < bestD) { bestD = d; best = state.boss; } }
+    for (const e of state.enemies) {
+      if (!e.alive || e.knocked > 0) continue;
+      const d = Math.hypot(e.x - tx, e.z - tz) - (preferAir && e.kind === 'crow' ? 2.6 : 0);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    const destX = best ? best.x : tx;
+    const highVault = preferAir || (best && best.kind === 'crow') || (Math.abs(destX) < 2.6 && tz < -5.2);
+    const destY = best ? best.y : (highVault ? 3.8 : 0.78);
+    const destZ = best ? best.z : tz;
+    const dx = destX - c.x, dy = destY - c.y, dz = destZ - c.z, dist = Math.hypot(dx, dy, dz) || 1;
+    c.yaw = Math.atan2(dx, dz);
+    c.strikeTarget = best; c.strikeX = destX; c.strikeZ = destZ; c.strikeAir = highVault;
+    spawnDust(c.x, 0.05, c.z, 3, 2.0);
+    audio.playPyun(highVault ? 1.25 : 1.0);
+    // If already within paw-reach, swing immediately! Otherwise physically leap/run to contact!
+    if (dist < 2.4) {
+      c.vx = (dx/dist) * 12; c.vz = (dz/dist) * 12;
+      c.vy = highVault ? 7.5 : 2.2;
+      c.lungeTimer = 0.08;
+      executeContactStrike(c, highVault);
+    } else {
+      const sp = 25 + state.speedBoost * 6;
+      c.vx = (dx/dist)*sp; c.vy = (dy/dist)*sp + (highVault ? 9.5 : 3.2); c.vz = (dz/dist)*sp;
+      c.lungeTimer = clamp(dist / sp + 0.06, 0.14, 0.38);
+      c.flipSpin = highVault ? 0.85 : 0.0;
+      c.strikePending = true;
+      c.animState = 'LUNGE';
+      state.actionLabel = '🐾 飛びかかり！';
+    }
+  }
+
+  function setGuard(active) {
+    if (state.ended) return;
+    const c = state.cat;
+    if (active && !c.guarding) {
+      // S01-A: Universal Instant Cancel into Guard (0 dead frames!)
+      c.lungeTimer = 0; c.punchTimer = 0; c.hurtTimer = 0; c.flipSpin = 0;
+      c.guarding = true; c.guardTime = 0; c.guardSnap = 1.0; c.animState = 'GUARD';
+      state.actionLabel = '✊ グー：威嚇アーチガード';
+      audio.playGuard(false);
+      let justGuarded = false;
+      if (state.boss && (state.boss.state === 'telegraph' || state.boss.state === 'charge')) {
+        state.boss.state = 'stunned'; state.boss.timer = 3.2;
+        damageBoss(6); justGuarded = true;
+      }
+      // S01-A2: Regular stray cats flashing red ⚠ telegraph can also be JUST-GUARD countered!
+      for (const e of state.enemies) {
+        if (!e.alive || e.tele <= 0) continue;
+        const d = Math.hypot(e.x - c.x, e.z - c.z);
+        if (d < 5.2) {
+          e.tele = 0; e.knocked = 0.65;
+          const dx = (e.x - c.x) / (d || 1), dz = (e.z - c.z) / (d || 1);
+          e.vx = dx * 22; e.vz = dz * 22; e.vy = 5.5;
+          justGuarded = true;
+        }
+      }
+      if (justGuarded) {
+        state.hp = Math.min(state.maxHp, state.hp + 1);
+        state.ultGauge = Math.min(100, state.ultGauge + 26);
+        state.slowmo = 0.18;
+        showToast('🛡 JUSTガード弾き返し＆回復!!', '#46b2ff');
+        addPopup(c.x, c.y, c.z, 'JUST GUARD!!', '#46b2ff');
+        audio.playGuard(true); vibrate([16, 20, 26]);
+        state.rings.push({ x: c.x, y: c.y, z: c.z, r: 0.5, maxR: 6.4, life: 0.38, maxLife: 0.38, col: '#46b2ff' });
+      }
+    } else if (!active && c.guarding) { c.guarding = false; }
+  }
+
+  function triggerPaaBurst() {
+    if (state.ended) return;
+    const c = state.cat;
+    if (state.ultGauge >= 100 && state.ultActive <= 0) { c.guarding = false; c.guardEnergy = 0; triggerUltimate(); return; }
+    const bonus = 1.0 + clamp(c.guardEnergy, 0, 1.0) * 0.85;
+    c.guarding = false; c.guardEnergy = 0; c.lungeTimer = 0; c.hurtTimer = 0;
+    c.vy = Math.max(c.vy, 9.2); c.flipSpin = 1.0; c.burstSnap = 1.0; c.animState = 'BURST';
+    const rad = 5.8 * state.burstPower * bonus;
+    state.actionLabel = '🖐 パー：高跳び解放バースト！';
+    showToast('💥 パー解放バースト!! いけっ!!', '#ffcf48');
+    audio.playBurst(); audio.playMeow(1.24); vibrate(26);
+    state.shake = Math.max(state.shake, 0.55);
+    state.rings.push({ x: c.x, y: c.y, z: c.z, r: 0.6, maxR: rad*1.18, life: 0.44, maxLife: 0.44, col: '#ffcf48' });
+    hitIn3DSphere(c.x, c.y, c.z, rad, 0, 0, 32 * bonus, true);
+  }
+
+  function triggerUltimate() {
+    if (state.ended) return;
+    if (state.ultGauge < 100 && state.ultActive <= 0) { showToast(`奥義ゲージ ${Math.floor(state.ultGauge)}% (100%でパー必殺!)`, '#ff94aa'); return; }
+    state.ultGauge = 0; state.ultActive = 2.8; state.ultJumpTimer = 0;
+    state.cat.guarding = false; state.cat.lungeTimer = 0; state.cat.hurtTimer = 0;
+    state.cat.vy = 11.8; state.cat.flipSpin = 1.4; state.cat.burstSnap = 1.2; state.cat.animState = 'ULTIMATE';
+    state.actionLabel = '⚡ パー必殺・神速猫乱舞!!';
+    showToast('⚡ パー必殺・神速猫乱舞!! いけっ!!', '#ff3e64');
+    audio.playMeow(1.40); audio.playBurst(); vibrate([25, 25, 45]);
+    state.shake = 0.68;
+  }
+
+  function hurtCat() {
+    if (state.invuln > 0 || state.ultActive > 0 || state.ended) return;
+    if (state.cat.guarding) {
+      state.ultGauge = Math.min(100, state.ultGauge + 12);
+      audio.playGuard(true); addPopup(state.cat.x, state.cat.y, state.cat.z, 'GUARD!', '#46b2ff');
+      state.invuln = 0.35; return;
+    }
+    state.hp = Math.max(0, state.hp - 1);
+    state.invuln = 1.1; state.shake = 0.45;
+    audio.playHurt(); vibrate(35);
+    addPopup(state.cat.x, state.cat.y, state.cat.z, 'OUCH!', '#ff3e64');
+    if (state.hp <= 0) showResult(false);
+  }
+
+  function damageBoss(dmg) {
+    const b = state.boss; if (!b) return;
+    const actual = Math.max(1, Math.round(dmg * (b.state === 'stunned' ? 1.8 : 1.0)));
+    b.hp = Math.max(0, b.hp - actual);
+    addHit(false); spawnSparks(b.x, b.y, b.z, '#ff3e64', 18);
+    addPopup(b.x, b.y, b.z, `-${actual * 150}`, '#ffcf48');
+    if (b.hp <= 0) {
+      spawnSparks(b.x, b.y, b.z, '#ffcf48', 46);
+      state.rings.push({ x: b.x, y: 0.2, z: b.z, r: 0.8, maxR: 9.5, life: 0.55, maxLife: 0.55, col: '#ffcf48' });
+      for (let i = 0; i < 8; i++) spawnOrb(b.x + (Math.random()-0.5)*2, b.y + 0.5, b.z + (Math.random()-0.5)*2);
+      state.ko += 5; state.boss = null; audio.bossMode = false;
+      document.getElementById('bossHud').classList.remove('show');
+      if (!state.endless) showResult(true);
+      else { showToast('👑 ボス猫撃破!! 無双続行！', '#ffcf48'); audio.playFanfare(true); }
+    }
+  }
+
+  function hitIn3DSphere(hx, hy, hz, radius, dirX, dirZ, knockSp, radial) {
+    let hits = 0;
+    if (state.boss && Math.hypot(state.boss.x - hx, state.boss.z - hz) < radius + state.boss.r) { hits++; damageBoss(radial ? 4 : 2); }
+    for (const bt of state.bottles) {
+      if (!bt.alive) continue;
+      if (Math.hypot(bt.x - hx, bt.z - hz) < radius + 0.5) {
+        bt.alive = false; hits++; audio.playGlass();
+        spawnSparks(bt.x, bt.y, bt.z, '#72ffb0', 12);
+        spawnOrb(bt.x, bt.y + 0.4, bt.z);
+        state.ultGauge = Math.min(100, state.ultGauge + 8);
+      }
+    }
+    for (const e of state.enemies) {
+      if (!e.alive || e.knocked > 0) continue;
+      const dx = e.x - hx, dy = (e.y - hy)*0.65, dz = e.z - hz, d = Math.hypot(dx, dy, dz);
+      if (d < radius + e.r) {
+        hits++;
+        const kx = radial ? (dx/(d||1)) : (dirX || dx/(d||1)), kz = radial ? (dz/(d||1)) : (dirZ || dz/(d||1));
+        e.hp -= (radial || state.ultActive > 0 ? 3 : 1);
+        if (e.hp <= 0) {
+          e.knocked = 0.68; e.vx = kx*knockSp; e.vz = kz*knockSp; e.vy = 6.2 + Math.random()*2.2;
+          addHit(true); spawnSparks(e.x, e.y, e.z, e.kind === 'crow' ? '#ff9e44' : '#ffcf48', 4);
+        } else {
+          e.vx = kx*11; e.vz = kz*11; spawnSparks(e.x, e.y, e.z, '#46b2ff', 3);
+        }
+      }
+    }
+    if (hits > 0) { if (hits >= 3) state.hitstop = Math.max(state.hitstop, 0.014); state.shake = Math.max(state.shake, Math.min(0.38, 0.10 + hits*0.035)); vibrate(10); }
+  }
+
+  function addHit(isKo) {
+    state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo); state.comboTimer = 3.2;
+    if (isKo) state.ultGauge = Math.min(100, state.ultGauge + 4.2);
+  }
+  function spawnOrb(x, y, z) { state.orbs.push({ x, y, z, vx: (Math.random()-0.5)*5, vy: 3+Math.random()*3, vz: (Math.random()-0.5)*5, life: 6.0 }); }
+  function spawnSparks(x, y, z, col, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random()*6.28, sp = 3 + Math.random()*11;
+      state.sparks.push({ x, y: y+0.3, z, vx: Math.cos(a)*sp, vy: 2+Math.random()*7, vz: Math.sin(a)*sp, life: 0.30+Math.random()*0.25, maxLife: 0.55, col });
+    }
+  }
+
+  // =========================================================================
+  // 5. Hand (Motion+Skin CV), Face (Cosine Z Auto), Touch Inputs
+  // =========================================================================
+  const euroX = new OneEuro(2.0, 0.16, 1.0), euroY = new OneEuro(2.0, 0.16, 1.0), euroZ = new OneEuro(1.5, 0.05, 1.0);
+  const input = { nx: 0, ny: 0, nz: 0, vx: 0, vy: 0, prevX: 0, prevY: 0, prevZ: 0, originX: 0.5, originY: 0.5, originScale: 0.22, calibrated: false, wasFist: false, fistFrames: 0, openFrames: 0, trackX: 64, trackY: 48, lostT: 1.0, handLocked: false, down: false, lungeCool: 0, cvTimer: 0, buf: { active: false, x: 0, z: 0, air: false, ttl: 0 } };
+
+  function requestLunge(tx, tz, preferAir) {
+    if (input.lungeCool <= 0) {
+      trigger3DLunge(tx, tz, preferAir);
+      input.lungeCool = 0.07;
+      input.buf.active = false;
+    } else {
+      // S01-A: 120ms Input Buffer (zero dropped inputs during rapid-fire chains!)
+      input.buf.active = true; input.buf.x = tx; input.buf.z = tz; input.buf.air = preferAir; input.buf.ttl = 0.12;
+    }
+  }
+
+  function screenToNorm(cx, cy) { return [((cx/(window.innerWidth||1))-0.5)*2, ((cy/(window.innerHeight||1))-0.5)*2]; }
+  glCanvas.addEventListener('pointerdown', (e) => {
+    audio.unlock(); if (!state.started || state.ended || state.mode !== 'touch') return;
+    if (e.button === 2) { setGuard(true); return; }
+    input.down = true;
+    const [nx, ny] = screenToNorm(e.clientX, e.clientY); input.nx = nx; input.ny = ny;
+    requestLunge(nx*9.2, ny*6.8, ny < -0.22);
+  });
+  glCanvas.addEventListener('contextmenu', e => e.preventDefault());
+  glCanvas.addEventListener('pointermove', (e) => {
+    if (!state.started || state.ended || state.mode !== 'touch') return;
+    const [nx, ny] = screenToNorm(e.clientX, e.clientY);
+    const sp = Math.hypot(nx - input.nx, ny - input.ny);
+    input.nx = nx; input.ny = ny;
+    // S01-A2: Gentle dragging steers & aims smoothly; deliberate fast flick triggers intentional pounce!
+    if (input.down && sp > 0.11) {
+      requestLunge(nx*9.2, ny*6.8, ny < -0.22);
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (state.mode !== 'touch') return;
+    if (e.button === 2 && state.cat.guarding) { triggerPaaBurst(); return; }
+    input.down = false;
+  });
+  window.addEventListener('keydown', (e) => {
+    audio.unlock(); if (!state.started || state.ended) return;
+    if (e.code === 'KeyG') setGuard(true);
+    if (e.code === 'Space') { e.preventDefault(); triggerPaaBurst(); }
+    if (e.code === 'KeyF') triggerUltimate();
+  });
+  window.addEventListener('keyup', (e) => { if (e.code === 'KeyG' && state.cat.guarding) triggerPaaBurst(); });
+
+  const camVideo = document.getElementById('camVideo'), camPip = document.getElementById('camPip');
+  const camOv = document.getElementById('camOverlay'), camOvCtx = camOv.getContext('2d', { willReadFrequently: true });
+  const cvW = 128, cvH = 96;
+  let camStream = null;
+  const handEngine = window.NekoHandEngine.create({ cvW, cvH });
+  const raisingRoom = window.NekoRaisingRoom.create();
+  window.__NEKO_HAND_BRIDGE__ = (landmarks21, dt = 0.033) => {
+    const hs = handEngine.injectLandmarks21(landmarks21, dt);
+    syncHandToInput(hs);
+    return hs;
+  };
+  // Flutter (iOS Swift / Android Kotlin) MediaPipe Face Landmarker 468-pt + 52-blendshape bridge!
+  window.__NEKO_FACE_BRIDGE__ = (faceState) => {
+    raisingRoom.setFaceState(faceState);
+    if (!raisingRoom.room.active && state.mode === 'face' && faceState) {
+      input.nx = clamp(faceState.x || 0, -1, 1);
+      input.ny = clamp(faceState.y || 0, -1, 1);
+      input.nz = clamp(faceState.z || 0, -1, 1);
+    }
+    return raisingRoom.room.face;
+  };
+
+  function syncHandToInput(hs) {
+    input.handLocked = hs.locked;
+    input.nx = hs.nx; input.ny = hs.ny; input.nz = hs.nz;
+    input.vx = hs.vx; input.vy = hs.vy;
+    input.handRoll = hs.handRoll; input.handYaw = hs.handYaw;
+    input.dirX = hs.dirX; input.dirY = hs.dirY;
+    input.tipX = hs.tipX; input.tipY = hs.tipY;
+    input.pinch = hs.pinch; input.petSpeed = hs.petSpeed;
+    input.fistFrames = hs.fistFrames; input.openFrames = hs.openFrames;
+  }
+
+  camPip.title = 'タップで手・顔の基準位置をリセット';
+  camPip.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    handEngine.reset();
+    showToast('🎯 手・顔の基準位置をリセットしました', '#46b2ff');
+  });
+
+  const simCamEnabled = new URLSearchParams(location.search).get('simcam') === '1';
+  const simCam = { active: false, x: 0.5, y: 0.55, scale: 1.0, tilt: 0, pose: 'open', faceX: 0.5, faceY: 0.34, showFace: true };
+  function readSimState() {
+    const hs = handEngine.state;
+    return {
+      mode: state.mode, scene: raisingRoom.room.active ? 'raising' : 'musou',
+      poseText: document.getElementById('camPose').textContent,
+      handLocked: hs.locked, pose: hs.pose, fillRatio: hs.fillRatio, pixAspect: hs.pixAspect,
+      nx: +hs.nx.toFixed(3), ny: +hs.ny.toFixed(3), handRoll: +hs.handRoll.toFixed(3),
+      catX: +state.cat.x.toFixed(2), catZ: +state.cat.z.toFixed(2), catRoll: +state.cat.roll.toFixed(3),
+      guarding: state.cat.guarding, animState: state.cat.animState, actionLabel: state.actionLabel,
+      combo: state.combo, punchTimer: +state.cat.punchTimer.toFixed(3), strikePending: state.cat.strikePending
+    };
+  }
+  function stepSim(n = 1, dt = 0.04) { for (let i = 0; i < n; i++) { processCamera(dt); update(dt); } }
+  if (simCamEnabled) {
+    const p = document.createElement('div');
+    p.id = 'simCamPanel';
+    p.style.cssText = 'position:fixed;left:6px;top:98px;z-index:40;background:rgba(12,8,16,0.92);border:1px solid #38ef7d;border-radius:8px;padding:6px;max-width:265px;font-size:10px;color:#dfffe8;pointer-events:auto;';
+    p.innerHTML = '<button id="runSimTests" style="padding:4px 8px;border-radius:6px;background:#1f7a4a;color:#fff;border:0;font-weight:800;cursor:pointer;">▶ 7項目テスト実行</button><pre id="simCamReport" style="margin:4px 0 0;white-space:pre-wrap;font-size:9px;max-height:230px;overflow:auto;">待機中</pre>';
+    document.body.appendChild(p);
+    p.querySelector('#runSimTests').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rep = {};
+      setScene('musou');
+      startCamera('hand');
+      // Test 1: Background Face + Wall Rejection
+      Object.assign(simCam, { pose: 'none', tilt: 0, showFace: true, faceX: 0.5, faceY: 0.30 });
+      handEngine.reset();
+      stepSim(12, 0.04);
+      const t1NoHand = readSimState();
+      Object.assign(simCam, { pose: 'open', x: 0.74, y: 0.66, scale: 1.0, tilt: 0 });
+      stepSim(8, 0.04);
+      const t1Open = readSimState();
+      rep.T1_faceWallReject = { pass: !t1NoHand.handLocked && t1Open.handLocked && !t1Open.guarding, noHandLocked: t1NoHand.handLocked, openLocked: t1Open.handLocked, pose: t1Open.poseText };
+
+      // Test 2: Smooth Hand Steering & Hand Orientation Sync
+      let accLunge = false;
+      const startX2 = state.cat.x;
+      for (let i = 1; i <= 18; i++) {
+        simCam.x = 0.74 - (0.50 * i / 18);
+        simCam.tilt = -0.42;
+        stepSim(1, 0.04);
+        if (state.cat.lungeTimer > 0) accLunge = true;
+      }
+      const t2 = readSimState();
+      const yawSyncLeft = Math.sin(state.cat.yaw) < -0.25;
+      rep.T2_handDirSync = { pass: t2.nx < -0.35 && t2.catX < startX2 - 2.0 && yawSyncLeft && t2.handRoll < -0.10 && !accLunge, nx: t2.nx, catX: t2.catX, yawSin: +Math.sin(state.cat.yaw).toFixed(2), handRoll: t2.handRoll, accLunge };
+
+      // Test 3: Deliberate Hand Flick -> Physical Contact Cat-Punch
+      simCam.tilt = 0; simCam.x = 0.48; stepSim(2, 0.04);
+      simCam.x = 0.84; stepSim(1, 0.04);
+      const t3Flick = readSimState();
+      stepSim(8, 0.04);
+      const t3After = readSimState();
+      rep.T3_handFlick = { pass: (t3Flick.strikePending || t3Flick.punchTimer > 0 || t3After.punchTimer > 0 || t3After.combo > 0), flickPose: t3Flick.poseText, action: t3After.actionLabel, combo: t3After.combo };
+
+      // Test 4: Fist Hold (Guard) -> Open Palm (Paa-Burst)
+      Object.assign(simCam, { pose: 'fist', x: 0.74, y: 0.66, scale: 1.0, tilt: 0 });
+      stepSim(8, 0.04);
+      const t4Fist = readSimState();
+      Object.assign(simCam, { pose: 'open', x: 0.74, y: 0.66, scale: 1.0, tilt: 0 });
+      stepSim(8, 0.04);
+      const t4Open = readSimState();
+      rep.T4_fistToPaa = { pass: t4Fist.guarding && !t4Open.guarding && t4Open.actionLabel.includes('パー'), fistGuard: t4Fist.guarding, fillRatio: t4Fist.fillRatio, openGuard: t4Open.guarding, openAction: t4Open.actionLabel };
+
+      // Test 5: Face Mode Auto-Action
+      startCamera('face');
+      handEngine.reset();
+      Object.assign(simCam, { showFace: true, faceX: 0.46, faceY: 0.45 });
+      stepSim(6, 0.04);
+      const startX5 = state.cat.x;
+      simCam.faceX = 0.72;
+      stepSim(16, 0.04);
+      const t5 = readSimState();
+      rep.T5_faceMode = { pass: t5.mode === 'face' && t5.nx > 0.35 && t5.catX > startX5 + 1.0, mode: t5.mode, nx: t5.nx, catX: t5.catX, startX: +startX5.toFixed(2), pose: t5.poseText };
+
+      // Test 6: Cat Raising Room Treat Feed
+      setScene('raising');
+      startCamera('hand');
+      handEngine.reset();
+      const xpBefore = raisingRoom.profile.bondXp + raisingRoom.profile.bondLevel * 100;
+      Object.assign(simCam, { pose: 'open', x: 0.50, y: 0.64, scale: 1.0, tilt: 0 });
+      stepSim(6, 0.04);
+      raisingRoom.spawnTreat(state.cat.x + 0.5, state.cat.z + 0.5);
+      stepSim(4, 0.04);
+      raisingRoom.dropTreat();
+      stepSim(18, 0.04);
+      const xpAfter = raisingRoom.profile.bondXp + raisingRoom.profile.bondLevel * 100;
+      const fed = raisingRoom.profile.treatsFed;
+      rep.T6_raisingMode = { pass: fed >= 1 && xpAfter > xpBefore, treatsFed: fed, xpDelta: xpAfter - xpBefore };
+
+      // Test 7: Growth Proportions (Kitten -> Adult) + Flutter __NEKO_FACE_BRIDGE__ (Face Sniff & Slow-Blink!)
+      raisingRoom.profile.growthStage = 0;
+      const kittenG = raisingRoom.getGrowthProps();
+      raisingRoom.profile.growthStage = 2;
+      const adultG = raisingRoom.getGrowthProps();
+      raisingRoom.room.face.cool = 0;
+      window.__NEKO_FACE_BRIDGE__({ x: 0, y: 0, z: 0.70, blink: 0, smile: 0 });
+      stepSim(6, 0.04);
+      const sniffBehavior = raisingRoom.room.behavior;
+      raisingRoom.room.face.cool = 0;
+      window.__NEKO_FACE_BRIDGE__({ x: 0, y: 0, z: 0.20, blink: 0.85, smile: 0.70 });
+      stepSim(6, 0.04);
+      const blinkBehavior = raisingRoom.room.behavior;
+      setScene('musou');
+      rep.T7_growthAndFaceBridge = {
+        pass: kittenG.headScale > adultG.headScale && kittenG.voicePitch > adultG.voicePitch && sniffBehavior === 'FACE_SNIFF' && blinkBehavior === 'SLOW_BLINK',
+        kittenHead: kittenG.headScale, adultHead: adultG.headScale, sniffBehavior, blinkBehavior
+      };
+
+      const allPass = Object.values(rep).every(r => r.pass);
+      p.querySelector('#simCamReport').textContent = (allPass ? 'ALL 7 PASS\n' : 'SOME FAIL\n') + JSON.stringify(rep, null, 2);
+    });
+  }
+  function drawSimCamFrame() {
+    camOvCtx.fillStyle = '#383230'; camOvCtx.fillRect(0, 0, cvW, cvH);
+    camOvCtx.fillStyle = '#52463e'; camOvCtx.fillRect(0, 0, cvW, 24);
+    if (simCam.showFace) {
+      camOvCtx.fillStyle = '#dba88a';
+      camOvCtx.beginPath(); camOvCtx.ellipse(simCam.faceX * cvW, simCam.faceY * cvH, 13, 17, 0, 0, 6.283); camOvCtx.fill();
+    }
+    if (state.mode === 'hand' && simCam.pose !== 'none') {
+      const hx = simCam.x * cvW, hy = simCam.y * cvH, sc = simCam.scale;
+      camOvCtx.save();
+      camOvCtx.translate(hx, hy);
+      camOvCtx.rotate(simCam.tilt || 0);
+      camOvCtx.fillStyle = '#e6b494';
+      if (simCam.pose === 'fist') {
+        camOvCtx.beginPath(); camOvCtx.arc(0, 0, 13 * sc, 0, 6.283); camOvCtx.fill();
+      } else {
+        camOvCtx.beginPath(); camOvCtx.arc(0, 5 * sc, 8.5 * sc, 0, 6.283); camOvCtx.fill();
+        for (let f = -2; f <= 2; f++) {
+          const ang = f * 0.34 - 1.57;
+          const fx = Math.cos(ang) * 21 * sc, fy = 5 * sc + Math.sin(ang) * 23 * sc;
+          camOvCtx.strokeStyle = '#e6b494'; camOvCtx.lineWidth = 2.6 * sc; camOvCtx.lineCap = 'round';
+          camOvCtx.beginPath(); camOvCtx.moveTo(f * 3.0 * sc, 3 * sc); camOvCtx.lineTo(fx, fy); camOvCtx.stroke();
+        }
+      }
+      camOvCtx.restore();
+    }
+  }
+
+  async function startCamera(targetMode) {
+    audio.unlock(); state.mode = targetMode; updateModeUI();
+    if (simCamEnabled) {
+      simCam.active = true; camPip.classList.add('show');
+      handEngine.reset();
+      return;
+    }
+    if (camStream) { camPip.classList.add('show'); handEngine.reset(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('カメラ非対応：タッチで出撃', '#ffcf48'); state.mode = 'touch'; updateModeUI(); return; }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 60 } }, audio: false });
+      camVideo.srcObject = camStream; await camVideo.play(); camPip.classList.add('show'); handEngine.reset();
+    } catch (_) { showToast('カメラ未許可：タッチで出撃', '#ffcf48'); state.mode = 'touch'; updateModeUI(); }
+  }
+  function stopCamera() { simCam.active = false; if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; camVideo.srcObject = null; } camPip.classList.remove('show'); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCamera(); audio.suspend(); } });
+  window.addEventListener('pagehide', () => { stopCamera(); audio.suspend(); });
+
+  // S01-G: Hand Orientation & 21-Point Compatible Engine Driver
+  function processCamera(dt) {
+    if (!simCam.active && (!camStream || camVideo.readyState < 2)) return;
+    input.cvTimer += dt; if (input.cvTimer < 0.032) return;
+    const cDt = input.cvTimer; input.cvTimer = 0;
+
+    if (simCam.active) {
+      drawSimCamFrame();
+    } else {
+      camOvCtx.save(); camOvCtx.translate(cvW, 0); camOvCtx.scale(-1, 1);
+      camOvCtx.drawImage(camVideo, 0, 0, cvW, cvH); camOvCtx.restore();
+    }
+    const img = camOvCtx.getImageData(0, 0, cvW, cvH).data;
+    const hs = handEngine.processImageData(img, state.mode, cDt);
+    syncHandToInput(hs);
+
+    if (!hs.locked) {
+      if (state.mode === 'hand') document.getElementById('camPose').textContent = '🖐手をかざして';
+      return;
+    }
+
+    if (state.mode === 'hand') {
+      if (!raisingRoom.room.active) {
+        if (hs.pose === 'fist') {
+          setGuard(true); hs.wasFist = true;
+          document.getElementById('camPose').textContent = '✊グー(防御)';
+        } else if (hs.openFrames >= 2) {
+          if (hs.wasFist) {
+            triggerPaaBurst(); hs.wasFist = false;
+            document.getElementById('camPose').textContent = '🖐パー解放!';
+          } else {
+            setGuard(false);
+            const handSp = Math.hypot(hs.vx, hs.vy);
+            const isPoke = hs.vz > 1.8 && hs.nz > 0.22;
+            if ((handSp > 5.4 || isPoke) && input.lungeCool <= 0) {
+              requestLunge(hs.nx * 9.4, hs.ny * 7.0, hs.ny < -0.22 || isPoke);
+              document.getElementById('camPose').textContent = isPoke ? '👉突き出し!' : '⚡フリック斬!';
+            } else {
+              document.getElementById('camPose').textContent = '🎯向きシンクロ';
+            }
+          }
+        }
+        if (hs.nz > 0.50 && state.ultGauge >= 100) triggerUltimate();
+      } else {
+        document.getElementById('camPose').textContent = hs.pinch ? '🤏つまみ給餌' : (hs.pose === 'fist' ? '✊グー' : '🖐なで/じゃれ');
+      }
+      const b = hs.bbox;
+      camOvCtx.strokeStyle = hs.pose === 'fist' ? '#46b2ff' : (hs.pinch ? '#ffcf48' : '#38ef7d');
+      camOvCtx.lineWidth = 2;
+      camOvCtx.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+      camOvCtx.beginPath(); camOvCtx.moveTo(b.rawX, b.rawY); camOvCtx.lineTo(b.tipPxX, b.tipPxY); camOvCtx.stroke();
+      camOvCtx.fillStyle = '#ffef78';
+      camOvCtx.beginPath(); camOvCtx.arc(b.tipPxX, b.tipPxY, 3.2, 0, 6.283); camOvCtx.fill();
+    } else if (state.mode === 'face') {
+      if (!raisingRoom.room.active) {
+        if (state.boss && state.boss.state === 'telegraph' && Math.abs(hs.vx) > 1.7) { setGuard(true); setTimeout(() => triggerPaaBurst(), 160); }
+        else if (hs.nz > 0.42 && state.ultGauge >= 100) triggerUltimate();
+        else if (Math.hypot(hs.vx, hs.vy) > 2.6 && input.lungeCool <= 0) { requestLunge(hs.nx * 9.5, hs.ny * 7.0, hs.ny < -0.2); }
+      } else {
+        // Feed Web face-camera proximity (nz) directly into Raising Room Face Approach!
+        raisingRoom.setFaceState({ x: hs.nx, y: hs.ny, z: hs.nz, yaw: hs.nx, pitch: hs.ny, blink: 0, smile: 0 });
+      }
+      document.getElementById('camPose').textContent = raisingRoom.room.active ? '😊顔接近検知' : '😼顔オート';
+      const b = hs.bbox;
+      camOvCtx.strokeStyle = '#ffcf48'; camOvCtx.lineWidth = 2;
+      camOvCtx.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+    }
+  }
+
+  // =========================================================================
+  // 6. Main Simulation & Adaptive DPR (60fps Frame Budget Guardian)
+  // =========================================================================
+  function update(rawDt) {
+    const dt = Math.min(rawDt, 0.05);
+    if (state.hitstop > 0) { state.hitstop -= dt; return; }
+    const sDt = dt * (state.slowmo > 0 ? 0.32 : 1.0);
+    if (state.slowmo > 0) state.slowmo = Math.max(0, state.slowmo - dt);
+    state.time += sDt;
+    if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
+    if (input.lungeCool > 0) input.lungeCool -= dt;
+    if (input.buf.active) {
+      input.buf.ttl -= dt;
+      if (input.buf.ttl <= 0) input.buf.active = false;
+      else if (input.lungeCool <= 0 && state.started && !state.ended) {
+        trigger3DLunge(input.buf.x, input.buf.z, input.buf.air);
+        input.lungeCool = 0.07;
+        input.buf.active = false;
+      }
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt*2.6);
+    if (state.started && !state.ended && state.mode !== 'touch') processCamera(dt);
+
+    // S02-Base: Cat Raising Room 1-on-1 Simulation Branch
+    if (raisingRoom.room.active) {
+      const handProxy = state.mode === 'touch'
+        ? { locked: input.down, nx: input.nx, ny: input.ny, tipX: input.nx, tipY: input.ny, pinch: false, handRoll: 0, petSpeed: 0 }
+        : handEngine.state;
+      const gp = raisingRoom.getGrowthProps();
+      raisingRoom.update(dt, state.cat, handProxy, {
+        onHappy: (kind) => {
+          if (kind === 'eat') audio.playNibble();
+          else if (kind === 'pounce') audio.playChirp(gp.voicePitch);
+          else if (kind === 'meow') audio.playMeow(gp.voicePitch);
+          else audio.playPurr();
+        }
+      });
+      const pr = raisingRoom.profile, rm = raisingRoom.room;
+      document.getElementById('raiseBond').textContent = `${gp.badge} なつき LV.${pr.bondLevel} (${pr.bondXp}/${pr.bondNext})`;
+      document.getElementById('raiseHunger').textContent = `🐟 まんぷく ${Math.round(pr.hunger)}%`;
+      document.getElementById('raiseMood').textContent = `✨ ごきげん ${Math.round(pr.mood)}%`;
+      const stateMap = { IDLE: '待機中', CHASE_FINGER: '指を追跡中', POUNCE: 'じゃれ飛びつき！', PET_PURR: 'ゴロゴロ♪', EAT_TREAT: 'もぐもぐ中', GROOM: '毛づくろい中', STRETCH: 'うーんと伸び', FACE_SNIFF: '鼻くんくん👃', SLOW_BLINK: 'ゆっくり瞬き返し😊' };
+      document.getElementById('raiseState').textContent = `🐱 ${stateMap[rm.behavior] || rm.behavior}`;
+      document.getElementById('raiseStatusMsg').textContent = rm.statusText;
+      // Cozy closer portrait camera framing in Raising Room (showcases 5-layer plush fur & wet cornea eyes!)
+      const camTgt = [state.cat.x * 0.48, 2.75, state.cat.z * 0.35 + 6.1];
+      state.camPos[0] = lerp(state.camPos[0], camTgt[0], dt * 5);
+      state.camPos[1] = lerp(state.camPos[1], camTgt[1], dt * 5);
+      state.camPos[2] = lerp(state.camPos[2], camTgt[2], dt * 5);
+      state.fov = lerp(state.fov, 40, dt * 5);
+      return;
+    }
+
+    if (state.growthTimer > 0) {
+      state.growthTimer -= dt;
+      if (state.growthTimer <= 0) {
+        const bar = document.getElementById('growthBar');
+        if (bar.classList.contains('show') && bar._auto) { bar._auto.apply(); bar.classList.remove('show'); }
+      }
+    }
+    if (state.comboTimer > 0) { state.comboTimer -= dt; if (state.comboTimer <= 0) state.combo = 0; }
+
+    const c = state.cat;
+    if (!state.ended) {
+      if (state.ultActive > 0) {
+        state.ultActive -= dt; state.ultJumpTimer -= dt;
+        // S01-E: Zero-Teleport Ultimate — physically sprint-dash into each enemy & smack them on contact!
+        if (!c.strikeTarget || !c.strikeTarget.alive || c.strikeTarget.knocked > 0) {
+          const alive = state.enemies.filter(e => e.alive && e.knocked <= 0);
+          c.strikeTarget = (state.boss && Math.random() < 0.35) ? state.boss : alive[Math.floor(Math.random()*alive.length)] || null;
+        }
+        if (c.strikeTarget) {
+          const dx = c.strikeTarget.x - c.x, dz = c.strikeTarget.z - c.z, d = Math.hypot(dx, dz) || 1;
+          c.yaw = Math.atan2(dx, dz);
+          const dashSp = 36;
+          c.vx = (dx / d) * dashSp; c.vz = (dz / d) * dashSp;
+          c.x = clamp(c.x + c.vx * sDt, -10.2, 10.2); c.z = clamp(c.z + c.vz * sDt, -8.2, 7.8);
+          c.y = lerp(c.y, Math.max(0.78, c.strikeTarget.y), sDt * 12);
+          if (d < 2.4 && state.ultJumpTimer <= 0) {
+            state.ultJumpTimer = 0.16;
+            executeContactStrike(c, true);
+            c.strikeTarget = null;
+          }
+        }
+        if (state.ultActive <= 0) {
+          state.rings.push({ x: c.x, y: 0.2, z: c.z, r: 0.8, maxR: 8.5, life: 0.38, maxLife: 0.38, col: '#ff3e64' });
+          hitIn3DSphere(c.x, c.y, c.z, 7.5, 0, 0, 26, true); audio.playBurst();
+        }
+      } else {
+        if (c.guarding) {
+          c.guardTime += dt; c.guardEnergy = Math.min(1.0, c.guardEnergy + dt*0.9);
+          c.vx *= 0.82; c.vz *= 0.82;
+        } else {
+          c.tx = clamp(input.nx * 9.5, -10.0, 10.0); c.tz = clamp(input.ny * 7.2, -7.8, 7.6);
+          const pull = (c.lungeTimer > 0 ? 14.0 : 44.0) * state.speedBoost;
+          c.vx += (c.tx - c.x)*pull*sDt; c.vz += (c.tz - c.z)*pull*sDt;
+          const drag = Math.exp(-(c.lungeTimer > 0 ? 4.8 : 11.5)*sDt);
+          c.vx *= drag; c.vz *= drag;
+        }
+        c.x = clamp(c.x + c.vx*sDt, -10.2, 10.2); c.z = clamp(c.z + c.vz*sDt, -8.2, 7.8);
+        c.prevY = c.y;
+        c.vy -= (c.lungeTimer > 0 ? 18 : 28)*sDt; c.y += c.vy*sDt;
+        let floorY = 0.76;
+        if (c.z < -5.6 && c.z > -9.8) {
+          if (Math.abs(c.x) < 1.25 && c.y >= 3.8) floorY = 4.25;
+          else if (Math.abs(c.x) < 2.65 && c.y >= 2.0) floorY = 2.35;
+        }
+        if (c.y < floorY) {
+          if (c.prevY > floorY + 0.18) { c.landSquash = 1.0; spawnDust(c.x, floorY - 0.68, c.z, 6, 3.0); }
+          c.y = floorY; c.vy = 0; c.flipSpin = 0;
+        }
+        if (c.y > 6.2) { c.y = 6.2; c.vy = 0; }
+      }
+    }
+    if (c.landSquash > 0) c.landSquash = Math.max(0, c.landSquash - sDt * 8.2);
+    if (c.guardSnap > 0)  c.guardSnap  = Math.max(0, c.guardSnap  - sDt * 9.0);
+    if (c.burstSnap > 0)  c.burstSnap  = Math.max(0, c.burstSnap  - sDt * 5.2);
+    if (c.hurtTimer > 0)  c.hurtTimer  = Math.max(0, c.hurtTimer  - sDt * 6.5);
+
+    const hSp = Math.hypot(c.vx, c.vz);
+    if (hSp > 0.7) {
+      let diff = Math.atan2(c.vx, c.vz) - c.yaw;
+      while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+      c.yaw += diff * Math.min(1, sDt*34);
+      c.idleTimer = 0;
+      if (!c.guarding && c.lungeTimer <= 0 && state.ultActive <= 0 && !state.ended) c.animState = 'GALLOP';
+    } else if (state.mode === 'hand' && input.handLocked && !c.guarding && !state.ended) {
+      // S01-G: Even when hovering in place, synchronize cat yaw toward hand pointing direction!
+      const tgtYaw = Math.atan2(input.dirX || 0, -(input.dirY || -1));
+      let diff = tgtYaw - c.yaw;
+      while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+      c.yaw += diff * Math.min(1, sDt*14);
+      c.idleTimer += sDt; c.animState = 'IDLE';
+    } else if (!c.guarding && c.lungeTimer <= 0 && state.ultActive <= 0 && !state.ended) {
+      c.idleTimer += sDt; c.animState = 'IDLE';
+    }
+
+    c.stride += (3.0 + hSp*1.45)*sDt;
+    c.tailPhase += (4.5 + hSp*0.9)*sDt;
+    c.scarfPhase += (6.5 + hSp*1.3)*sDt;
+    c.earFold = lerp(c.earFold, clamp((hSp - 6)/14 + (state.ultActive > 0 || c.guarding ? 0.85 : 0), 0, 1), sDt*12);
+    c.pupil = lerp(c.pupil, clamp(0.20 + (c.punchTimer > 0 || c.guarding ? 0.34 : 0) + (state.ultActive > 0 ? 0.42 : 0), 0.18, 0.64), sDt*14);
+    if (c.flipSpin > 0) c.flipSpin = Math.max(0, c.flipSpin - sDt*2.6);
+    const handTilt = (state.mode === 'hand' && input.handLocked) ? (input.handRoll || 0) * 0.45 : 0;
+    c.roll = clamp(-c.vx*0.025 + handTilt, -0.45, 0.45) + (c.flipSpin > 0 ? c.flipSpin*6.28 : 0);
+    if (c.punchTimer > 0) c.punchTimer = Math.max(0, c.punchTimer - sDt);
+    if (c.lungeTimer > 0) {
+      c.lungeTimer = Math.max(0, c.lungeTimer - sDt);
+      if (c.strikePending) {
+        const tx = (c.strikeTarget && c.strikeTarget.alive && c.strikeTarget.knocked <= 0) ? c.strikeTarget.x : c.strikeX;
+        const tz = (c.strikeTarget && c.strikeTarget.alive && c.strikeTarget.knocked <= 0) ? c.strikeTarget.z : c.strikeZ;
+        const dToTgt = Math.hypot(tx - c.x, tz - c.z);
+        if (dToTgt < 2.4 || c.lungeTimer <= 0.03) {
+          c.yaw = Math.atan2(tx - c.x, tz - c.z);
+          executeContactStrike(c, c.strikeAir);
+        }
+      }
+    }
+
+    if (state.started && !state.ended && state.mode === 'face' && !c.guarding && input.lungeCool <= 0) {
+      for (const e of state.enemies) {
+        if (e.alive && Math.hypot(e.x - c.x, e.z - c.z) < 3.1) { trigger3DLunge(e.x, e.z, e.kind === 'crow'); input.lungeCool = 0.24; break; }
+      }
+    }
+
+    state.clones.forEach((cl, idx) => {
+      cl.phase += sDt*4.5; const ang = cl.phase + idx*2.1;
+      const tx = c.x + Math.cos(ang)*2.6, tz = c.z + Math.sin(ang)*2.6;
+      cl.x = lerp(cl.x, tx, sDt*9); cl.z = lerp(cl.z, tz, sDt*9); cl.y = lerp(cl.y, c.y + Math.sin(cl.phase*2)*0.4, sDt*8);
+      cl.yaw = Math.atan2(tx - cl.x, tz - cl.z);
+      if (state.started && !state.ended && Math.random() < sDt*3.5) hitIn3DSphere(cl.x, cl.y, cl.z, 1.8, Math.sin(cl.yaw), Math.cos(cl.yaw), 16, false);
+    });
+
+    if (hSp > 5.5 || state.ultActive > 0) { c.trail.push({ x: c.x, y: c.y+0.15, z: c.z, life: 0.22 }); if (c.trail.length > 18) c.trail.shift(); }
+    for (let i = c.trail.length - 1; i >= 0; i--) { c.trail[i].life -= sDt; if (c.trail[i].life <= 0) c.trail.splice(i, 1); }
+
+    if (state.boss && state.started && !state.ended) {
+      const b = state.boss;
+      if (b.atkIdx === undefined) b.atkIdx = 0;
+      if (!state.bossWaves) state.bossWaves = [];
+      b.phase += sDt*(b.state === 'stunned' ? 1.5 : 5.0); b.timer -= sDt;
+      if (b.state === 'move') {
+        const dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz) || 1;
+        b.x += (dx/d)*2.2*sDt; b.z += (dz/d)*2.2*sDt;
+        b.y = lerp(b.y, 0.95, sDt * 8);
+        if (b.timer <= 0) {
+          const modes = ['dash', 'slam', 'wave'];
+          b.atkMode = modes[b.atkIdx % 3]; b.atkIdx++;
+          b.state = 'telegraph'; b.timer = 1.05; b.targetX = c.x; b.targetZ = c.z;
+          const warnMsg = {
+            dash: '⚠ 番長突進！✊グーでガード反撃！',
+            slam: '⚠ 番長大ジャンプ地震！着弾をガード！',
+            wave: '⚠ 番長3連爪波！ジャンプかガード！'
+          }[b.atkMode];
+          state.rings.push({ x: b.atkMode === 'slam' ? c.x : b.x, y: 0.14, z: b.atkMode === 'slam' ? c.z : b.z, r: 0.8, maxR: 5.5, life: 0.95, maxLife: 0.95, col: '#ff3e64' });
+          showToast(warnMsg, '#ff94aa');
+        }
+      } else if (b.state === 'telegraph') {
+        if (b.atkMode === 'slam') b.y = lerp(b.y, 4.8, sDt * 4.5);
+        if (b.timer <= 0) {
+          if (b.atkMode === 'dash') {
+            b.state = 'charge'; b.timer = 0.65;
+            const dx = b.targetX - b.x, dz = b.targetZ - b.z, d = Math.hypot(dx, dz) || 1;
+            b.vx = (dx/d)*18; b.vz = (dz/d)*18;
+          } else if (b.atkMode === 'slam') {
+            b.state = 'slam_drop'; b.timer = 0.45;
+            b.x = lerp(b.x, b.targetX, 0.72); b.z = lerp(b.z, b.targetZ, 0.72);
+          } else {
+            // Triple Claw Wave fan!
+            const baseAng = Math.atan2(c.x - b.x, c.z - b.z);
+            for (const off of [-0.36, 0, 0.36]) {
+              const a = baseAng + off;
+              state.bossWaves.push({ x: b.x, y: 0.65, z: b.z, vx: Math.sin(a)*13.5, vz: Math.cos(a)*13.5, life: 1.8 });
+            }
+            audio.playSlash(true);
+            b.state = 'move'; b.timer = 2.0;
+          }
+        }
+      } else if (b.state === 'charge') {
+        b.x = clamp(b.x + b.vx*sDt, -8.5, 8.5); b.z = clamp(b.z + b.vz*sDt, -6.2, 6.2);
+        if (Math.hypot(b.x - c.x, b.z - c.z) < 2.2) hurtCat();
+        if (b.timer <= 0) { b.state = 'move'; b.timer = 2.1; }
+      } else if (b.state === 'slam_drop') {
+        b.y = lerp(b.y, 0.95, sDt * 18);
+        if (b.timer <= 0) {
+          audio.playBurst(); state.shake = Math.max(state.shake, 0.55);
+          state.rings.push({ x: b.x, y: 0.16, z: b.z, r: 0.6, maxR: 6.5, life: 0.42, maxLife: 0.42, col: '#ff3e64' });
+          if (Math.hypot(b.x - c.x, b.z - c.z) < 4.2 && c.y < 2.2) hurtCat();
+          b.state = 'move'; b.timer = 2.2;
+        }
+      } else if (b.state === 'stunned' && b.timer <= 0) { b.state = 'move'; b.timer = 2.0; }
+      document.getElementById('bossBar').style.width = `${(b.hp / b.maxHp)*100}%`;
+      document.getElementById('bossStateTag').textContent = { move:'進軍中', telegraph:'⚠ ガード好機!', charge:'番長突進!', slam_drop:'地震パウンド!', stunned:'💫 撃破チャンス!' }[b.state] || '戦闘中';
+    }
+    if (state.bossWaves) {
+      for (let i = state.bossWaves.length - 1; i >= 0; i--) {
+        const w = state.bossWaves[i]; w.life -= sDt;
+        w.x += w.vx * sDt; w.z += w.vz * sDt;
+        if (Math.hypot(w.x - c.x, w.z - c.z) < 1.25 && c.y < 1.6) {
+          hurtCat(); state.bossWaves.splice(i, 1); continue;
+        }
+        if (w.life <= 0) state.bossWaves.splice(i, 1);
+      }
+    }
+
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i]; e.phase += sDt*4.8;
+      if (e.knocked > 0) {
+        e.knocked -= sDt; e.x = clamp(e.x + e.vx*sDt, -11.2, 11.2); e.y += e.vy*sDt; e.z = clamp(e.z + e.vz*sDt, -9.8, 9.2); e.vy -= 24*sDt;
+        if (e.y < 0.72 && e.vy < 0) {
+          e.y = 0.72; e.vy = -e.vy * 0.36; e.vx *= 0.62; e.vz *= 0.62;
+          spawnDust(e.x, 0.04, e.z, 3, 2.0);
+        }
+        if (e.knocked <= 0) { state.ko++; spawnOrb(e.x, Math.max(0.5, e.y), e.z); state.enemies.splice(i, 1); }
+      } else if (state.started && !state.ended) {
+        const dx = c.x - e.x, dz = c.z - e.z, d = Math.hypot(dx, dz) || 1;
+        // Separation steering so enemies NEVER clump into an unreadable dogpile!
+        let sepX = 0, sepZ = 0;
+        for (let j = 0; j < state.enemies.length; j++) {
+          if (i === j || !state.enemies[j].alive) continue;
+          const ox = e.x - state.enemies[j].x, oz = e.z - state.enemies[j].z;
+          const od2 = ox*ox + oz*oz;
+          if (od2 < 5.8 && od2 > 0.001) { const f = (2.4 - Math.sqrt(od2)) * 2.4; sepX += (ox/Math.sqrt(od2))*f; sepZ += (oz/Math.sqrt(od2))*f; }
+        }
+        const spd = e.kind === 'crow' ? 2.8 : (e.kind === 'shield' ? 1.5 : 2.2);
+        if (e.tele > 0) {
+          e.tele -= sDt;
+          e.vx *= 0.85; e.vz *= 0.85;
+          if (e.tele <= 0) {
+            e.vx = (dx/d)*9.5; e.vz = (dz/d)*9.5; e.atkCool = 2.6 + Math.random()*1.2;
+            if (d < 2.4 && Math.abs(e.y - c.y) < 1.3) hurtCat();
+          }
+        } else {
+          // Approach to readable 2.9m ring, then orbit until telegraphing an attack!
+          const desired = d > 2.9 ? 1.0 : -0.35;
+          const orbX = -dz/d * 0.9, orbZ = dx/d * 0.9;
+          e.vx = lerp(e.vx, (dx/d)*spd*desired + orbX + sepX, sDt*3.0);
+          e.vz = lerp(e.vz, (dz/d)*spd*desired + orbZ + sepZ, sDt*3.0);
+          e.atkCool -= sDt;
+          if (d < 3.4 && e.atkCool <= 0) {
+            e.tele = 0.72; // Clear 0.72s red warning ring before enemy pounces!
+          }
+        }
+        e.x = clamp(e.x + e.vx*sDt, -10.2, 10.2); e.z = clamp(e.z + e.vz*sDt, -7.8, 7.6);
+        if (e.kind === 'crow') e.y = 2.9 + Math.sin(e.phase*1.4)*0.42;
+      }
+    }
+    maintainEnemyHorde();
+
+    for (let i = state.orbs.length - 1; i >= 0; i--) {
+      const o = state.orbs[i]; o.life -= dt;
+      const dx = c.x - o.x, dy = c.y - o.y, dz = c.z - o.z, d = Math.hypot(dx, dy, dz) || 1;
+      o.vx = lerp(o.vx, (dx/d)*17, dt*6); o.vy = lerp(o.vy, (dy/d)*17, dt*6); o.vz = lerp(o.vz, (dz/d)*17, dt*6);
+      o.x += o.vx*dt; o.y += o.vy*dt; o.z += o.vz*dt;
+      if (d < 1.2 || o.life <= 0) {
+        state.orbs.splice(i, 1);
+        if (d < 1.2 && !state.ended) { audio.playOrb(state.combo); state.exp++; if (state.exp >= state.expNext) openLevelUp(); }
+      }
+    }
+
+    for (let i = state.slashes.length - 1; i >= 0; i--) { state.slashes[i].life -= sDt; if (state.slashes[i].life <= 0) state.slashes.splice(i, 1); }
+    for (let i = state.rings.length - 1; i >= 0; i--) { const r = state.rings[i]; r.life -= sDt; r.r = lerp(r.maxR, 0.3, r.life/r.maxLife); if (r.life <= 0) state.rings.splice(i, 1); }
+    for (let i = state.sparks.length - 1; i >= 0; i--) { const p = state.sparks[i]; p.life -= sDt; p.x += p.vx*sDt; p.y += p.vy*sDt; p.z += p.vz*sDt; p.vy -= 18*sDt; if (p.life <= 0) state.sparks.splice(i, 1); }
+    for (let i = state.popups.length - 1; i >= 0; i--) { const u = state.popups[i]; u.life -= sDt; u.y += 1.6*sDt; if (u.life <= 0) state.popups.splice(i, 1); }
+
+    // Portrait Smartphone Camera & Horizontal FOV Compensation (keeps whole vacant lot & cat cleanly readable!)
+    const aspect = glCanvas.width / Math.max(1, glCanvas.height);
+    const pBoost = aspect < 1.0 ? clamp(1.0 / Math.max(0.46, aspect), 1.0, 1.85) : 1.0;
+    const baseFov = state.zoomCat ? (38 + (pBoost - 1.0) * 14) : (48 + (pBoost - 1.0) * 14);
+    for (let i = 0; i < FX_DUST.length; i++) {
+      const d = FX_DUST[i]; if (!d.active) continue;
+      d.x += d.vx * sDt; d.y += d.vy * sDt; d.z += d.vz * sDt;
+      d.vx *= 0.90; d.vz *= 0.90; d.life -= sDt;
+      if (d.life <= 0) d.active = false;
+    }
+    if (state.fovKick > 0) state.fovKick = Math.max(0, state.fovKick - dt * 36);
+    state.fov = lerp(state.fov, baseFov + clamp(hSp*0.45, 0, 12) + (state.ultActive > 0 ? 8 : 0) + state.fovKick, sDt*10);
+    const sx = (Math.random()-0.5)*state.shake, sy = (Math.random()-0.5)*state.shake;
+    if (state.zoomCat) {
+      const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+      const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+      const zPull = Math.min(1.45, pBoost);
+      state.camPos[0] = lerp(state.camPos[0], c.x + (fx * 2.5 + rx * 1.15) * zPull, sDt * 7);
+      state.camPos[1] = lerp(state.camPos[1], c.y + 0.95 * zPull, sDt * 7);
+      state.camPos[2] = lerp(state.camPos[2], c.z + (fz * 2.5 + rz * 1.15) * zPull, sDt * 7);
+    } else {
+      const camY = 8.4 * (0.85 + 0.28 * pBoost);
+      const camZ = 13.4 * (0.82 + 0.34 * pBoost);
+      state.camPos[0] = lerp(state.camPos[0], c.x*0.35, sDt*11) + sx;
+      state.camPos[1] = lerp(state.camPos[1], camY + c.y*0.35, sDt*11) + sy;
+      state.camPos[2] = lerp(state.camPos[2], camZ + c.z*0.24, sDt*11);
+    }
+
+    document.getElementById('koVal').textContent = state.ko;
+    document.getElementById('hpVal').textContent = '🐾'.repeat(state.hp) + '・'.repeat(state.maxHp - state.hp);
+    document.getElementById('comboVal').textContent = `${state.combo} HIT`;
+    document.getElementById('lvVal').textContent = `LV.${state.lv}`;
+    document.getElementById('ultBar').style.width = `${state.ultGauge.toFixed(1)}%`;
+    document.getElementById('ultPct').textContent = `${Math.floor(state.ultGauge)}%`;
+    document.getElementById('btnUlt').classList.toggle('ready', state.ultGauge >= 100);
+    document.getElementById('expBar').style.width = `${clamp((state.exp/state.expNext)*100, 0, 100).toFixed(1)}%`;
+    document.getElementById('expLabel').textContent = `強化EXP (分身${state.clones.length})`;
+    document.getElementById('actionName').textContent = state.actionLabel;
+  }
+
+  // =========================================================================
+  // 7. Render Hero Cat (10-State Animation), Hollow Pipes & 4-Legged Stray Gang
+  // =========================================================================
+  function renderHeroCat(x, y, z, yaw, roll, isClone = false) {
+    const c = state.cat, coat = COATS[state.coatIdx];
+    const od = (state.ultActive > 0 || state.lv >= 4) ? 1.0 : 0.0;
+    const sp = Math.hypot(c.vx, c.vz), runAmp = clamp(sp / 10, 0.0, 1.0);
+    const breathe = c.animState === 'IDLE' ? Math.sin(state.time * 3.6) * 0.045 : 0;
+    const guardArch = c.animState === 'GUARD' ? 0.28 : 0;
+    const victoryStretch = c.animState === 'VICTORY' ? 0.25 : 0;
+    // S01-A: Crisp 3-Phase Motion Curves across ALL Hero States (Gallop, 3-Hit Combo, Landing, Guard, Burst!)
+    const gallopArc = Math.pow(Math.abs(Math.sin(c.stride)), 0.65);
+    const hopY = (c.lungeTimer <= 0 && !c.guarding) ? gallopArc * 0.40 * runAmp : 0;
+    const landCurve = c.landSquash > 0 ? Math.sin(c.landSquash * Math.PI) : 0;
+    const guardCurve = c.guarding ? (0.28 + Math.sin(c.guardSnap * Math.PI) * 0.16) : 0;
+    const burstCurve = c.burstSnap > 0 ? Math.sin(c.burstSnap * Math.PI) * 0.34 : 0;
+    const punchSnap = c.punchTimer > 0 ? snapCurve(1.0 - c.punchTimer / (c.punchMax || 0.24)) : 0;
+    const squash = (c.lungeTimer <= 0) ? Math.cos(c.stride * 2.0) * 0.15 * runAmp : 0;
+    const lungeStretch = c.lungeTimer > 0 ? 0.30 * Math.min(1, c.lungeTimer / 0.15) : (punchSnap * 0.22);
+    const isFinisher = c.punchTimer > 0 && c.punchSeq === 2;
+    const bodyTwist = c.punchTimer > 0 ? (isFinisher ? punchSnap * 0.52 : c.punchSide * punchSnap * 0.44) : 0;
+    const gp = raisingRoom.getGrowthProps();
+    const sc = (isClone ? 0.72 : (1.0 + Math.min(0.20, (state.lv - 1)*0.03))) * gp.bodyScale;
+    const hSc = gp.headScale;
+    const lSc = gp.legScale;
+    const sx = sc * (1.0 - squash * 0.65 - lungeStretch * 0.24 + landCurve * 0.26 - burstCurve * 0.20);
+    const sy = sc * (1.0 + squash + breathe + guardCurve - landCurve * 0.28 + burstCurve);
+    const sz = sc * (1.0 + runAmp * 0.18 + lungeStretch + victoryStretch + landCurve * 0.18 - guardCurve * 0.38);
+    const pitch = -c.vy * 0.052 - Math.cos(c.stride) * 0.24 * runAmp + (c.animState === 'VICTORY' ? 0.22 : 0) - c.hurtTimer * 0.35;
+
+    M4.trs(_rootM, x, y + hopY + guardCurve*0.34 - landCurve*0.12, z, pitch, yaw + bodyTwist, roll, sx, sy, sz);
+    const drawLocal = (mesh, tx, ty, tz, rx, ry, rz, lsx, lsy, lsz, col, opts) => {
+      M4.trs(_lm, tx, ty, tz, rx, ry, rz, lsx, lsy, lsz);
+      M4.mul(tmpM, _rootM, _lm); drawPart(mesh, tmpM, col, opts);
+    };
+
+    const furTex = TEX_FURS[coat.id];
+    const furOpts = isClone
+      ? { mode: 0.0, rough: 0.25, emis: 0.78, alpha: 0.52 }
+      : { mode: 1.0, tex: furTex, rough: 0.58, metal: 0.01, emis: od*0.14 };
+    const faceOpts = isClone
+      ? furOpts
+      : { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.60, metal: 0.01, emis: od*0.14 };
+    const softFurOpts = isClone
+      ? furOpts
+      : { mode: 9.0, rough: 0.62, metal: 0.01, emis: od*0.10 };
+    const baseCol = isClone ? [0.24, 0.88, 1.0] : [1.0, 1.0, 1.0];
+    const pink = [0.92, 0.58, 0.64];
+    const noseCol = coat.id === 5 ? [0.46, 0.40, 0.44] : [0.92, 0.54, 0.60];
+    const muzzleCol = coat.muzzle || [0.98, 0.94, 0.88];
+    const lidCol = coat.lidCol || [0.90, 0.72, 0.52];
+
+    const hiDetail = (state.zoomCat || raisingRoom.room.active) && !isClone;
+
+    // Chubby plush Exotic torso + dynamic whipping Hero Scarf + Multi-Layer Volumetric Shell Fur!
+    drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.02, baseCol, furOpts);
+    if (!isClone) {
+      const bodyShells = hiDetail ? [0.22, 0.44, 0.66, 0.88, 1.08] : [0.48, 0.92];
+      const shellBodyOpts = { mode: 10.0, tex: furTex, rough: 0.68, metal: 0.01, emis: od*0.12 };
+      for (let i = 0; i < bodyShells.length; i++) {
+        shellBodyOpts.shell = bodyShells[i];
+        drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.02, baseCol, shellBodyOpts);
+      }
+      const scarfLen = 0.96 + runAmp * 0.52 + (c.lungeTimer > 0 ? 0.55 : 0);
+      drawLocal(MESH.scarf, 0.05, 0.26, 0.38, 0.06 + runAmp*0.14, Math.sin(c.scarfPhase)*(0.26 + runAmp*0.20), Math.cos(c.scarfPhase*0.8)*0.14, 1.08, 1.0, scarfLen, coat.scarf, { rough: 0.40, emis: 0.28 + od*0.30 });
+    }
+
+    // Big Round Flat-Faced Exotic Shorthair Head (scaled by hSc: adorable oversized kitten head -> sleek adult!)
+    const headTilt = c.animState === 'IDLE' ? Math.sin(state.time * 1.4) * 0.12 : (-c.vx * 0.018);
+    const headY = 0.42 - victoryStretch*0.28, headZ = 0.67;
+    if (hiDetail) {
+      drawLocal(MESH.sphereLo, 0, 0.02, 0.62, 0.2, 0, 0, 0.34, 0.27, 0.24, muzzleCol, softFurOpts);
+      drawLocal(MESH.exoticHead, 0, headY, headZ, 0.04, 0, headTilt, 1.06*hSc, 1.03*hSc, 1.02*hSc, baseCol, faceOpts);
+      const headShellOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.66, metal: 0.01, emis: od*0.12 };
+      for (const sh of [0.22, 0.44, 0.66, 0.88, 1.08]) {
+        headShellOpts.shell = sh;
+        drawLocal(MESH.exoticHead, 0, headY, headZ, 0.04, 0, headTilt, 1.06*hSc, 1.03*hSc, 1.02*hSc, baseCol, headShellOpts);
+      }
+      const earBack = -0.10 - c.earFold*0.85, earTilt = 0.56 + c.earFold*0.45;
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ, earBack, -0.18,  earTilt, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
+      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ, earBack,  0.18, -earTilt, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack, -0.18,  earTilt, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
+      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack,  0.18, -earTilt, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
+      for (const s of [-1, 1]) for (let k = -1; k <= 1; k++)
+        drawLocal(MESH.box, s*0.26*hSc, headY - 0.080*hSc + k*0.022*hSc, headZ + 0.32*hSc, 0, s*-0.32, s*k*0.14 - s*0.04, 0.16*hSc, 0.0028, 0.0028, [0.97,0.98,1.0], { rough: 0.22 });
+    } else {
+      drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, faceOpts);
+      if (!isClone) {
+        const headLodOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.66, metal: 0.01, emis: od*0.12 };
+        for (const sh of [0.46, 0.90]) {
+          headLodOpts.shell = sh;
+          drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, headLodOpts);
+        }
+      }
+    }
+    drawLocal(MESH.catNose, 0, headY + 0.008*hSc, headZ + 0.348*hSc, -0.18, 0, 0, 1.08*hSc, 0.64*hSc, 0.62*hSc, noseCol, { rough: 0.14, metal: 0.04 });
+
+    // Dynamic Facial Expression + Deep-Set Wet Cornea Saucer Eyes (happy ^ ^ squint on Petting & Slow-Blink!)
+    const isBlink = ((c.animState === 'IDLE' || raisingRoom.room.active) && (state.time % 3.6) > 3.45);
+    const isHappySquint = raisingRoom.room.active && (raisingRoom.room.squint > 0.38 || raisingRoom.room.behavior === 'PET_PURR' || raisingRoom.room.behavior === 'SLOW_BLINK');
+    const exprId = (c.animState === 'VICTORY' || isHappySquint) ? 3.0
+      : (c.animState === 'GUARD' ? 2.0
+      : ((c.punchTimer > 0 || c.lungeTimer > 0 || state.ultActive > 0) ? 1.0
+      : (isBlink ? 4.0 : 0.0)));
+    gl.uniform1f(U.uExpr, exprId);
+    const lidDroop = (exprId === 1.0 || exprId === 2.0) ? 0.44 : 0.30;
+    const eyeOpts = { mode: 2.0, accent: coat.iris, rough: 0.03, metal: lidDroop };
+    drawLocal(MESH.sphereLo, -0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0, -0.18,  0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
+    drawLocal(MESH.sphereLo,  0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0,  0.18, -0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
+
+    // S01-A: Crisp 3-Phase Kicking & 3-Hit Combo Punching Plush Legs + Cute Pink Paw Pads!
+    const legSwing = Math.sin(c.stride) * (1.22 * runAmp + 0.10);
+    const pL = isFinisher ? punchSnap : (c.punchSide < 0 ? punchSnap : 0);
+    const pR = isFinisher ? punchSnap : (c.punchSide > 0 ? punchSnap : 0);
+    const fAngL =  legSwing - pL * 1.95;
+    const fAngR = -legSwing - pR * 1.95;
+    const fExtL = Math.max(0, pL) * 0.82, fExtR = Math.max(0, pR) * 0.82;
+    drawLocal(MESH.catLimb, -0.25, 0.02 + fExtL*0.38, 0.42 + Math.sin(fAngL)*0.22 + fExtL*0.72, fAngL, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
+    drawLocal(MESH.catLimb,  0.25, 0.02 + fExtR*0.38, 0.42 + Math.sin(fAngR)*0.22 + fExtR*0.72, fAngR, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
+    if (hiDetail) {
+      // Soft pink paw pads visible on front paws during pounce & idle stretch
+      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.48 + Math.sin(fAngL)*0.22 + fExtL*0.72, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.48 + Math.sin(fAngR)*0.22 + fExtR*0.72, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+    }
+    drawLocal(MESH.catLimb, -0.25, -0.02, -0.46 - Math.sin(-legSwing)*0.16, -0.18 - legSwing*0.88, 0, 0, 1.16, 0.84, 1.16, baseCol, furOpts);
+    drawLocal(MESH.catLimb,  0.25, -0.02, -0.46 - Math.sin( legSwing)*0.16, -0.18 + legSwing*0.88, 0, 0, 1.16, 0.84, 1.16, baseCol, furOpts);
+
+    // Expressive Whipping Bottle-Brush Exotic Tail (+ 2-layer plush fluff in Raising/Close-up!)
+    const tailWag = c.guarding ? 0.08 : Math.sin(c.tailPhase) * (0.48 + runAmp * 0.28);
+    const tailLift = c.guarding ? 0.65 : (-0.08 + runAmp * 0.34);
+    drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, furOpts);
+    if (hiDetail) {
+      drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 0.55, rough: 0.68, metal: 0.01 });
+      drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 1.00, rough: 0.68, metal: 0.01 });
+    }
+  }
+
+  // Batched 1981 Vacant Lot Stage: 6 static VAO draw calls + live glass bottles!
+  function renderVacantLotStage() {
+    drawPart(STAGE_BATCH.concrete, identM, [0.95, 0.90, 0.85], { mode: 8.0, tex: TEX_CONCRETE, rough: 0.88, metal: 0.02 });
+    drawPart(STAGE_BATCH.wood,     identM, [0.56, 0.38, 0.24], { rough: 0.86 });
+    drawPart(STAGE_BATCH.dark,     identM, [0.14, 0.12, 0.15], { rough: 0.85, metal: 0.2 });
+    drawPart(STAGE_BATCH.red,      identM, [0.88, 0.16, 0.16], { rough: 0.36, metal: 0.22 });
+    drawPart(STAGE_BATCH.glow,     identM, [1.00, 0.90, 0.62], { emis: 0.92, rough: 0.1 });
+    drawPart(STAGE_BATCH.grass,    identM, [0.34, 0.50, 0.20], { rough: 0.85 });
+    for (const bt of state.bottles) {
+      if (!bt.alive) continue;
+      M4.trs(tmpM, bt.x, bt.y, bt.z, 0, 0, 0, 0.16, 0.36, 0.16);
+      drawPart(MESH.sphereLo, tmpM, bt.col, { rough: 0.08, metal: 0.2, emis: 0.35 });
+    }
+  }
+
+  function renderArmedArmy() {
+    // Boss Cat: Torajiro (S01-A: Crouch-Coil Telegraph -> Explosive Charge Stretch!)
+    if (state.boss) {
+      const b = state.boss, isTel = b.state === 'telegraph', isChg = b.state === 'charge', isStun = b.state === 'stunned';
+      const byaw = Math.atan2(state.cat.x - b.x, state.cat.z - b.z);
+      const bHop = (isStun || isTel) ? 0 : Math.pow(Math.abs(Math.sin(b.phase * 1.4)), 0.7) * 0.26;
+      const bSx = 1.85 * (isTel ? 1.16 : (isChg ? 0.88 : 1.0));
+      const bSy = 1.85 * (isTel ? 0.74 : (isChg ? 0.92 : 1.0));
+      const bSz = 1.85 * (isTel ? 0.88 : (isChg ? 1.28 : 1.0));
+      M4.trs(_bRoot, b.x, b.y + 0.45 + bHop - (isTel ? 0.18 : 0), b.z, isStun ? 2.9 : (isTel ? 0.18 : Math.cos(b.phase*1.4)*0.12), byaw, 0, bSx, bSy, bSz);
+      const drawB = (mesh, tx, ty, tz, rx, ry, rz, sx, sy, sz, col, opts) => {
+        M4.trs(_lm, tx, ty, tz, rx, ry, rz, sx, sy, sz);
+        M4.mul(tmpM, _bRoot, _lm); drawPart(mesh, tmpM, col, opts);
+      };
+      const bossFur = { mode: 1.0, tex: TEX_FURS[0], rough: 0.56, emis: isTel ? 0.48 : 0.06 };
+      const bossTint = isTel ? [1.35, 0.50, 0.42] : [1.18, 0.85, 0.52];
+      drawB(MESH.strayMerged, 0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, bossTint, bossFur);
+      drawB(MESH.sphereLo, 0, 0.26, 0.58, 0.25, 0, 0, 0.40, 0.18, 0.38, [0.92, 0.10, 0.16], { emis: 0.35, rough: 0.4 });
+      drawB(MESH.sphereLo, -0.16, 0.50, 1.12, 0, 0, 0, 0.10, 0.08, 0.07, [1.0, 0.88, 0.15], { emis: 1.0, rough: 0.1 });
+      drawB(MESH.sphereLo,  0.16, 0.50, 1.12, 0, 0, 0, 0.10, 0.08, 0.07, [1.0, 0.88, 0.15], { emis: 1.0, rough: 0.1 });
+    }
+    if (state.bossWaves) {
+      for (const w of state.bossWaves) {
+        const wyaw = Math.atan2(w.vx, w.vz);
+        M4.trs(tmpM, w.x, w.y, w.z, 0, wyaw, 0, 0.85, 0.25, 0.25);
+        drawPart(MESH.box, tmpM, [1.0, 0.20, 0.34], { emis: 1.0, rough: 0.1 });
+      }
+    }
+
+    // 1-DRAW-CALL Dynamic Stray Cats (S01-A: Crisp Crouch-Coil Telegraph + Sharp Gallop + Tumble!)
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      const yaw = Math.atan2(e.vx || (state.cat.x - e.x), e.vz || (state.cat.z - e.z));
+      if (e.kind === 'crow') {
+        const flap = Math.sin(e.phase*4.8)*0.65;
+        M4.trs(tmpM, e.x, e.y, e.z, e.knocked > 0 ? e.knocked*14 : 0, yaw, 0, 0.38, 0.28, 0.65); drawPart(MESH.sphereLo, tmpM, [0.10, 0.10, 0.15], { metal: 0.2, rough: 0.4 });
+        M4.trs(tmpM, e.x, e.y + 0.08, e.z, 0, yaw, flap*0.48, 1.18, 0.05, 0.24); drawPart(MESH.box, tmpM, [0.12, 0.11, 0.16], { rough: 0.42 });
+      } else {
+        const isHeavy = e.kind === 'shield', sc = isHeavy ? 1.05 : 0.78;
+        const flash = e.tele > 0 ? 0.52 : (e.knocked > 0 ? 0.68 : 0.0);
+        const furCol = e.tele > 0 ? [1.28, 0.44, 0.34] : (isHeavy ? [0.24, 0.23, 0.29] : [0.52, 0.36, 0.26]);
+        const hop = (e.knocked > 0 || e.tele > 0) ? 0 : Math.pow(Math.abs(Math.sin(e.phase * 2.4)), 0.7) * 0.24;
+        const rx = e.knocked > 0 ? e.knocked * 16.0 : (e.tele > 0 ? 0.22 : Math.cos(e.phase * 2.4) * 0.18);
+        const rz = e.knocked > 0 ? e.knocked * 10.0 : 0;
+        const sy = e.tele > 0 ? 0.72 : (1.0 + Math.sin(e.phase * 4.8) * 0.10);
+        const sz = e.tele > 0 ? 1.24 : 1.0;
+        M4.trs(tmpM, e.x, e.y + hop - (e.tele > 0 ? 0.10 : 0), e.z, rx, yaw, rz, sc * (e.tele > 0 ? 1.12 : 1.0), sc * sy, sc * sz);
+        drawPart(MESH.strayMerged, tmpM, furCol, { mode: 1.0, tex: TEX_FURS[isHeavy ? 1 : 0], rough: 0.58, emis: flash });
+      }
+    }
+
+    for (const o of state.orbs) {
+      M4.trs(tmpM, o.x, o.y, o.z, 0, state.time*4, 0, 0.20, 0.20, 0.20);
+      drawPart(MESH.sphereLo, tmpM, [1.0, 0.84, 0.30], { emis: 0.95, rough: 0.1 });
+    }
+  }
+
+  // Soft Feathered Shadows (Hero + Boss only = 1-2 draw calls!)
+  function renderShadows() {
+    const c = state.cat;
+    M4.trs(tmpM, c.x, 0.02, c.z, 0, c.yaw, 0, 1.05*clamp(1.3 - c.y*0.16, 0.35, 1.15), 0.015, 1.32*clamp(1.3 - c.y*0.16, 0.35, 1.15));
+    drawPart(MESH.sphereLo, tmpM, [0.02,0.02,0.03], { mode: 5.0 });
+    if (state.boss) {
+      M4.trs(tmpM, state.boss.x, 0.02, state.boss.z, 0, 0, 0, 2.0, 0.015, 2.4);
+      drawPart(MESH.sphereLo, tmpM, [0.02,0.02,0.03], { mode: 5.0 });
+    }
+  }
+
+  function projectTo2D(wx, wy, wz) {
+    const x = _vp[0]*wx + _vp[4]*wy + _vp[8]*wz + _vp[12];
+    const y = _vp[1]*wx + _vp[5]*wy + _vp[9]*wz + _vp[13];
+    const w = _vp[3]*wx + _vp[7]*wy + _vp[11]*wz + _vp[15];
+    if (w <= 0.1) return null;
+    return [((x/w)*0.5 + 0.5)*fxCanvas.width, (1 - ((y/w)*0.5 + 0.5))*fxCanvas.height];
+  }
+
+  function render2DFX() {
+    M4.mul(_vp, projM, viewM);
+    const w = fxCanvas.width, h = fxCanvas.height;
+    fxCtx.clearRect(0, 0, w, h);
+
+    // 1. S01-E: Minimal, Clean Target Lock-On Brackets & Enemy Hazard Warning (zero screen clutter!)
+    if (state.started && !state.ended && !state.zoomCat) {
+      const aimX = state.cat.tx, aimZ = state.cat.tz;
+      let locked = null, bestD = 7.2;
+      if (state.boss) { const d = Math.hypot(state.boss.x - aimX, state.boss.z - aimZ); if (d < bestD) { bestD = d; locked = state.boss; } }
+      for (const e of state.enemies) {
+        if (!e.alive || e.knocked > 0) continue;
+        const d = Math.hypot(e.x - aimX, e.z - aimZ);
+        if (d < bestD) { bestD = d; locked = e; }
+        if (e.tele > 0) {
+          const tp = projectTo2D(e.x, 0.08, e.z);
+          if (tp) {
+            const pulse = 1.0 + Math.sin(state.time * 28) * 0.10;
+            fxCtx.save();
+            fxCtx.fillStyle = 'rgba(255,46,92,0.18)';
+            fxCtx.beginPath(); fxCtx.ellipse(tp[0], tp[1], 28*pulse, 14*pulse, 0, 0, 6.283); fxCtx.fill();
+            fxCtx.strokeStyle = 'rgba(255,62,100,0.88)'; fxCtx.lineWidth = 2.2;
+            fxCtx.beginPath(); fxCtx.ellipse(tp[0], tp[1], 28*pulse, 14*pulse, 0, 0, 6.283); fxCtx.stroke();
+            fxCtx.translate(tp[0], tp[1] - 24);
+            fxCtx.fillStyle = '#ff2a55';
+            fxCtx.beginPath(); fxCtx.moveTo(0, -8); fxCtx.lineTo(8, 0); fxCtx.lineTo(0, 8); fxCtx.lineTo(-8, 0); fxCtx.closePath(); fxCtx.fill();
+            fxCtx.font = '900 10px -apple-system, sans-serif'; fxCtx.fillStyle = '#fff'; fxCtx.textAlign = 'center'; fxCtx.textBaseline = 'middle';
+            fxCtx.fillText('!', 0, 0.5);
+            fxCtx.restore();
+          }
+        }
+      }
+      if (locked) {
+        const np = projectTo2D(locked.x, 0.08, locked.z);
+        if (np) {
+          fxCtx.save();
+          const bx = 20, by = 11, bl = 6;
+          fxCtx.strokeStyle = 'rgba(255,218,88,0.85)'; fxCtx.lineWidth = 2.2; fxCtx.lineCap = 'square';
+          for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+            fxCtx.beginPath();
+            fxCtx.moveTo(np[0] + sx*bx, np[1] + sy*(by - bl*0.6));
+            fxCtx.lineTo(np[0] + sx*bx, np[1] + sy*by);
+            fxCtx.lineTo(np[0] + sx*(bx - bl), np[1] + sy*by);
+            fxCtx.stroke();
+          }
+          fxCtx.restore();
+        }
+      }
+    }
+
+    // 1.5. Ground Dust Puffs (subtle sunset terracotta puffs on landing, dash, and enemy bounce)
+    fxCtx.save();
+    for (let i = 0; i < FX_DUST.length; i++) {
+      const d = FX_DUST[i]; if (!d.active) continue;
+      const p = projectTo2D(d.x, d.y, d.z); if (!p) continue;
+      const t = 1.0 - clamp(d.life / d.maxLife, 0, 1);
+      const rad = d.r * (0.60 + t * 1.05);
+      fxCtx.fillStyle = `rgba(226,164,112,${0.36 * (1.0 - t)})`;
+      fxCtx.beginPath(); fxCtx.ellipse(p[0], p[1], rad, rad * 0.62, 0, 0, 6.283); fxCtx.fill();
+    }
+    fxCtx.restore();
+
+    // 2. Subtle Peripheral Speed-Lines ONLY during 100% Ultimate (zero clutter during normal combat!)
+    if (state.ultActive > 0) {
+      const cx = w*0.5, cy = h*0.5, rIn = Math.min(w,h)*0.48, rOut = Math.max(w,h)*0.86;
+      fxCtx.save();
+      fxCtx.fillStyle = 'rgba(255,72,116,0.16)';
+      for (let i = 0; i < 12; i++) {
+        const a = (i/12)*6.283 + state.time*2.2;
+        const spread = 0.014;
+        fxCtx.beginPath();
+        fxCtx.moveTo(cx + Math.cos(a)*rIn, cy + Math.sin(a)*rIn);
+        fxCtx.lineTo(cx + Math.cos(a - spread)*rOut, cy + Math.sin(a - spread)*rOut);
+        fxCtx.lineTo(cx + Math.cos(a + spread)*rOut, cy + Math.sin(a + spread)*rOut);
+        fxCtx.closePath(); fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+
+    // 3. S01-E: Tight, Razor-Sharp Paw-Contact Claw Arc (right at paw impact — never obscures the cats!)
+    fxCtx.save();
+    fxCtx.globalCompositeOperation = 'lighter';
+    for (const s of state.slashes) {
+      const p = projectTo2D(s.x, s.y, s.z); if (!p) continue;
+      const a = clamp(s.life / s.maxLife, 0, 1);
+      const ease = 1.0 - Math.pow(1.0 - a, 2);
+      const len = (s.big ? 68 : 48) * (1.18 - a * 0.25);
+      const thick = (s.big ? 9 : 6) * ease;
+      fxCtx.save();
+      fxCtx.translate(p[0], p[1]);
+      fxCtx.rotate(-s.ang + 0.45);
+      const arcs = s.big ? [-1, 0, 1] : [0];
+      for (const k of arcs) {
+        const oy = k * 10;
+        const curve = s.big ? 18 : 14;
+        fxCtx.fillStyle = state.ultActive > 0 ? `rgba(255,72,116,${0.62*a})` : `rgba(255,172,52,${0.66*a})`;
+        fxCtx.beginPath();
+        fxCtx.moveTo(-len, oy);
+        fxCtx.quadraticCurveTo(0, oy - curve - thick, len, oy);
+        fxCtx.quadraticCurveTo(0, oy - curve + thick*0.45, -len, oy);
+        fxCtx.fill();
+        fxCtx.fillStyle = `rgba(255,254,238,${0.92*a})`;
+        fxCtx.beginPath();
+        fxCtx.moveTo(-len*0.84, oy);
+        fxCtx.quadraticCurveTo(0, oy - curve - thick*0.38, len*0.84, oy);
+        fxCtx.quadraticCurveTo(0, oy - curve + thick*0.18, -len*0.84, oy);
+        fxCtx.fill();
+      }
+      if (a > 0.55) {
+        const st = ((a - 0.55) / 0.45) * (s.big ? 28 : 18);
+        fxCtx.fillStyle = `rgba(255,250,220,${0.85*a})`;
+        fxCtx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          const rad = (i % 2 === 0) ? st : st * 0.20;
+          if (i === 0) fxCtx.moveTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+          else fxCtx.lineTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+        }
+        fxCtx.closePath(); fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+
+    // 4. Double Expanding Shockwave Rings
+    for (const r of state.rings) {
+      const p = projectTo2D(r.x, r.y, r.z); if (!p) continue;
+      const a = clamp(r.life / r.maxLife, 0, 1);
+      fxCtx.save();
+      fxCtx.strokeStyle = r.col; fxCtx.globalAlpha = a * 0.90; fxCtx.lineWidth = 4.5 * a;
+      fxCtx.beginPath(); fxCtx.ellipse(p[0], p[1], r.r*28, r.r*15, 0, 0, Math.PI*2); fxCtx.stroke();
+      fxCtx.strokeStyle = '#fff8dc'; fxCtx.globalAlpha = a * 0.55; fxCtx.lineWidth = 1.8 * a;
+      fxCtx.beginPath(); fxCtx.ellipse(p[0], p[1], r.r*22, r.r*11, 0, 0, Math.PI*2); fxCtx.stroke();
+      fxCtx.restore();
+    }
+
+    // 5. Velocity-Stretched Glowing Needle Sparks (zero plain round dots!)
+    for (const spk of state.sparks) {
+      const p = projectTo2D(spk.x, spk.y, spk.z); if (!p) continue;
+      const a = clamp(spk.life / spk.maxLife, 0, 1);
+      const ang = Math.atan2(-spk.vy, spk.vx);
+      const len = (10 + Math.hypot(spk.vx, spk.vy) * 1.4) * a;
+      fxCtx.save();
+      fxCtx.translate(p[0], p[1]); fxCtx.rotate(ang);
+      fxCtx.strokeStyle = spk.col; fxCtx.globalAlpha = a; fxCtx.lineWidth = 2.6 * a; fxCtx.lineCap = 'round';
+      fxCtx.beginPath(); fxCtx.moveTo(-len, 0); fxCtx.lineTo(len*0.4, 0); fxCtx.stroke();
+      fxCtx.restore();
+    }
+    fxCtx.restore();
+
+    fxCtx.textAlign = 'center';
+    for (const u of state.popups) {
+      const p = projectTo2D(u.x, u.y, u.z); if (!p) continue;
+      fxCtx.globalAlpha = clamp(u.life / u.maxLife, 0, 1);
+      fxCtx.font = '900 17px -apple-system, sans-serif';
+      fxCtx.strokeStyle = 'rgba(20,8,14,0.85)'; fxCtx.lineWidth = 3.5;
+      fxCtx.strokeText(u.text, p[0], p[1]);
+      fxCtx.fillStyle = u.col;
+      fxCtx.fillText(u.text, p[0], p[1]);
+    }
+    // S02-Base: Raising Room 2D Overlay (Treat Fish, Floating Hearts, Finger Toy Ring)
+    if (raisingRoom.room.active) {
+      const rm = raisingRoom.room;
+      if (rm.finger.active) {
+        const fp = projectTo2D(rm.finger.x, 1.4, rm.finger.z);
+        if (fp) {
+          fxCtx.save();
+          fxCtx.strokeStyle = rm.finger.pinch ? '#ffcf48' : '#ff85c0';
+          fxCtx.lineWidth = 3; fxCtx.globalAlpha = 0.85;
+          fxCtx.beginPath(); fxCtx.arc(fp[0], fp[1], rm.finger.pinch ? 14 : 18, 0, 6.283); fxCtx.stroke();
+          fxCtx.font = '700 15px -apple-system, sans-serif';
+          fxCtx.fillText(rm.finger.pinch ? '🤏' : '👆', fp[0], fp[1] + 5);
+          fxCtx.restore();
+        }
+      }
+      if (rm.treat.held || rm.treat.dropped) {
+        const tp = projectTo2D(rm.treat.x, rm.treat.y, rm.treat.z);
+        if (tp) {
+          fxCtx.save();
+          fxCtx.font = '900 24px -apple-system, sans-serif';
+          fxCtx.fillText('🐟', tp[0], tp[1] + 8);
+          fxCtx.restore();
+        }
+      }
+      for (const h of rm.hearts) {
+        const hp = projectTo2D(h.x, h.y, h.z); if (!hp) continue;
+        fxCtx.save();
+        fxCtx.globalAlpha = clamp(h.life, 0, 1);
+        fxCtx.font = '900 20px -apple-system, sans-serif';
+        fxCtx.fillText('💕', hp[0], hp[1]);
+        fxCtx.restore();
+      }
+    }
+    // v1.9.0: Zero-GC 1981 Golden-Hour Floating Sunset Motes (rich nostalgic atmosphere, 0 draw calls!)
+    const tM = state.time * 0.42;
+    for (let i = 0; i < 18; i++) {
+      const mx = ((i * 197.3 + tM * (18 + (i % 5) * 6)) % (fxCanvas.width + 40)) - 20;
+      const my = ((i * 131.7 + Math.sin(tM * 1.4 + i) * 28 + fxCanvas.height) % fxCanvas.height);
+      const mr = 1.4 + (i % 3) * 0.9;
+      fxCtx.globalAlpha = 0.14 + 0.12 * Math.sin(tM * 2.2 + i * 1.7);
+      fxCtx.fillStyle = (i % 2 === 0) ? '#ffe4a4' : '#ffba74';
+      fxCtx.beginPath(); fxCtx.arc(mx, my, mr, 0, 6.283); fxCtx.fill();
+    }
+    fxCtx.globalAlpha = 1;
+  }
+
+  // =========================================================================
+  // 8. Ultra-Fast Adaptive DPR Scaling (60fps Locked Mobile Budget: 1.0 -> 0.80 -> 0.62)
+  // =========================================================================
+  let dprScale = Math.min(window.devicePixelRatio || 1, 1.0);
+  let qualTier = 'HI';
+  function applyResize() {
+    glCanvas.width = Math.max(1, Math.floor(window.innerWidth * dprScale));
+    glCanvas.height = Math.max(1, Math.floor(window.innerHeight * dprScale));
+    fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight;
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    document.getElementById('qualVal').textContent = `${qualTier} ${lastDrawCalls||0}dc`;
+  }
+  window.addEventListener('resize', applyResize); applyResize();
+  gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0.24, 0.12, 0.16, 1.0);
+
+  let lastT = performance.now(), frames = 0, fpsAcc = 0, warmup = 1;
+  function frame(now) {
+    const dt = (now - lastT) / 1000; lastT = now;
+    frames++; fpsAcc += dt;
+    if (fpsAcc >= 0.45) {
+      const fps = Math.round(frames / fpsAcc);
+      document.getElementById('fpsVal').textContent = fps;
+      document.getElementById('qualVal').textContent = `${qualTier} ${lastDrawCalls}dc`;
+      if (warmup > 0) { warmup--; }
+      else if (fps < 52 && dprScale > 0.64) {
+        dprScale = dprScale > 0.85 ? 0.80 : 0.62;
+        qualTier = dprScale <= 0.65 ? 'ECO' : 'MID';
+        applyResize();
+      }
+      frames = 0; fpsAcc = 0;
+    }
+
+    update(dt);
+    frameDrawCalls = 0;
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(prog);
+    M4.perspective(projM, (state.fov * Math.PI)/180, glCanvas.width / Math.max(1, glCanvas.height), 0.1, 95);
+    const lookTgt = (state.zoomCat || raisingRoom.room.active)
+      ? [state.cat.x, state.cat.y + 0.35, state.cat.z + 0.1]
+      : [state.cat.x*0.32, state.cat.y*0.45 + 0.6, state.cat.z*0.25 - 0.8];
+    M4.lookAt(viewM, state.camPos, lookTgt, [0, 1, 0]);
+    gl.uniformMatrix4fv(U.uProj, false, projM);
+    gl.uniformMatrix4fv(U.uView, false, viewM);
+    gl.uniform3fv(U.uCamPos, state.camPos);
+    gl.uniform1f(U.uPupil, state.cat.pupil);
+    gl.uniform1f(U.uOverdrive, state.ultActive > 0 ? 1.0 : 0.0);
+    gl.uniform1f(U.uTime, state.time);
+
+    // === PASS 1: OPAQUE PASS (BLEND OFF -> Full Mobile Hardware HSR / Early-Z!) ===
+    gl.disable(gl.BLEND);
+    gl.depthMask(false);
+    M4.trs(tmpM, state.camPos[0], state.camPos[1] - 4.0, state.camPos[2], 0, 0, 0, 62, 62, 62);
+    drawPart(MESH.sphereShield, tmpM, [1,1,1], { mode: 7.0 });
+    gl.depthMask(true);
+
+    drawPart(MESH.floor, identM, [1,1,1], { mode: 3.0, tex: TEX_GROUND });
+    renderVacantLotStage();
+    if (!raisingRoom.room.active) renderArmedArmy();
+    renderHeroCat(state.cat.x, state.cat.y, state.cat.z, state.cat.yaw, state.cat.roll, false);
+
+    // === PASS 2: TRANSPARENT PASS (BLEND ON, depthMask OFF -> Shadows, Clones, Shield, Trails) ===
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    renderShadows();
+    if (!raisingRoom.room.active) {
+      for (const cl of state.clones) renderHeroCat(cl.x, cl.y, cl.z, cl.yaw, 0, true);
+      if (state.cat.guarding) {
+        M4.trs(tmpM, state.cat.x, state.cat.y + 0.2, state.cat.z, 0, state.time*2, 0, 1.55, 1.38, 1.55);
+        drawPart(MESH.sphereShield, tmpM, [0.28, 0.72, 1.0], { mode: 6.0, alpha: 0.90 });
+      }
+      for (const tr of state.cat.trail) {
+        const a = tr.life / 0.22;
+        M4.trs(tmpM, tr.x, tr.y, tr.z, 0, state.cat.yaw, 0, 0.35*a, 0.26*a, 0.75*a);
+        drawPart(MESH.sphereLo, tmpM, state.ultActive > 0 ? [1.0, 0.30, 0.52] : [1.0, 0.78, 0.34], { emis: 0.9, rough: 0.2, alpha: a*0.75 });
+      }
+    }
+    gl.depthMask(true);
+    lastDrawCalls = frameDrawCalls;
+
+    render2DFX();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // UI Wiring
+  const startOv = document.getElementById('startOverlay');
+  function setScene(target) {
+    const isRaise = target === 'raising';
+    raisingRoom.room.active = isRaise;
+    const rHud = document.getElementById('raisingHud');
+    rHud.classList.toggle('hidden', !isRaise);
+    rHud.style.display = isRaise ? 'flex' : 'none';
+    document.getElementById('battleDock').style.display = isRaise ? 'none' : 'flex';
+    document.getElementById('btnRaising').classList.toggle('active', isRaise);
+    const hudTop = document.querySelector('.hud-top');
+    if (hudTop) hudTop.style.display = isRaise ? 'none' : '';
+    if (isRaise) {
+      document.getElementById('growthBar').classList.remove('show');
+      state.cat.guarding = false; state.cat.x = 0; state.cat.z = 0.8; state.cat.tx = 0; state.cat.tz = 0.8; state.cat.vx = 0; state.cat.vz = 0;
+      state.cat.yaw = 0; // Face the player warmly in Raising Room!
+      showToast('🐾 猫育成ルームへようこそ！', '#ffdf80');
+    } else {
+      const b = raisingRoom.getMusouBonus();
+      state.speedBoost = Math.max(state.speedBoost, b.speedMult);
+      if (b.bondLevel > 1) showToast(`⚔️ 絆LV.${b.bondLevel}ボーナス発動！`, '#ffcf48');
+    }
+  }
+  function updateModeUI() {
+    document.getElementById('btnTouch').classList.toggle('active', state.mode === 'touch');
+    document.getElementById('btnHand').classList.toggle('active', state.mode === 'hand');
+    document.getElementById('btnFace').classList.toggle('active', state.mode === 'face');
+    document.getElementById('modeBadge').textContent = { touch: 'タッチ', hand: '手', face: '顔' }[state.mode];
+    document.getElementById('camTag').textContent = state.mode === 'hand' ? 'HAND' : 'FACE';
+  }
+  const launch = (m, targetScene = 'musou') => {
+    state.started = true; audio.unlock(); audio.playMeow(1.1); startOv.classList.add('hidden');
+    setScene(targetScene);
+    if (m === 'touch') { stopCamera(); state.mode = 'touch'; updateModeUI(); } else startCamera(m);
+  };
+  document.getElementById('startTouch').onclick = () => launch('touch', 'musou');
+  document.getElementById('startHand').onclick  = () => launch('hand', 'musou');
+  document.getElementById('startFace').onclick  = () => launch('face', 'musou');
+  document.getElementById('startRaising').onclick = () => launch('touch', 'raising');
+  document.getElementById('btnTouch').onclick   = () => { audio.unlock(); stopCamera(); state.mode = 'touch'; updateModeUI(); };
+  document.getElementById('btnHand').onclick    = () => startCamera('hand');
+  document.getElementById('btnFace').onclick    = () => startCamera('face');
+  document.getElementById('btnRaising').onclick = () => { audio.unlock(); setScene(raisingRoom.room.active ? 'musou' : 'raising'); };
+
+  document.getElementById('btnRaiseCoat').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    state.coatIdx = (state.coatIdx + 1) % COATS.length;
+    raisingRoom.profile.coatId = state.coatIdx;
+    document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
+    audio.playMeow(raisingRoom.getGrowthProps().voicePitch);
+  };
+  document.getElementById('btnRaiseGrowth').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    const g = raisingRoom.cycleGrowth();
+    e.target.textContent = g.badge;
+    audio.playMeow(g.voicePitch);
+  };
+  document.getElementById('btnRaiseFace').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    raisingRoom.triggerFaceApproachDemo();
+  };
+  document.getElementById('btnRaiseTreat').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    raisingRoom.spawnTreat(state.cat.x + (Math.random() - 0.5) * 2.2, state.cat.z + 1.2);
+    setTimeout(() => raisingRoom.dropTreat(), 220);
+  };
+  document.getElementById('btnRaisePet').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    raisingRoom.room.behavior = 'PET_PURR'; raisingRoom.room.behaviorTimer = 1.2;
+    raisingRoom.profile.petCount++;
+    raisingRoom.profile.bondXp += 15;
+    raisingRoom.room.hearts.push({ x: state.cat.x, y: state.cat.y + 1.5, z: state.cat.z, life: 1.0 });
+    raisingRoom.room.statusText = '💕 なでなで！ゴロゴロうれしそう！';
+    audio.playPurr();
+    audio.playMeow(1.06);
+  };
+  document.getElementById('btnGoMusou').onclick = (e) => {
+    e.stopPropagation(); audio.unlock(); setScene('musou');
+  };
+
+  const btnG = document.getElementById('btnGuard');
+  btnG.onpointerdown = (e) => { e.stopPropagation(); audio.unlock(); setGuard(true); };
+  btnG.onpointerup   = (e) => { e.stopPropagation(); if (state.cat.guarding) triggerPaaBurst(); };
+  document.getElementById('btnBurst').onclick = (e) => { e.stopPropagation(); audio.unlock(); triggerPaaBurst(); };
+  document.getElementById('btnUlt').onclick   = (e) => { e.stopPropagation(); audio.unlock(); triggerUltimate(); };
+  document.getElementById('btnCoat').onclick  = () => {
+    audio.unlock(); state.coatIdx = (state.coatIdx + 1) % COATS.length;
+    raisingRoom.profile.coatId = state.coatIdx;
+    document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
+    audio.playMeow(1.0 + state.coatIdx*0.08);
+  };
+  document.getElementById('btnBgm').onclick = (e) => { audio.bgmOn = !audio.bgmOn; e.target.textContent = `BGM:${audio.bgmOn?'ON':'OFF'}`; if (audio.bgmOn) audio.unlock(); };
+  document.getElementById('btnSe').onclick  = (e) => { audio.seOn = !audio.seOn; e.target.textContent = `SE:${audio.seOn?'ON':'OFF'}`; if (audio.seOn) audio.unlock(); };
+  document.getElementById('btnZoom').onclick = (e) => { state.zoomCat = !state.zoomCat; e.target.classList.toggle('active', !!state.zoomCat); };
+  document.getElementById('btnHelp').onclick = () => startOv.classList.remove('hidden');
+  document.getElementById('btnRetry').onclick = () => { audio.unlock(); resetGame(); };
+  document.getElementById('btnContinueEndless').onclick = () => {
+    audio.unlock(); state.ended = false; state.endless = true; state.hp = state.maxHp;
+    document.getElementById('resultOverlay').classList.add('hidden');
+    showToast('🔥 エンドレス無双 突入!!', '#ffcf48');
+  };
+})();
+</script>
+</body>
+</html>
