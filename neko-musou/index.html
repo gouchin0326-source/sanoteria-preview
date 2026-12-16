@@ -1865,8 +1865,8 @@
   }
 
   function triggerUltimate() {
-    if (state.ended) return;
-    if (state.ultGauge < 100 && state.ultActive <= 0) { showToast(`奥義ゲージ ${Math.floor(state.ultGauge)}% (100%でパー必殺!)`, '#ff94aa'); return; }
+    if (state.ended || state.ultActive > 0) return;
+    if (state.ultGauge < 100) { showToast(`奥義ゲージ ${Math.floor(state.ultGauge)}% (100%でパー必殺!)`, '#ff94aa'); return; }
     state.ultGauge = 0; state.ultActive = 2.8; state.ultJumpTimer = 0;
     state.cat.guarding = false; state.cat.lungeTimer = 0; state.cat.hurtTimer = 0;
     state.cat.vy = 11.8; state.cat.flipSpin = 1.4; state.cat.burstSnap = 1.2; state.cat.animState = 'ULTIMATE';
@@ -1916,7 +1916,7 @@
         bt.alive = false; hits++; audio.playGlass();
         spawnSparks(bt.x, bt.y, bt.z, '#72ffb0', 12);
         spawnOrb(bt.x, bt.y + 0.4, bt.z);
-        state.ultGauge = Math.min(100, state.ultGauge + 8);
+        if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 8);
       }
     }
     for (const e of state.enemies) {
@@ -1939,7 +1939,7 @@
 
   function addHit(isKo) {
     state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo); state.comboTimer = 3.2;
-    if (isKo) state.ultGauge = Math.min(100, state.ultGauge + 4.2);
+    if (isKo && state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 4.2);
   }
   function spawnOrb(x, y, z) { state.orbs.push({ x, y, z, vx: (Math.random()-0.5)*5, vy: 3+Math.random()*3, vz: (Math.random()-0.5)*5, life: 6.0 }); }
   function spawnSparks(x, y, z, col, n) {
@@ -2241,7 +2241,7 @@
             }
           }
         }
-        if (hs.nz > 0.50 && state.ultGauge >= 100) triggerUltimate();
+        if (state.ultActive <= 0 && hs.nz > 0.62 && state.ultGauge >= 100) triggerUltimate();
       } else {
         document.getElementById('camPose').textContent = hs.pinch ? '🤏つまみ給餌' : (hs.pose === 'fist' ? '✊グー' : '🖐なで/じゃれ');
       }
@@ -2255,7 +2255,7 @@
     } else if (state.mode === 'face') {
       if (!raisingRoom.room.active) {
         if (state.boss && state.boss.state === 'telegraph' && Math.abs(hs.vx) > 1.7) { setGuard(true); setTimeout(() => triggerPaaBurst(), 160); }
-        else if (hs.nz > 0.42 && state.ultGauge >= 100) triggerUltimate();
+        else if (state.ultActive <= 0 && hs.nz > 0.62 && state.ultGauge >= 100) triggerUltimate();
         else if (Math.hypot(hs.vx, hs.vy) > 2.6 && input.lungeCool <= 0) { requestLunge(hs.nx * 9.5, hs.ny * 7.0, hs.ny < -0.2); }
       } else {
         // Feed Web face-camera proximity (nz) directly into Raising Room Face Approach!
@@ -2353,8 +2353,10 @@
           }
         }
         if (state.ultActive <= 0) {
+          state.ultActive = 0;
           state.rings.push({ x: c.x, y: 0.2, z: c.z, r: 0.8, maxR: 8.5, life: 0.38, maxLife: 0.38, col: '#ff3e64' });
           hitIn3DSphere(c.x, c.y, c.z, 7.5, 0, 0, 26, true); audio.playBurst();
+          state.ultGauge = 0;
         }
       } else {
         if (c.guarding) {
