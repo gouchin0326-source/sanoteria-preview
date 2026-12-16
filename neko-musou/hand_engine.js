@@ -68,6 +68,7 @@
       fistFrames: 0,
       openFrames: 0,
       pinchFrames: 0,
+      openHoldTime: 0,
       wasFist: false,
       bbox: { minX: 0, minY: 0, maxX: 0, maxY: 0, rawX: cvW * 0.5, rawY: cvH * 0.5, tipPxX: cvW * 0.5, tipPxY: cvH * 0.4 }
     };
@@ -81,6 +82,7 @@
       state.fistFrames = 0;
       state.openFrames = 0;
       state.pinchFrames = 0;
+      state.openHoldTime = 0;
       state.wasFist = false;
       state.pose = 'none';
       state.pinch = false;
@@ -98,6 +100,7 @@
         state.lostT += dt;
         state.locked = false;
         state.pose = 'none';
+        state.openHoldTime = 0;
         return state;
       }
       const cDt = Math.max(0.016, dt);
@@ -111,13 +114,14 @@
       const cy = midMcp.y;
       const palmLen = Math.max(0.05, Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y));
       if (!state.calibrated) {
-        state.originX = cx; state.originY = cy; state.originScale = palmLen; state.calibrated = true;
+        state.originX = 0.50; state.originY = 0.56; state.originScale = palmLen; state.calibrated = true;
       }
 
-      let fx = euroX.filter(clamp((cx - state.originX) / 0.24, -1, 1), cDt);
-      let fy = euroY.filter(clamp((cy - state.originY) / 0.22, -1, 1), cDt);
+      // Direct 1:1 screen-center absolute steering so moving hand L/R/U/D steers the cat reliably
+      let fx = euroX.filter(clamp((cx - 0.50) / 0.30, -1, 1), cDt);
+      let fy = euroY.filter(clamp((cy - 0.56) / 0.28, -1, 1), cDt);
       const fz = euroZ.filter(clamp((palmLen / state.originScale - 1.0) * 2.0, -1, 1), cDt);
-      if (Math.hypot(fx, fy) < 0.05) { fx = 0; fy = 0; }
+      if (Math.hypot(fx, fy) < 0.025) { fx = 0; fy = 0; }
       state.vx = (fx - state.prevX) / cDt;
       state.vy = (fy - state.prevY) / cDt;
       state.vz = (fz - state.prevZ) / cDt;
@@ -134,8 +138,8 @@
       state.handYaw = euroYaw.filter(Math.atan2(state.dirX, state.dirY), cDt);
 
       // Index tip normalized screen coordinate
-      state.tipX = clamp(((1 - idxTip.x) - state.originX) / 0.24, -1, 1);
-      state.tipY = clamp((idxTip.y - state.originY) / 0.22, -1, 1);
+      state.tipX = clamp(((1 - idxTip.x) - 0.50) / 0.30, -1, 1);
+      state.tipY = clamp((idxTip.y - 0.56) / 0.28, -1, 1);
 
       // Pinch distance (thumb tip 4 <-> index tip 8) normalized by palm length
       const pinchRatio = Math.hypot(thumbTip.x - idxTip.x, thumbTip.y - idxTip.y) / palmLen;
@@ -154,6 +158,7 @@
       state.pinch = state.pinchFrames >= 2;
       state.peaks = extCount;
       state.pose = state.pinch ? 'pinch' : (state.fistFrames >= 3 ? 'fist' : (extCount === 1 ? 'point' : 'open'));
+      state.openHoldTime = (state.pose === 'open') ? (state.openHoldTime + cDt) : 0;
       state.petSpeed = (state.pose === 'open') ? Math.hypot(state.vx, state.vy) : 0;
       return state;
     }
@@ -222,6 +227,7 @@
         state.pose = 'none';
         state.pinch = false;
         state.petSpeed = 0;
+        state.openHoldTime = 0;
         return state;
       }
 
@@ -311,21 +317,25 @@
       state.bbox.tipPxX = tipPxX; state.bbox.tipPxY = tipPxY;
 
       if (!state.calibrated) {
-        state.originX = cx; state.originY = cy; state.originScale = scale; state.calibrated = true;
+        state.originX = mode === 'hand' ? 0.50 : cx;
+        state.originY = mode === 'hand' ? 0.56 : cy;
+        state.originScale = scale;
+        state.calibrated = true;
       }
 
       if (mode === 'hand') {
-        let fx = euroX.filter(clamp((cx - state.originX) / 0.24, -1, 1), cDt);
-        let fy = euroY.filter(clamp((cy - state.originY) / 0.22, -1, 1), cDt);
+        // Direct 1:1 screen-center absolute steering so moving hand L/R/U/D reliably steers the cat
+        let fx = euroX.filter(clamp((cx - 0.50) / 0.30, -1, 1), cDt);
+        let fy = euroY.filter(clamp((cy - 0.56) / 0.28, -1, 1), cDt);
         const fz = euroZ.filter(clamp(((scale / state.originScale) - 1.0) * 2.0, -1, 1), cDt);
-        if (Math.hypot(fx, fy) < 0.05) { fx = 0; fy = 0; }
+        if (Math.hypot(fx, fy) < 0.025) { fx = 0; fy = 0; }
         state.vx = (fx - state.prevX) / cDt;
         state.vy = (fy - state.prevY) / cDt;
         state.vz = (fz - state.prevZ) / cDt;
         state.nx = clamp(fx, -1, 1); state.ny = clamp(fy, -1, 1); state.nz = fz;
         state.prevX = fx; state.prevY = fy; state.prevZ = fz;
-        state.tipX = clamp(((tipPxX / cvW) - state.originX) / 0.24, -1, 1);
-        state.tipY = clamp(((tipPxY / cvH) - state.originY) / 0.22, -1, 1);
+        state.tipX = clamp(((tipPxX / cvW) - 0.50) / 0.30, -1, 1);
+        state.tipY = clamp(((tipPxY / cvH) - 0.56) / 0.28, -1, 1);
 
         // Classify Fist vs Pinch vs Open-Palm using fillRatio + pixel aspect + polar peaks
         const rawFist = fillRatio > 0.58 && pixAspect < 1.25 && peaks <= 1;
@@ -346,6 +356,7 @@
         if (state.fistFrames >= 3) state.pose = 'fist';
         else if (state.pinch) state.pose = 'pinch';
         else if (state.openFrames >= 2) state.pose = 'open';
+        state.openHoldTime = (state.pose === 'open') ? (state.openHoldTime + cDt) : 0;
         state.petSpeed = (state.pose === 'open') ? Math.hypot(state.vx, state.vy) : 0;
       } else {
         // Face mode
