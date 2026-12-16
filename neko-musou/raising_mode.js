@@ -44,11 +44,11 @@
       coatId: 0,
       eyeIdx: 0,
       collarIdx: 0,
-      growthStage: 1, // Default: Junior (cycles 0:Kitten -> 1:Junior -> 2:Adult, or auto-grows with bond!)
+      growthStage: 0, // Start as adorable Kitten -> fast 20-30s growth to Junior -> Adult!
       manualGrowth: false,
       bondLevel: 1,
       bondXp: 0,
-      bondNext: 100,
+      bondNext: 45,
       hunger: 75, // 0..100
       mood: 85,   // 0..100
       treatsFed: 0,

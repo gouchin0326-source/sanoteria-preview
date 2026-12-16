@@ -40,11 +40,11 @@
     const fgXs = new Uint8Array(N);
     const fgYs = new Uint8Array(N);
 
-    const euroX = makeOneEuro(2.2, 0.14);
-    const euroY = makeOneEuro(2.2, 0.14);
-    const euroZ = makeOneEuro(1.5, 0.08);
-    const euroRoll = makeOneEuro(2.8, 0.10);
-    const euroYaw = makeOneEuro(3.2, 0.12);
+    const euroX = makeOneEuro(1.15, 0.045);
+    const euroY = makeOneEuro(1.15, 0.045);
+    const euroZ = makeOneEuro(1.1, 0.04);
+    const euroRoll = makeOneEuro(1.6, 0.05);
+    const euroYaw = makeOneEuro(1.8, 0.06);
 
     const state = {
       source: 'cv', // 'cv' | 'landmarks21'
@@ -324,11 +324,16 @@
       }
 
       if (mode === 'hand') {
-        // Direct 1:1 screen-center absolute steering so moving hand L/R/U/D reliably steers the cat
+        // Direct 1:1 screen-center absolute steering with micro-jitter hysteresis so cat never trembles
         let fx = euroX.filter(clamp((cx - 0.50) / 0.30, -1, 1), cDt);
         let fy = euroY.filter(clamp((cy - 0.56) / 0.28, -1, 1), cDt);
-        const fz = euroZ.filter(clamp(((scale / state.originScale) - 1.0) * 2.0, -1, 1), cDt);
-        if (Math.hypot(fx, fy) < 0.025) { fx = 0; fy = 0; }
+        const fz = euroZ.filter(clamp(((scale / state.originScale) - 1.0) * 1.8, -1, 1), cDt);
+        if (Math.hypot(fx, fy) < 0.03) { fx = 0; fy = 0; }
+        const stepDelta = Math.hypot(fx - state.prevX, fy - state.prevY);
+        if (stepDelta < 0.018) {
+          fx = lerp(state.prevX, fx, 0.16);
+          fy = lerp(state.prevY, fy, 0.16);
+        }
         state.vx = (fx - state.prevX) / cDt;
         state.vy = (fy - state.prevY) / cDt;
         state.vz = (fz - state.prevZ) / cDt;
@@ -359,11 +364,16 @@
         state.openHoldTime = (state.pose === 'open') ? (state.openHoldTime + cDt) : 0;
         state.petSpeed = (state.pose === 'open') ? Math.hypot(state.vx, state.vy) : 0;
       } else {
-        // Face mode
-        const fx = euroX.filter(clamp((cx - state.originX) / 0.14, -1, 1), cDt);
-        const fy = euroY.filter(clamp((cy - state.originY) / 0.14, -1, 1), cDt);
+        // Face mode: smooth, calm head tracking with micro-jitter suppression
+        let fx = euroX.filter(clamp((cx - state.originX) / 0.19, -1, 1), cDt);
+        let fy = euroY.filter(clamp((cy - state.originY) / 0.19, -1, 1), cDt);
+        if (Math.hypot(fx, fy) < 0.04) { fx = 0; fy = 0; }
+        if (Math.hypot(fx - state.prevX, fy - state.prevY) < 0.020) {
+          fx = lerp(state.prevX, fx, 0.14);
+          fy = lerp(state.prevY, fy, 0.14);
+        }
         const cosCorr = Math.max(0.75, Math.cos(fx * 0.52));
-        const fz = euroZ.filter(clamp((((scale / cosCorr) / state.originScale) - 1.0) * 2.3, -1, 1), cDt);
+        const fz = euroZ.filter(clamp((((scale / cosCorr) / state.originScale) - 1.0) * 2.0, -1, 1), cDt);
         state.vx = (fx - state.prevX) / cDt;
         state.vy = (fy - state.prevY) / cDt;
         state.vz = (fz - state.prevZ) / cDt;
@@ -372,6 +382,7 @@
         state.tipX = fx; state.tipY = fy;
         state.pose = 'open';
         state.pinch = false;
+        state.openHoldTime = 0;
         state.petSpeed = 0;
       }
 
