@@ -56,8 +56,86 @@
       pounceCount: 0,
       ballCatchCount: 0,
       faceSniffCount: 0,
-      slowBlinkCount: 0
+      slowBlinkCount: 0,
+      totalKo: 0,
+      bestCombo: 0,
+      // Kiwami Battle Skills trained directly through Raising activities!
+      skills: { step: 0, claw: 0, guard: 0, aura: 0 },
+      // Neighborhood Cat Friends & Romance (0..100 affinity: 30=友達, 65=親友, 100=恋人💘)
+      friends: [
+        { id: 'yuki',   name: 'ユキ',   coatId: 0, trait: 'お嬢様白猫',   fav: 'pet',   affinity: 0 },
+        { id: 'kuroe',  name: 'クロエ', coatId: 3, trait: 'ツンデレ黒猫', fav: 'laser', affinity: 0 },
+        { id: 'torata', name: 'トラ太', coatId: 4, trait: '食いしん坊',   fav: 'treat', affinity: 0 },
+        { id: 'mikeko', name: 'ミケコ', coatId: 2, trait: 'のんびり三毛', fav: 'face',  affinity: 0 },
+        { id: 'leo',    name: 'レオ',   coatId: 1, trait: '孤高の灰猫',   fav: 'ball',  affinity: 0 }
+      ]
     };
+
+    const SAVE_KEY = 'kiwami_neko_save_v2';
+    let hasLoadedSave = false;
+
+    function saveProfile() {
+      try {
+        // Offline device-local game progress ONLY (zero network, zero camera/biometric data).
+        const data = {
+          coatId: profile.coatId,
+          eyeIdx: profile.eyeIdx,
+          collarIdx: profile.collarIdx,
+          growthStage: profile.growthStage,
+          manualGrowth: profile.manualGrowth,
+          bondLevel: profile.bondLevel,
+          bondXp: profile.bondXp,
+          bondNext: profile.bondNext,
+          totalKo: profile.totalKo,
+          bestCombo: profile.bestCombo,
+          skills: profile.skills,
+          friends: profile.friends.map(f => ({ id: f.id, affinity: f.affinity }))
+        };
+        if (global.localStorage) global.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      } catch (_) {}
+    }
+
+    function loadProfile() {
+      try {
+        if (!global.localStorage) return false;
+        const raw = global.localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const d = JSON.parse(raw);
+        if (!d || typeof d !== 'object') return false;
+        if (typeof d.coatId === 'number') profile.coatId = clamp(d.coatId, 0, COATS.length - 1);
+        if (typeof d.eyeIdx === 'number') profile.eyeIdx = clamp(d.eyeIdx, 0, EYE_COLORS.length - 1);
+        if (typeof d.collarIdx === 'number') profile.collarIdx = clamp(d.collarIdx, 0, COLLAR_COLORS.length - 1);
+        if (typeof d.growthStage === 'number') profile.growthStage = clamp(d.growthStage, 0, GROWTH_STAGES.length - 1);
+        if (typeof d.manualGrowth === 'boolean') profile.manualGrowth = d.manualGrowth;
+        if (typeof d.bondLevel === 'number') profile.bondLevel = Math.max(1, d.bondLevel);
+        if (typeof d.bondXp === 'number') profile.bondXp = Math.max(0, d.bondXp);
+        if (typeof d.bondNext === 'number') profile.bondNext = Math.max(45, d.bondNext);
+        if (typeof d.totalKo === 'number') profile.totalKo = Math.max(0, d.totalKo);
+        if (typeof d.bestCombo === 'number') profile.bestCombo = Math.max(0, d.bestCombo);
+        if (d.skills) {
+          profile.skills.step  = clamp(d.skills.step || 0, 0, 10);
+          profile.skills.claw  = clamp(d.skills.claw || 0, 0, 10);
+          profile.skills.guard = clamp(d.skills.guard || 0, 0, 10);
+          profile.skills.aura  = clamp(d.skills.aura || 0, 0, 10);
+        }
+        if (Array.isArray(d.friends)) {
+          d.friends.forEach(sf => {
+            const target = profile.friends.find(f => f.id === sf.id);
+            if (target && typeof sf.affinity === 'number') target.affinity = clamp(sf.affinity, 0, 100);
+          });
+        }
+        hasLoadedSave = true;
+        return true;
+      } catch (_) { return false; }
+    }
+    loadProfile();
+
+    const WHIMSICAL_EVENTS = [
+      { id: 'butterfly', title: '🦋 窓辺にチョウチョ飛来！', hint: '🔴レーザーか🧶玉投げで追おう！', want: ['laser', 'ball'], rewardSkill: 'claw',  xp: 28, msg: '🦋 チョウチョ大捕獲！電光ひっかきUP！' },
+      { id: 'fish',      title: '🐟 焼き魚のいい匂い！',     hint: '🐟おやつをあげて大満足させよう！', want: ['treat'],        rewardSkill: 'guard', xp: 28, msg: '🐟 絶品おやつタイム！もふもふ鉄壁UP！' },
+      { id: 'sunbeam',   title: '☀️ ひなたぼっこ甘えモード！', hint: '💕なでなでか👅顔接近で甘えさせよう！', want: ['pet', 'face'], rewardSkill: 'aura',  xp: 30, msg: '☀️ ごきげんMAX！極みオーラUP！' },
+      { id: 'matatabi',  title: '✨ 黄金マタタビの気配！',   hint: 'どの遊びでもOK！一緒に遊ぼう！', want: ['any'],          rewardSkill: 'step',  xp: 32, msg: '✨ 黄金マタタビ発見！弾丸ステップUP！' }
+    ];
 
     const room = {
       active: false,
@@ -73,7 +151,10 @@
       laser: { active: false, x: 0, z: 1.6, cool: 0 },
       finger: { active: false, x: 0, y: 1.6, z: 1.8, vx: 0, vz: 0, prevX: 0, prevZ: 0, pinch: false, petSpeed: 0 },
       face: { active: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, blink: 0, smile: 0, ttl: 0, cool: 0 },
-      statusText: '👆 なでなで・🧶玉投げ・🐟おやつ！顔を近づけるとカメラをのぞいて舐めるよ',
+      event: null,      // active whimsical event
+      eventCool: 4.5,   // seconds until next whimsical event spawns
+      walkEncounter: null, // active neighborhood cat encounter during walk/romance
+      statusText: '👆 なでなで・🧶玉投げ・🔴レーザー・🌳おさんぽ！育成でバトルが強くなるよ',
       hearts: [] // lightweight 2D/3D floating heart feedback queue
     };
 
@@ -87,6 +168,7 @@
       profile.growthStage = (profile.growthStage + 1) % GROWTH_STAGES.length;
       const g = getGrowthProps();
       room.statusText = `${g.badge} モードに変更！（体格・声の高さが変化）`;
+      saveProfile();
       return g;
     }
 
@@ -102,28 +184,129 @@
         }
       }
       if (label) room.statusText = label;
+      saveProfile();
+    }
+
+    function trainSkill(key, amount) {
+      if (!profile.skills || profile.skills[key] === undefined) return;
+      profile.skills[key] = clamp(profile.skills[key] + (amount || 1), 0, 10);
+      saveProfile();
+    }
+
+    function checkWhimsicalEvent(actionType) {
+      const ev = room.event;
+      if (!ev) return false;
+      if (ev.want.includes('any') || ev.want.includes(actionType)) {
+        trainSkill(ev.rewardSkill, 1);
+        addBond(ev.xp, ev.msg);
+        room.event = null;
+        room.eventCool = 11.0;
+        return true;
+      }
+      return false;
+    }
+
+    function getRelationLabel(aff) {
+      if (aff >= 100) return '💘 恋人';
+      if (aff >= 65)  return '💖 親友';
+      if (aff >= 30)  return '🤝 友達';
+      return '🐾 顔見知り';
+    }
+
+    function startWalkEvent() {
+      const idx = Math.floor(Math.random() * profile.friends.length);
+      const f = profile.friends[idx];
+      room.walkEncounter = {
+        friendId: f.id,
+        name: f.name,
+        coatId: f.coatId,
+        trait: f.trait,
+        fav: f.fav,
+        affinity: f.affinity,
+        relLabel: getRelationLabel(f.affinity),
+        reacted: false,
+        message: `🌳 おさんぽ中！${f.trait}の「${f.name}」に出会った！どう仲良くなる？`
+      };
+      room.statusText = room.walkEncounter.message;
+      return room.walkEncounter;
+    }
+
+    function interactWalkFriend(action) {
+      const enc = room.walkEncounter;
+      if (!enc) return null;
+      const f = profile.friends.find(x => x.id === enc.friendId);
+      if (!f) return null;
+      const isFav = (f.fav === action);
+      const prevRel = getRelationLabel(f.affinity);
+      const gain = isFav ? 34 : 20;
+      f.affinity = clamp(f.affinity + gain, 0, 100);
+      const nextRel = getRelationLabel(f.affinity);
+      enc.affinity = f.affinity;
+      enc.relLabel = nextRel;
+      enc.reacted = true;
+      const favBonusText = isFav ? '大ヒット!! ' : '';
+      if (nextRel === '💘 恋人' && prevRel !== '💘 恋人') {
+        enc.message = `💘 ${f.name}と恋人になった!! バトルで共闘＆恋愛オーラ発動！`;
+        trainSkill('aura', 1);
+        addBond(35, enc.message);
+      } else if (nextRel !== prevRel) {
+        enc.message = `✨ ${favBonusText}${f.name}と【${nextRel}】になった！（好感度 ${f.affinity}%）`;
+        trainSkill('step', 1);
+        addBond(24, enc.message);
+      } else {
+        enc.message = `💕 ${favBonusText}${f.name}が嬉しそうにゴロゴロ！（好感度 ${f.affinity}%）`;
+        addBond(16, enc.message);
+      }
+      saveProfile();
+      return enc;
+    }
+
+    function closeWalkEvent() {
+      room.walkEncounter = null;
+    }
+
+    function grantBattleReward(ko, maxCombo, victory) {
+      profile.totalKo += Math.max(0, ko || 0);
+      profile.bestCombo = Math.max(profile.bestCombo, maxCombo || 0);
+      const xpGain = Math.min(120, Math.round((ko || 0) * 2.2 + (maxCombo || 0) * 0.6 + (victory ? 35 : 10)));
+      addBond(xpGain, `🎁 バトルごほうび獲得！（絆XP +${xpGain}）`);
+      saveProfile();
+      return { xpGain, bondLevel: profile.bondLevel, totalKo: profile.totalKo, bestCombo: profile.bestCombo };
     }
 
     // Bonus stats carried directly into Neko Musou battle mode!
     function getMusouBonus() {
       const lv = Math.max(0, profile.bondLevel - 1);
+      const sk = profile.skills;
+      const friendCount = profile.friends.filter(f => f.affinity >= 30).length;
+      const loverCount  = profile.friends.filter(f => f.affinity >= 100).length;
       return {
-        atkMult: 1.0 + Math.min(0.45, lv * 0.08),
-        speedMult: 1.0 + Math.min(0.28, lv * 0.05),
+        atkMult: 1.0 + Math.min(0.45, lv * 0.06) + sk.claw * 0.08 + loverCount * 0.12,
+        speedMult: 1.0 + Math.min(0.28, lv * 0.04) + sk.step * 0.06,
+        clawRangeAdd: sk.claw * 0.12,
+        maxHpBonus: Math.min(4, Math.floor(sk.guard / 2) + (loverCount > 0 ? 1 : 0)),
+        ultGainMult: 1.0 + sk.aura * 0.10 + loverCount * 0.15,
+        ultPowerMult: 1.0 + sk.aura * 0.12 + loverCount * 0.15,
+        partnerClones: Math.min(3, friendCount + loverCount),
+        friendCount,
+        loverCount,
         bondLevel: profile.bondLevel
       };
     }
 
     function cycleCoat() {
       profile.coatId = (profile.coatId + 1) % COATS.length;
+      saveProfile();
       return COATS[profile.coatId];
     }
     function cycleEye() {
       profile.eyeIdx = (profile.eyeIdx + 1) % EYE_COLORS.length;
+      saveProfile();
       return EYE_COLORS[profile.eyeIdx];
     }
     function cycleCollar() {
       profile.collarIdx = (profile.collarIdx + 1) % COLLAR_COLORS.length;
+      saveProfile();
       return COLLAR_COLORS[profile.collarIdx];
     }
 
@@ -180,6 +363,14 @@
     function update(dt, cat, hand, hooks) {
       const sDt = Math.min(dt, 0.05);
       profile.hunger = Math.max(15, profile.hunger - sDt * 0.35);
+      // Whimsical raising event spawner (keeps raising lively and directly rewards battle skills!)
+      if (!room.event && !room.walkEncounter) {
+        room.eventCool -= sDt;
+        if (room.eventCool <= 0) {
+          room.event = WHIMSICAL_EVENTS[Math.floor(Math.random() * WHIMSICAL_EVENTS.length)];
+          room.statusText = `${room.event.title} ${room.event.hint}`;
+        }
+      }
       if (room.face.ttl > 0) {
         room.face.ttl -= sDt;
         if (room.face.ttl <= 0) room.face.active = false;
@@ -253,7 +444,8 @@
           room.behaviorTimer = 1.3;
           profile.hunger = clamp(profile.hunger + 26, 0, 100);
           profile.treatsFed++;
-          addBond(22, '🐟 もぐもぐ！おいしそう！（なつきUP）');
+          trainSkill('guard', 1);
+          if (!checkWhimsicalEvent('treat')) addBond(22, '🐟 もぐもぐ！もふもふ鉄壁UP！（なつきUP）');
           room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.0 });
           if (hooks && hooks.onHappy) hooks.onHappy('eat');
         }
@@ -276,7 +468,8 @@
           room.behaviorTimer = 1.35;
           cat.tx = 0; cat.tz = 1.6; // proudly bring ball back toward player!
           profile.ballCatchCount++;
-          addBond(20, '🧶 玉をキャッチ！得意げに持ってきたよ！');
+          trainSkill('step', 1);
+          if (!checkWhimsicalEvent('ball')) addBond(20, '🧶 玉をキャッチ！弾丸ステップUP！');
           room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.1 });
           if (hooks && hooks.onHappy) hooks.onHappy('pounce');
         }
@@ -288,7 +481,8 @@
         profile.slowBlinkCount++;
         cat.tx = clamp(room.face.x * 1.8, -2.5, 2.5);
         cat.tz = 2.1;
-        addBond(18, '😊 ゆっくり瞬き返し（^ ^）ゴロゴロ♪');
+        trainSkill('aura', 1);
+        if (!checkWhimsicalEvent('face')) addBond(18, '😊 ゆっくり瞬き返し（^ ^）極みオーラUP♪');
         room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.1 });
         if (hooks && hooks.onHappy) hooks.onHappy('purr');
       } else if (room.face.active && room.face.z > 0.35 && room.face.cool <= 0) {
@@ -300,7 +494,8 @@
         profile.faceSniffCount++;
         cat.tx = clamp(room.face.x * 1.6, -2.0, 2.0);
         cat.tz = 2.75; // right up to the camera lens!
-        addBond(18, room.face.z > 0.52 ? '👅 カメラをのぞき込んでぺろぺろ舐めてる！' : '👀 カメラをのぞき込んでクンクンしてる！');
+        trainSkill('aura', 1);
+        if (!checkWhimsicalEvent('face')) addBond(18, room.face.z > 0.52 ? '👅 カメラをのぞき込んでぺろぺろ！極みオーラUP！' : '👀 カメラをのぞき込んでクンクンしてる！');
         room.hearts.push({ x: cat.x, y: cat.y + 1.4, z: cat.z, life: 1.1 });
         if (hooks && hooks.onHappy) hooks.onHappy('meow');
       } else if (room.behaviorTimer > 0) {
@@ -328,7 +523,8 @@
           cat.vy = 6.4;
           room.behavior = 'POUNCE';
           room.behaviorTimer = 0.48;
-          addBond(12, '🔴 レーザー光点に全力飛びつき!!（ごきげん＆なつきUP）');
+          trainSkill('claw', 1);
+          if (!checkWhimsicalEvent('laser')) addBond(12, '🔴 レーザー飛びつき!! 電光ひっかきUP！');
           room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.0 });
           if (hooks && hooks.onHappy) hooks.onHappy('pounce');
         } else {
@@ -346,7 +542,8 @@
           cat.vx *= 0.78; cat.vz *= 0.78;
           if (Math.random() < sDt * 3.5) {
             profile.petCount++;
-            addBond(8, '💕 ゴロゴロ…気持ちよさそう！');
+            if (profile.petCount % 2 === 0) trainSkill('aura', 1);
+            if (!checkWhimsicalEvent('pet')) addBond(8, '💕 ゴロゴロ…気持ちよさそう！');
             room.hearts.push({ x: cat.x + (Math.random() - 0.5) * 0.8, y: cat.y + 1.4, z: cat.z, life: 0.95 });
             if (hooks && hooks.onHappy) hooks.onHappy('purr');
           }
@@ -448,6 +645,15 @@
       spawnTreat,
       dropTreat,
       addBondXp: addBond,
+      trainSkill,
+      checkWhimsicalEvent,
+      startWalkEvent,
+      interactWalkFriend,
+      closeWalkEvent,
+      grantBattleReward,
+      getRelationLabel,
+      saveProfile,
+      hasLoadedSave: () => hasLoadedSave,
       getMusouBonus,
       update
     };

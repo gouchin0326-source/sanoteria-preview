@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.20 — レーザー育成・マタタビ自販機・土管ダイブ＆リアルカラス</title>
+<title>極み猫 — KIWAMI NEKO — v2.0｜育成×おさんぽ×無双</title>
 <style>
   :root {
     --bg: #160c14;
@@ -143,24 +143,64 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   .overlay {
-    position: fixed; inset: 0; background: linear-gradient(180deg, rgba(16,8,14,0.08) 0%, rgba(16,8,14,0.68) 62%, rgba(12,6,12,0.88) 100%);
-    display: flex; align-items: flex-end; justify-content: center;
-    padding: 12px 12px 18px; z-index: 30;
+    position: fixed; inset: 0; background: linear-gradient(180deg, rgba(16,8,20,0.68) 0%, rgba(16,8,20,0.04) 28%, rgba(16,8,20,0.08) 56%, rgba(12,6,14,0.88) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); z-index: 30;
   }
+  .overlay.center-ov { justify-content: center; background: rgba(14,8,18,0.72); backdrop-filter: blur(5px); }
   .overlay.hidden { display: none; }
-  .modal {
-    width: 100%; max-width: 440px; max-height: 78vh; overflow-y: auto;
-    background: rgba(24, 13, 22, 0.88); backdrop-filter: blur(12px);
-    border: 1.5px solid rgba(255, 186, 108, 0.52);
-    border-radius: 18px; padding: 14px 15px; box-shadow: 0 18px 48px rgba(0,0,0,0.68);
+  .title-hero { text-align: center; pointer-events: none; margin-top: 2px; animation: heroFloat 3.2s ease-in-out infinite; }
+  @keyframes heroFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .title-logo {
+    margin: 0; font-size: clamp(32px, 8.2vw, 48px); font-weight: 900; letter-spacing: 0.12em; line-height: 1.05;
+    background: linear-gradient(180deg, #fffdf4 0%, #ffe078 46%, #ff8b38 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 14px rgba(255,130,48,0.62)) drop-shadow(0 2px 3px rgba(0,0,0,0.85));
   }
-  .modal h1 { margin: 0 0 2px; font-size: 20px; letter-spacing: 0.04em; text-align: center; }
+  .title-en { font-size: 10.5px; font-weight: 800; letter-spacing: 0.34em; color: #ffe7b8; text-shadow: 0 1px 6px rgba(0,0,0,0.85); margin-top: 2px; }
+  .title-sub {
+    display: inline-block; margin-top: 5px; padding: 3px 11px; border-radius: 999px;
+    background: rgba(20,10,24,0.66); border: 1px solid rgba(255,214,112,0.55);
+    font-size: 11px; font-weight: 800; color: #fff4d8; backdrop-filter: blur(6px);
+  }
+  .save-pill {
+    display: none; margin: 0 auto 7px; padding: 3px 10px; border-radius: 999px; width: fit-content;
+    background: rgba(82,255,168,0.16); border: 1px solid rgba(82,255,168,0.52);
+    color: #9dffcb; font-size: 10px; font-weight: 800;
+  }
+  .save-pill.show { display: block; }
+  .raise-event-banner {
+    display: none; pointer-events: auto; padding: 4px 12px; border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255,196,64,0.92), rgba(255,98,64,0.92));
+    color: #1c0c14; font-size: 11px; font-weight: 900; box-shadow: 0 4px 16px rgba(255,130,54,0.45);
+    animation: heroFloat 2.0s ease-in-out infinite;
+  }
+  .raise-event-banner.show { display: inline-flex; align-items: center; gap: 6px; }
+  .skill-strip {
+    pointer-events: auto; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center;
+    background: rgba(18,10,24,0.74); border: 1px solid rgba(255,204,112,0.34); border-radius: 999px; padding: 3px 9px;
+    font-size: 10px; font-weight: 800; color: #ffeac6;
+  }
+  .skill-strip span b { color: #ffcf48; }
+  .walk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 10px 0 8px; }
+  .walk-btn {
+    padding: 9px 8px; border-radius: 11px; cursor: pointer; font-size: 12px; font-weight: 800; color: #fff;
+    background: rgba(255,255,255,0.09); border: 1px solid rgba(255,204,112,0.45);
+  }
+  .walk-btn:hover { background: rgba(255,204,112,0.22); border-color: var(--gold); }
+  .modal {
+    width: 100%; max-width: 440px; max-height: 76vh; overflow-y: auto;
+    background: rgba(24, 13, 22, 0.84); backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(255, 186, 108, 0.52);
+    border-radius: 18px; padding: 12px 14px; box-shadow: 0 18px 48px rgba(0,0,0,0.68);
+  }
+  .modal h1 { margin: 0 0 2px; font-size: 19px; letter-spacing: 0.04em; text-align: center; }
   .badge {
     display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
     background: rgba(255,62,100,0.22); color: #ff94aa; border: 1px solid rgba(255,62,100,0.55);
     vertical-align: middle; margin-left: 5px;
   }
-  .modal p { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 4px 0 10px; text-align: center; }
+  .modal p { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 4px 0 9px; text-align: center; }
   .cat-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 10px; }
   .cat-card {
     background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
@@ -272,13 +312,22 @@
   <div class="cam-pose" id="camPose">FREE</div>
 </div>
 
-<div id="raisingHud" class="hidden" style="position:fixed;left:8px;right:8px;top:62px;z-index:22;pointer-events:none;display:none;flex-direction:column;gap:6px;align-items:center;">
-  <div style="pointer-events:auto;background:rgba(20,12,24,0.88);border:1px solid rgba(255,204,112,0.55);border-radius:12px;padding:6px 10px;color:#fff6e5;font-size:11px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;backdrop-filter:blur(6px);">
+<div id="raisingHud" class="hidden" style="position:fixed;left:8px;right:8px;top:56px;z-index:22;pointer-events:none;display:none;flex-direction:column;gap:5px;align-items:center;">
+  <div style="pointer-events:auto;background:rgba(20,12,24,0.88);border:1px solid rgba(255,204,112,0.55);border-radius:12px;padding:5px 10px;color:#fff6e5;font-size:11px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;backdrop-filter:blur(6px);">
     <b id="raiseBond">💕 なつき LV.1</b>
     <span id="raiseHunger">🐟 まんぷく 75%</span>
     <span id="raiseMood">✨ ごきげん 85%</span>
     <span id="raiseState" style="color:#ffdf80;">🐱 待機中</span>
   </div>
+  <div class="skill-strip" id="raiseSkills">
+    <span>⚡歩<b id="skStep">0</b></span>
+    <span>🐾爪<b id="skClaw">0</b></span>
+    <span>🛡️壁<b id="skGuard">0</b></span>
+    <span>✨極<b id="skAura">0</b></span>
+    <span>🤝友<b id="skFriends">0</b></span>
+    <span>💘恋<b id="skLovers">0</b></span>
+  </div>
+  <div class="raise-event-banner" id="raiseEventBanner">✨ きまぐれイベント発生！</div>
   <div class="raise-growth-wrap">
     <div class="raise-growth-head">
       <span id="raiseGrowthStage">🍼 子猫 → 🐾 若猫 → ⚔️ 成猫</span>
@@ -286,7 +335,7 @@
     </div>
     <div class="raise-growth-track"><div class="raise-growth-fill" id="raiseGrowthFill"></div></div>
   </div>
-  <div id="raiseStatusMsg" style="background:rgba(16,10,20,0.78);border-radius:999px;padding:3px 10px;color:#ffecc8;font-size:11px;font-weight:700;">👆 指を動かすとじゃれつくよ！つまんで餌あげ・なでなでOK</div>
+  <div id="raiseStatusMsg" style="background:rgba(16,10,20,0.78);border-radius:999px;padding:3px 10px;color:#ffecc8;font-size:11px;font-weight:700;">👆 なでなで・🧶玉投げ・🔴レーザー・🌳おさんぽ！育成でバトルが強くなるよ</div>
   <div style="pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;">
     <button class="btn" id="btnRaiseCoat">🎨 毛柄</button>
     <button class="btn" id="btnRaiseGrowth">🍼 子猫</button>
@@ -295,6 +344,7 @@
     <button class="btn" id="btnRaiseTreat">🐟 おやつ</button>
     <button class="btn" id="btnRaisePet">💕 なでなで</button>
     <button class="btn" id="btnRaiseFace">👅 のぞき＆舐め</button>
+    <button class="btn" id="btnRaiseWalk" style="border-color:rgba(107,255,184,0.7);color:#b8ffdb;">🌳 おさんぽ</button>
     <button class="btn burst-btn" id="btnGoMusou">⚔️ この猫で無双へ出撃！</button>
   </div>
 </div>
@@ -320,16 +370,20 @@
 </div>
 
 <div class="overlay" id="startOverlay">
-  <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.20 レーザー育成・マタタビ自販機・リアルカラス</span></h1>
-    <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
+  <div class="title-hero">
+    <h1 class="title-logo">極み猫</h1>
+    <div class="title-en">KIWAMI NEKO</div>
+    <div class="title-sub">愛でて、育てて、空き地を極める。 <span class="badge" style="margin-left:4px;">v2.0 育成×おさんぽ×無双</span></div>
+  </div>
 
+  <div class="modal">
+    <div class="save-pill" id="saveBadge">✨ 愛猫セーブデータ引き継ぎ中</div>
     <div class="cat-picker" id="catPicker">
-      <button class="cat-card selected" data-coat="0"><div class="dot" style="background:linear-gradient(135deg,#f6d9b3,#d69f68);"></div><b>もちまる</b><small>クリーム</small></button>
-      <button class="cat-card" data-coat="1"><div class="dot" style="background:linear-gradient(135deg,#8d95a6,#4b5262);"></div><b>ごま</b><small>グレー</small></button>
-      <button class="cat-card" data-coat="2"><div class="dot" style="background:linear-gradient(135deg,#fff,#e88d3a 55%,#2b262c);"></div><b>みけ</b><small>三毛</small></button>
-      <button class="cat-card" data-coat="3"><div class="dot" style="background:linear-gradient(135deg,#2d2b34,#121117);"></div><b>くろすけ</b><small>黒猫</small></button>
-      <button class="cat-card" data-coat="4"><div class="dot" style="background:linear-gradient(135deg,#e59648,#a85820);"></div><b>ちゃとら</b><small>茶トラ</small></button>
+      <button class="cat-card selected" data-coat="0"><div class="dot" style="background:linear-gradient(135deg,#f6d9b3,#d69f68);"></div><b>もちまる</b><small>回復衝撃</small></button>
+      <button class="cat-card" data-coat="1"><div class="dot" style="background:linear-gradient(135deg,#8d95a6,#4b5262);"></div><b>ごま</b><small>疾風竜巻</small></button>
+      <button class="cat-card" data-coat="2"><div class="dot" style="background:linear-gradient(135deg,#fff,#e88d3a 55%,#2b262c);"></div><b>みけ</b><small>招福メテオ</small></button>
+      <button class="cat-card" data-coat="3"><div class="dot" style="background:linear-gradient(135deg,#2d2b34,#121117);"></div><b>くろすけ</b><small>漆黒連閃</small></button>
+      <button class="cat-card" data-coat="4"><div class="dot" style="background:linear-gradient(135deg,#e59648,#a85820);"></div><b>ちゃとら</b><small>虎王雄叫び</small></button>
     </div>
 
     <div class="input-chips" id="inputChips">
@@ -347,29 +401,49 @@
 
     <div class="cta-stack">
       <button class="cta-primary" id="startRaising">
-        🍼 育成モードへ（なでる・玉取り・顔接近）
-        <span>子猫を育てて成猫（最終系）へ！カメラをのぞいて舐めてくるよ</span>
+        🐾 育成＆おさんぽへ（おすすめ・スキル習得＆恋愛）
+        <span>なでる・レーザー・おさんぽで愛猫を極め、そのまま無双バトルへ！</span>
       </button>
-      <button class="cta-sub" id="startTouch">⚔️ 無双バトルへ出撃（子猫のままぺちぺち出撃もOK）</button>
+      <button class="cta-sub" id="startTouch">⚔️ 空き地で無双バトルへ出撃（すぐ遊べる！）</button>
     </div>
 
-    <div class="mini-foot">🔒 外部通信ゼロ｜手＝ぶらぶら慣性移動・奥へ突き出し3Dダイブ・引き回避・横払いひっかき / 顔＝微動＋オートガード</div>
+    <div class="mini-foot">🔒 外部通信・カメラ映像保存ゼロ｜育成データは端末内に自動セーブ</div>
   </div>
 </div>
 
-<div class="overlay hidden" id="resultOverlay">
+<div class="overlay center-ov hidden" id="walkOverlay">
+  <div class="modal" style="text-align:center;">
+    <h1 id="walkTitle">🌳 おさんぽ遭遇！</h1>
+    <p id="walkDesc">ご近所の猫に出会った！仲良くなるとバトルで共闘してくれるよ！</p>
+    <div style="font-size:12px;font-weight:800;color:#ffdf80;margin-bottom:6px;" id="walkRelBadge">🐾 顔見知り（好感度 0%）</div>
+    <div class="walk-actions" id="walkActions">
+      <button class="walk-btn" data-walk="pet">💕 やさしく挨拶</button>
+      <button class="walk-btn" data-walk="treat">🐟 おやつを分ける</button>
+      <button class="walk-btn" data-walk="ball">🧶 一緒に遊ぶ</button>
+      <button class="walk-btn" data-walk="face">👅 鼻チュー挨拶</button>
+    </div>
+    <button class="cta-sub" id="btnWalkClose" style="width:100%;">🏠 育成ルームへ戻る</button>
+  </div>
+</div>
+
+<div class="overlay center-ov hidden" id="resultOverlay">
   <div class="modal" style="text-align:center;">
     <h1 id="resTitle">🏆 空き地の縄張り制覇！</h1>
     <p id="resSub">番長ボス猫・トラジロウを撃破した！</p>
+    <div id="resRewardBox" style="margin:6px 0 8px;padding:6px 10px;border-radius:10px;background:rgba(82,255,168,0.14);border:1px solid rgba(82,255,168,0.45);color:#b8ffdb;font-size:12px;font-weight:800;">🎁 ごほうび：絆XP +0 獲得！</div>
     <div class="res-grid">
       <div class="res-cell"><small>総合ランク</small><b id="resRank">S</b></div>
       <div class="res-cell"><small>撃破数</small><b id="resKo">0</b></div>
       <div class="res-cell"><small>最大コンボ</small><b id="resCombo">0 HIT</b></div>
       <div class="res-cell"><small>到達レベル</small><b id="resLv">LV.1</b></div>
     </div>
-    <div class="mode-grid">
-      <button class="mode-btn" id="btnContinueEndless" style="text-align:center;"><strong>🔥 この強さでエンドレス無双を続ける！</strong></button>
-      <button class="mode-btn" id="btnRetry" style="text-align:center;"><strong>🔄 最初から0.5秒リトライ</strong></button>
+    <div class="cta-stack">
+      <button class="cta-primary" id="btnResultToRaising">
+        🐾 ごほうびを持って育成＆おさんぽへ戻る
+        <span>バトル成果でさらに強化＆ご近所猫と仲良くなろう！</span>
+      </button>
+      <button class="cta-sub" id="btnContinueEndless">🔥 この強さでエンドレス無双を続ける！</button>
+      <button class="cta-sub" id="btnRetry">🔄 もう1回バトルへリトライ</button>
     </div>
   </div>
 </div>
@@ -2106,8 +2180,11 @@
     state.ended = true;
     audio.bossMode = false;
     state.cat.animState = victory ? 'VICTORY' : 'IDLE';
-    document.getElementById('resTitle').textContent = victory ? '🏆 空き地の縄張り制覇！' : '😿 体力が尽きた…リベンジだ！';
-    document.getElementById('resSub').textContent = victory ? '番長ボス猫・トラジロウを見事に撃破した！' : 'グーガードで攻撃を弾き返して反撃しよう！';
+    const rew = raisingRoom.grantBattleReward(state.ko, state.maxCombo, victory);
+    document.getElementById('resTitle').textContent = victory ? '🏆 空き地の縄張り制覇！' : '😿 体力が尽きた…育成でパワーアップだ！';
+    document.getElementById('resSub').textContent = victory ? '番長ボス猫・トラジロウを見事に撃破した！' : '育成イベントやおさんぽで愛猫を極めてリベンジしよう！';
+    const rBox = document.getElementById('resRewardBox');
+    if (rBox) rBox.textContent = `🎁 ごほうび：絆XP +${rew.xpGain} 獲得！（現在 絆LV.${rew.bondLevel} / 通算${rew.totalKo}体撃破）`;
     const rank = victory ? (state.hp >= 4 && state.maxCombo >= 20 ? 'S' : 'A') : 'B';
     document.getElementById('resRank').textContent = rank;
     document.getElementById('resKo').textContent = `${state.ko}体`;
@@ -2321,10 +2398,42 @@
     if (state.ended || state.ultActive > 0 || state.ultCooldown > 0) return;
     if (state.ultGauge < 100) { showToast(`奥義ゲージ ${Math.floor(state.ultGauge)}% (100%でパー必殺!)`, '#ff94aa'); return; }
     const coat = COATS[state.coatIdx] || COATS[0];
+    const mb = raisingRoom.getMusouBonus();
+    const ultPow = mb.ultPowerMult || 1.0;
     state.ultGauge = 0; state.ultActive = 2.4; state.ultJumpTimer = 0;
     state.cat.guarding = false; state.cat.lungeTimer = 0; state.cat.hurtTimer = 0;
     state.cat.vy = 11.8; state.cat.flipSpin = 1.4; state.cat.burstSnap = 1.2; state.cat.animState = 'ULTIMATE';
     state.actionLabel = coat.ultName || '⚡ パー必殺・神速猫乱舞!!';
+    // Signature Coat Ultimate Effects (5 breeds!)
+    if (state.coatIdx === 0) {
+      // もちまる: 回復衝撃 (Heal +1 HP & huge golden knockback)
+      state.hp = Math.min(state.maxHp, state.hp + 1);
+      hitIn3DSphere(state.cat.x, state.cat.y, state.cat.z, 9.5, 0, 0, 42 * ultPow, true);
+      state.rings.push({ x: state.cat.x, y: 0.4, z: state.cat.z, r: 0.8, maxR: 11.0, life: 0.55, maxLife: 0.55, col: '#6bffb8' });
+    } else if (state.coatIdx === 1) {
+      // ごま: 疾風竜巻 (Pull nearby strays inward then shred!)
+      state.enemies.forEach(en => {
+        const d = Math.hypot(en.x - state.cat.x, en.z - state.cat.z);
+        if (d < 13.0) { en.x = lerp(en.x, state.cat.x, 0.55); en.z = lerp(en.z, state.cat.z, 0.55); }
+      });
+      hitIn3DSphere(state.cat.x, state.cat.y, state.cat.z, 8.8, 0, 0, 46 * ultPow, true);
+      state.rings.push({ x: state.cat.x, y: 0.4, z: state.cat.z, r: 0.8, maxR: 10.5, life: 0.50, maxLife: 0.50, col: '#7fd4ff' });
+    } else if (state.coatIdx === 2) {
+      // みけ: 招福メテオ (Bonus EXP orbs shower + golden shockwave)
+      for (let i = 0; i < 6; i++) spawnOrb(state.cat.x + (Math.random()-0.5)*5, 1.4, state.cat.z + (Math.random()-0.5)*5);
+      hitIn3DSphere(state.cat.x, state.cat.y, state.cat.z, 9.2, 0, 0, 40 * ultPow, true);
+      state.rings.push({ x: state.cat.x, y: 0.4, z: state.cat.z, r: 0.8, maxR: 11.5, life: 0.55, maxLife: 0.55, col: '#ffcf48' });
+    } else if (state.coatIdx === 3) {
+      // くろすけ: 漆黒連閃 (High-damage wide shadow cleave + shadow partner if <3)
+      hitIn3DSphere(state.cat.x, state.cat.y, state.cat.z, 11.0, 0, 0, 56 * ultPow, true);
+      if (state.clones.length < 3) state.clones.push({ x: state.cat.x, y: 0.8, z: state.cat.z, yaw: 0, phase: Math.random()*6 });
+      state.rings.push({ x: state.cat.x, y: 0.4, z: state.cat.z, r: 0.8, maxR: 12.0, life: 0.52, maxLife: 0.52, col: '#d28eff' });
+    } else {
+      // ちゃとら/しろ: 虎王雄叫び (Extended invulnerability + fiery knockback)
+      state.invuln = Math.max(state.invuln, 4.0);
+      hitIn3DSphere(state.cat.x, state.cat.y, state.cat.z, 10.2, 0, 0, 50 * ultPow, true);
+      state.rings.push({ x: state.cat.x, y: 0.4, z: state.cat.z, r: 0.8, maxR: 11.8, life: 0.55, maxLife: 0.55, col: '#ff6e3a' });
+    }
     showToast(`${state.actionLabel} いけっ!!`, '#ff3e64');
     audio.playMeow(1.40); audio.playBurst(); vibrate([25, 25, 45]);
     state.shake = 0.68;
@@ -2827,6 +2936,20 @@
       const stateMap = { IDLE: '待機中', CHASE_FINGER: '指を追跡中', POUNCE: 'じゃれ飛びつき！', PET_PURR: 'ゴロゴロ♪', EAT_TREAT: 'もぐもぐ中', BALL_CHASE: '🧶玉を追いかけ中！', BALL_CATCH: '🧶玉キャッチ！', GROOM: '毛づくろい中', STRETCH: 'うーんと伸び', FACE_SNIFF: rm.lickTimer > 0 ? '👅カメラ舐め中！' : '👀カメラのぞき込み！', SLOW_BLINK: 'ゆっくり瞬き返し😊' };
       document.getElementById('raiseState').textContent = `🐱 ${stateMap[rm.behavior] || rm.behavior}`;
       document.getElementById('raiseStatusMsg').textContent = rm.statusText;
+      const mbH = raisingRoom.getMusouBonus();
+      document.getElementById('skStep').textContent = pr.skills.step;
+      document.getElementById('skClaw').textContent = pr.skills.claw;
+      document.getElementById('skGuard').textContent = pr.skills.guard;
+      document.getElementById('skAura').textContent = pr.skills.aura;
+      document.getElementById('skFriends').textContent = mbH.friendCount;
+      document.getElementById('skLovers').textContent = mbH.loverCount;
+      const evBanner = document.getElementById('raiseEventBanner');
+      if (rm.event) {
+        evBanner.textContent = `${rm.event.title} ${rm.event.hint}`;
+        evBanner.classList.add('show');
+      } else {
+        evBanner.classList.remove('show');
+      }
       const lvlProg = clamp(((pr.bondLevel - 1) + (pr.bondXp / Math.max(1, pr.bondNext))) / 3.0, 0, 1);
       const growthPct = pr.growthStage >= 2 ? 100 : Math.round(lvlProg * 100);
       const stageLabels = ['🍼 子猫 → つぎは 🐾 若猫！', '🐾 若猫 → つぎは ⚔️ 成猫（最終系）！', '⚔️ 成猫（最終系・無双MAX！）'];
@@ -4161,6 +4284,19 @@
 
   // UI Wiring
   const startOv = document.getElementById('startOverlay');
+  const walkOv  = document.getElementById('walkOverlay');
+  // Restore saved coat & display offline save badge if present
+  if (raisingRoom.hasLoadedSave()) {
+    state.coatIdx = clamp(raisingRoom.profile.coatId, 0, COATS.length - 1);
+    document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
+    document.querySelectorAll('#catPicker .cat-card').forEach(c => c.classList.toggle('selected', parseInt(c.dataset.coat, 10) === state.coatIdx));
+    const sb = document.getElementById('saveBadge');
+    const mb0 = raisingRoom.getMusouBonus();
+    if (sb) {
+      sb.textContent = `✨ 愛猫データ引き継ぎ中：絆LV.${raisingRoom.profile.bondLevel} / 友達${mb0.friendCount} / 💘恋人${mb0.loverCount} / 通算${raisingRoom.profile.totalKo}撃破`;
+      sb.classList.add('show');
+    }
+  }
   function setScene(target) {
     const isRaise = target === 'raising';
     raisingRoom.room.active = isRaise;
@@ -4173,13 +4309,26 @@
     if (hudTop) hudTop.style.display = isRaise ? 'none' : '';
     if (isRaise) {
       document.getElementById('growthBar').classList.remove('show');
+      document.getElementById('resultOverlay').classList.add('hidden');
+      state.ended = false;
       state.cat.guarding = false; state.cat.x = 0; state.cat.z = 0.8; state.cat.tx = 0; state.cat.tz = 0.8; state.cat.vx = 0; state.cat.vz = 0;
       state.cat.yaw = 0; // Face the player warmly in Raising Room!
-      showToast('🐾 猫育成ルームへようこそ！', '#ffdf80');
+      showToast('🐾 極み猫・育成ルームへようこそ！', '#ffdf80');
     } else {
+      walkOv.classList.add('hidden');
+      raisingRoom.closeWalkEvent();
       const b = raisingRoom.getMusouBonus();
+      state.maxHp = 5 + (b.maxHpBonus || 0);
+      state.hp = Math.min(state.maxHp, Math.max(state.hp, state.maxHp));
       state.speedBoost = Math.max(state.speedBoost, b.speedMult);
-      if (b.bondLevel > 1) showToast(`⚔️ 絆LV.${b.bondLevel}ボーナス発動！`, '#ffcf48');
+      state.clawRange = Math.max(state.clawRange, 1.0 + (b.clawRangeAdd || 0));
+      // Bring befriended / lover neighborhood cats as battle partner clones!
+      while (state.clones.length < (b.partnerClones || 0)) {
+        state.clones.push({ x: state.cat.x + (Math.random()-0.5)*2, y: 0.8, z: state.cat.z + (Math.random()-0.5)*2, yaw: 0, phase: Math.random()*6 });
+      }
+      if (b.bondLevel > 1 || b.partnerClones > 0) {
+        showToast(`⚔️ 絆LV.${b.bondLevel}＋極みスキル発動！（共闘猫 ${b.partnerClones}匹）`, '#ffcf48');
+      }
     }
     renderMissionHud();
   }
@@ -4204,6 +4353,8 @@
       const idx = parseInt(card.dataset.coat, 10) || 0;
       state.coatIdx = idx;
       raisingRoom.profile.coatId = idx;
+      raisingRoom.saveProfile();
+      state.cat.vy = 5.0; // Cute happy hop on title showcase!
       document.getElementById('btnCoat').textContent = COATS[idx].name;
       document.querySelectorAll('#catPicker .cat-card').forEach(c => c.classList.toggle('selected', c === card));
       audio.playMeow(1.26 + (idx % 3) * 0.06);
@@ -4222,7 +4373,9 @@
     };
   });
   document.getElementById('startRaising').onclick = () => {
-    raisingRoom.profile.growthStage = 0; raisingRoom.profile.manualGrowth = false;
+    if (!raisingRoom.hasLoadedSave()) {
+      raisingRoom.profile.growthStage = 0; raisingRoom.profile.manualGrowth = false;
+    }
     document.getElementById('btnRaiseGrowth').textContent = raisingRoom.getGrowthProps().badge;
     launch(state.selectedInput || 'hand', 'raising');
   };
@@ -4236,6 +4389,7 @@
     e.stopPropagation(); audio.unlock();
     state.coatIdx = (state.coatIdx + 1) % COATS.length;
     raisingRoom.profile.coatId = state.coatIdx;
+    raisingRoom.saveProfile();
     document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
     audio.playMeow(raisingRoom.getGrowthProps().voicePitch);
   };
@@ -4269,10 +4423,41 @@
     e.stopPropagation(); audio.unlock();
     raisingRoom.room.behavior = 'PET_PURR'; raisingRoom.room.behaviorTimer = 1.2;
     raisingRoom.profile.petCount++;
-    raisingRoom.addBondXp(15, '💕 なでなで！ゴロゴロうれしそう！');
+    raisingRoom.trainSkill('aura', 1);
+    if (!raisingRoom.checkWhimsicalEvent('pet')) raisingRoom.addBondXp(15, '💕 なでなで！極みオーラUP！');
     raisingRoom.room.hearts.push({ x: state.cat.x, y: state.cat.y + 1.5, z: state.cat.z, life: 1.0 });
     audio.playPurr();
     audio.playMeow(1.06);
+  };
+  function renderWalkModal(enc) {
+    if (!enc) return;
+    document.getElementById('walkTitle').textContent = `🌳 おさんぽ遭遇：${enc.name}（${enc.trait}）`;
+    document.getElementById('walkDesc').textContent = enc.message;
+    document.getElementById('walkRelBadge').textContent = `${enc.relLabel}（好感度 ${enc.affinity}%）`;
+  }
+  document.getElementById('btnRaiseWalk').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    const enc = raisingRoom.startWalkEvent();
+    renderWalkModal(enc);
+    walkOv.classList.remove('hidden');
+    audio.playMeow(1.18);
+  };
+  document.querySelectorAll('#walkActions .walk-btn').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation(); audio.unlock();
+      const enc = raisingRoom.interactWalkFriend(btn.dataset.walk || 'pet');
+      if (enc) {
+        renderWalkModal(enc);
+        raisingRoom.room.hearts.push({ x: state.cat.x, y: state.cat.y + 1.6, z: state.cat.z, life: 1.2 });
+        if (enc.relLabel === '💘 恋人') audio.playFanfare(true);
+        else audio.playPurr();
+      }
+    };
+  });
+  document.getElementById('btnWalkClose').onclick = (e) => {
+    e.stopPropagation();
+    walkOv.classList.add('hidden');
+    raisingRoom.closeWalkEvent();
   };
   document.getElementById('btnGoMusou').onclick = (e) => {
     e.stopPropagation(); audio.unlock(); setScene('musou');
@@ -4286,6 +4471,7 @@
   document.getElementById('btnCoat').onclick  = () => {
     audio.unlock(); state.coatIdx = (state.coatIdx + 1) % COATS.length;
     raisingRoom.profile.coatId = state.coatIdx;
+    raisingRoom.saveProfile();
     document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
     audio.playMeow(1.0 + state.coatIdx*0.08);
   };
@@ -4300,6 +4486,11 @@
   document.getElementById('btnSe').onclick  = (e) => { audio.seOn = !audio.seOn; e.target.textContent = `SE:${audio.seOn?'ON':'OFF'}`; if (audio.seOn) audio.unlock(); };
   document.getElementById('btnZoom').onclick = (e) => { state.zoomCat = !state.zoomCat; e.target.classList.toggle('active', !!state.zoomCat); };
   document.getElementById('btnHelp').onclick = () => startOv.classList.remove('hidden');
+  document.getElementById('btnResultToRaising').onclick = () => {
+    audio.unlock();
+    resetGame();
+    setScene('raising');
+  };
   document.getElementById('btnRetry').onclick = () => { audio.unlock(); resetGame(); };
   document.getElementById('btnContinueEndless').onclick = () => {
     audio.unlock(); state.ended = false; state.endless = true; state.hp = state.maxHp;
