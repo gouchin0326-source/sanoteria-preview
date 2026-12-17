@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.7 — S01-E 物理接触パンチ＆クリア画面</title>
+<title>猫無双（仮）v1.16 — リアル猫骨格・夕焼け表現＆ミッション</title>
 <style>
   :root {
     --bg: #160c14;
@@ -61,8 +61,27 @@
   .metrics-box { font-size: 9.5px; color: var(--muted); text-align: right; min-width: 82px; line-height: 1.4; }
   .metrics-box b { color: var(--text); font-variant-numeric: tabular-nums; }
 
+  .mission-hud {
+    position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+    background: rgba(22, 13, 24, 0.84); border: 1px solid rgba(255, 207, 72, 0.52);
+    border-radius: 999px; padding: 3px 12px; font-size: 11px; font-weight: 800;
+    color: #fff4d6; display: none; align-items: center; gap: 7px; z-index: 11;
+    pointer-events: none; backdrop-filter: blur(6px); max-width: 92vw; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+  }
+  .mission-hud.show { display: inline-flex; }
+  .mission-hud .m-prog { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .raise-growth-wrap {
+    pointer-events: auto; width: min(320px, 88vw); background: rgba(20, 12, 24, 0.86);
+    border: 1px solid rgba(255, 207, 72, 0.45); border-radius: 10px; padding: 5px 10px;
+    backdrop-filter: blur(6px);
+  }
+  .raise-growth-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: #ffe6b8; margin-bottom: 3px; }
+  .raise-growth-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  .raise-growth-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ffcf48, #ff9e44, #52ffa8); transition: width 0.2s ease-out; }
+
   .boss-hud {
-    position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 102px; left: 50%; transform: translateX(-50%);
     width: min(340px, 90vw); background: rgba(34, 8, 16, 0.88);
     border: 1.5px solid rgba(255, 62, 100, 0.7); border-radius: 11px;
     padding: 5px 10px; z-index: 12; display: none; pointer-events: none;
@@ -114,7 +133,7 @@
   .cam-pose { position: absolute; right: 4px; top: 3px; font-size: 8.5px; font-weight: 900; background: rgba(0,0,0,0.72); padding: 1px 4px; border-radius: 4px; color: #6bffb8; }
 
   #toast {
-    position: fixed; top: 68px; left: 50%; transform: translate(-50%, -6px);
+    position: fixed; top: 102px; left: 50%; transform: translate(-50%, -6px);
     font-size: 12.5px; font-weight: 800; letter-spacing: 0.03em; text-align: center;
     color: #fff; background: rgba(18, 10, 18, 0.78); border: 1px solid rgba(255, 190, 110, 0.45);
     border-radius: 999px; padding: 4px 12px; backdrop-filter: blur(6px);
@@ -192,7 +211,9 @@
     .btn { padding: 5px 7px; font-size: 10.5px; }
     .hud-bottom { flex-direction: column; align-items: stretch; }
     .dock { justify-content: center; }
-    .boss-hud { top: 76px; }
+    .mission-hud { top: 66px; font-size: 10px; padding: 3px 9px; }
+    .boss-hud { top: 94px; }
+    #toast { top: 94px; }
   }
 </style>
 </head>
@@ -229,6 +250,11 @@
   </div>
 </div>
 
+<div class="mission-hud" id="missionHud">
+  <span id="missionText">🎯 ひっかき攻撃で敵を3体吹っ飛ばそう</span>
+  <span class="m-prog" id="missionProg">0/3</span>
+</div>
+
 <div class="boss-hud" id="bossHud">
   <div class="boss-title">
     <span>😾 空き地の番長：ボス猫・トラジロウ</span>
@@ -252,6 +278,13 @@
     <span id="raiseHunger">🐟 まんぷく 75%</span>
     <span id="raiseMood">✨ ごきげん 85%</span>
     <span id="raiseState" style="color:#ffdf80;">🐱 待機中</span>
+  </div>
+  <div class="raise-growth-wrap">
+    <div class="raise-growth-head">
+      <span id="raiseGrowthStage">🍼 子猫 → 🐾 若猫 → ⚔️ 成猫</span>
+      <span id="raiseGrowthPct">0%</span>
+    </div>
+    <div class="raise-growth-track"><div class="raise-growth-fill" id="raiseGrowthFill"></div></div>
   </div>
   <div id="raiseStatusMsg" style="background:rgba(16,10,20,0.78);border-radius:999px;padding:3px 10px;color:#ffecc8;font-size:11px;font-weight:700;">👆 指を動かすとじゃれつくよ！つまんで餌あげ・なでなでOK</div>
   <div style="pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;">
@@ -286,7 +319,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.15 リアル猫＆Flutter MediaPipe対応</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.16 リアル猫骨格・夕焼け表現＆ミッション</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -1032,29 +1065,31 @@
       ao = mix(0.48, 1.0, smoothstep(0.0, 0.72, vWorldPos.y));
     }
 
-    // Ultra-Fast Mobile PBR Lighting (Blinn-GGX + Velvet Fur SSS + Schlick Fresnel + Twilight Bounce + ACES)
+    // Ultra-Fast Mobile PBR Lighting (Blinn-GGX + Golden-Hour Velvet Fur SSS + Schlick Fresnel + Twilight Bounce + ACES)
     float ndv = max(dot(N, V), 0.001);
-    float ndl1 = isFur ? max((dot(N, L1) + 0.24) / 1.24, 0.0) : max(dot(N, L1), 0.0);
+    float ndl1 = isFur ? max((dot(N, L1) + 0.28) / 1.28, 0.0) : max(dot(N, L1), 0.0);
     float ndl2 = max(dot(N, L2), 0.0);
     vec3 H1 = normalize(L1 + V);
-    float spec = pow(max(dot(N, H1), 0.0), mix(112.0, 14.0, rough)) * mix(1.25, isFur ? 0.18 : 0.18, rough);
-    float rimPow = pow(1.0 - ndv, isFur ? 2.2 : 3.6);
-    // Warm sunset subsurface scatter through fluffy cat ears & cheek fur
-    float furSSS = isFur ? pow(clamp(dot(-V, L1) * 0.5 + 0.5, 0.0, 1.0), 2.5) * rimPow * 0.32 : 0.0;
+    float spec = pow(max(dot(N, H1), 0.0), mix(112.0, 14.0, rough)) * mix(1.25, isFur ? 0.20 : 0.18, rough);
+    float rimPow = pow(1.0 - ndv, isFur ? 2.0 : 3.6);
+    // Warm golden-hour sunset subsurface scatter & backlighting through fluffy cat ears, cheeks & silhouette
+    float backSun = pow(clamp(dot(-V, L1) * 0.5 + 0.5, 0.0, 1.0), 2.1);
+    float furSSS = isFur ? backSun * rimPow * (0.48 + uShell * 0.24) : 0.0;
 
-    vec3 hemi = mix(vec3(0.09, 0.06, 0.12), vec3(0.40, 0.29, 0.26), N.y * 0.5 + 0.5);
-    vec3 diff = albedo * (hemi * ao + ndl1 * vec3(1.14, 0.82, 0.56) * (0.28 + 0.72 * ao) + ndl2 * vec3(0.26, 0.36, 0.62) * ao);
+    vec3 hemi = mix(vec3(0.09, 0.06, 0.12), vec3(0.42, 0.30, 0.26), N.y * 0.5 + 0.5);
+    vec3 diff = albedo * (hemi * ao + ndl1 * vec3(1.18, 0.84, 0.56) * (0.28 + 0.72 * ao) + ndl2 * vec3(0.26, 0.38, 0.66) * ao);
     vec3 specCol = mix(vec3(1.0, 0.90, 0.74), albedo, metal) * spec;
     vec3 sheenCol = isFur
-      ? mix(albedo * 1.18 + vec3(0.28, 0.15, 0.07), vec3(1.0, 0.42, 0.24), uOverdrive)
+      ? mix(albedo * 1.22 + vec3(0.32, 0.17, 0.08), vec3(1.0, 0.42, 0.24), uOverdrive)
       : mix(vec3(0.95, 0.58, 0.28), vec3(1.0, 0.34, 0.22), uOverdrive);
     float odRim = pow(1.0 - ndv, 3.4) * uOverdrive * 0.42;
-    vec3 rimCol = sheenCol * (rimPow * (isFur ? (0.48 + uShell * 0.32) : 0.28) + odRim) + vec3(1.0, 0.58, 0.28) * furSSS;
+    vec3 rimCol = sheenCol * (rimPow * (isFur ? (0.54 + uShell * 0.36) : 0.28) + odRim) + vec3(1.0, 0.62, 0.30) * furSSS;
 
     vec3 col = diff * (1.0 - metal * 0.70) + specCol + rimCol + albedo * emis;
-    float fogT = smoothstep(16.0, 46.0, camDist);
-    col = mix(col, mix(vec3(0.68, 0.32, 0.18), vec3(0.48, 0.15, 0.24), uOverdrive * 0.6), fogT * 0.42);
-    outColor = vec4(acesTone(col * 0.94), uAlpha);
+    float fogT = smoothstep(18.0, 68.0, camDist);
+    vec3 twilightFog = mix(vec3(0.76, 0.36, 0.20), vec3(0.46, 0.16, 0.26), clamp(uOverdrive * 0.6 + fogT * 0.35, 0.0, 1.0));
+    col = mix(col, twilightFog, fogT * 0.56);
+    outColor = vec4(acesTone(col * 0.95), uAlpha);
   }`;
 
   function compileShader(type, src) {
@@ -1227,11 +1262,45 @@
     return createMesh(pos, computeNormals(pos, idx), uv, idx);
   }
 
+  // Curved feline foreleg with sculpted shoulder taper & forward-extending rounded paw
   function makeTaperedLimb(seg = 12) {
-    const pos = [], uv = [], idx = [], rings = 8;
+    const pos = [], uv = [], idx = [], rings = 10;
     for (let r = 0; r <= rings; r++) {
-      const t = r/rings, y = -t*0.64, rad = lerp(0.148, 0.088, t)*(1 + Math.sin(t*Math.PI)*0.12);
-      for (let i = 0; i <= seg; i++) { const u = i/seg, a = u*Math.PI*2; pos.push(Math.cos(a)*rad, y, Math.sin(a)*rad*1.12); uv.push(u, t); }
+      const t = r / rings, y = -t * 0.64;
+      const pawBulge = t > 0.76 ? Math.sin(((t - 0.76) / 0.24) * Math.PI) : 0;
+      const tipCap = t > 0.92 ? Math.sqrt(Math.max(0.05, 1 - Math.pow((t - 0.92) / 0.08, 2))) : 1.0;
+      const radX = (lerp(0.155, 0.084, t) * (1 + Math.sin(t * Math.PI) * 0.10) + pawBulge * 0.032) * tipCap;
+      const radZ = (lerp(0.165, 0.092, t) * (1 + Math.sin(t * Math.PI) * 0.10) + pawBulge * 0.058) * tipCap;
+      // Subtle forward curve into a cute rounded cat paw at the bottom
+      const curveZ = Math.sin(t * Math.PI) * -0.028 + (t > 0.72 ? Math.pow((t - 0.72) / 0.28, 1.4) * 0.095 : 0);
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg, a = u * Math.PI * 2;
+        pos.push(Math.cos(a) * radX, y, Math.sin(a) * radZ + curveZ);
+        uv.push(u, t);
+      }
+    }
+    for (let r = 0; r < rings; r++) for (let i = 0; i < seg; i++) { const a = r*(seg+1)+i, b = a+seg+1; idx.push(a,b,a+1, b,b+1,a+1); }
+    return createMesh(pos, computeNormals(pos, idx), uv, idx);
+  }
+
+  // Authentic feline hind leg with muscular thigh, S-curved hock (rear ankle joint) & rounded paw
+  function makeFelineHindLimb(seg = 12) {
+    const pos = [], uv = [], idx = [], rings = 12;
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings, y = -t * 0.66;
+      const thigh = Math.exp(-Math.pow((t - 0.16) / 0.22, 2)) * 0.068;
+      const hockBack = -Math.exp(-Math.pow((t - 0.56) / 0.22, 2)) * 0.135;
+      const pawFwd = t > 0.74 ? Math.pow((t - 0.74) / 0.26, 1.35) * 0.11 : 0;
+      const pawBulge = t > 0.78 ? Math.sin(((t - 0.78) / 0.22) * Math.PI) : 0;
+      const tipCap = t > 0.92 ? Math.sqrt(Math.max(0.05, 1 - Math.pow((t - 0.92) / 0.08, 2))) : 1.0;
+      const radX = (lerp(0.158, 0.082, t) + thigh * 0.65 + pawBulge * 0.032) * tipCap;
+      const radZ = (lerp(0.185, 0.092, t) + thigh + pawBulge * 0.058) * tipCap;
+      const curveZ = hockBack + pawFwd;
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg, a = u * Math.PI * 2;
+        pos.push(Math.cos(a) * radX, y, Math.sin(a) * radZ + curveZ);
+        uv.push(u, t);
+      }
     }
     for (let r = 0; r < rings; r++) for (let i = 0; i < seg; i++) { const a = r*(seg+1)+i, b = a+seg+1; idx.push(a,b,a+1, b,b+1,a+1); }
     return createMesh(pos, computeNormals(pos, idx), uv, idx);
@@ -1496,6 +1565,7 @@
     catTorso: makeSculptedTorso(14, 14),
     catEar: makeCatEar(10),
     catLimb: makeTaperedLimb(10),
+    catHindLimb: makeFelineHindLimb(10),
     catTail: makeCatTailMesh(14, 8),
     catNose: makeCatNose(8, 10),
     scarf: makeScarfMesh(14),
@@ -1506,20 +1576,21 @@
     floor: makePlane(180),
   };
 
-  // Realistic Feline Stray Cat Meshes (sculpted cheeks, chest ruff, haunches, white socks/muzzle, glowing cat eyes!)
+  // Realistic Feline Stray Cat Meshes (sculpted cheeks, chest ruff, haunches, S-curved hind hocks, white socks/muzzle, glowing cat eyes!)
   MESH.strayMerged = batchMeshes([
     { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0, sx: 1.02, sy: 1.04, sz: 1.06 },
     { mesh: MESH.sphereLo, tx: 0, ty: 0.14, tz: 0.44, sx: 0.34, sy: 0.32, sz: 0.30 }, // fluffy chest ruff
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.24, tz: 0.54, sx: 0.26, sy: 0.24, sz: 0.26 }, // seamless neck scruff
     { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: -0.44, sx: 0.36, sy: 0.32, sz: 0.34 }, // feline haunches
     { mesh: MESH.catHead,  tx: 0, ty: 0.44, tz: 0.78, sx: 1.08, sy: 1.02, sz: 1.02 },
     { mesh: MESH.sphereLo, tx: -0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // left cheek fluff
     { mesh: MESH.sphereLo, tx:  0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // right cheek fluff
     { mesh: MESH.catEar,   tx: -0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz:  0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
     { mesh: MESH.catEar,   tx:  0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz: -0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
-    { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catLimb,  tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catLimb,  tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catLimb,     tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catLimb,     tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
+    { mesh: MESH.catHindLimb, tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.22, sx: 0.94, sy: 0.94, sz: 0.96 },
+    { mesh: MESH.catHindLimb, tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.22, sx: 0.94, sy: 0.94, sz: 0.96 },
     { mesh: MESH.catTail,  tx: 0, ty: 0.24, tz: -0.68, rx: -0.14, sx: 0.95, sy: 0.95, sz: 1.05 },
   ]);
   MESH.straySnout = batchMeshes([
@@ -1673,6 +1744,7 @@
     },
     enemies: [], bottles: [], boss: null, nextBossKo: 20,
     orbs: [], slashes: [], rings: [], sparks: [], popups: [],
+    missionIdx: 0, missionProg: 0, missionsDone: 0,
     camPos: [0, 7.6, 12.2], fov: 52, fovKick: 0,
   };
 
@@ -1702,6 +1774,45 @@
     state.worldRadius = p.radius;
     state.endless = p.endless;
     state.checkpoint = { x: 0, z: -Math.min(16, p.radius * 0.6), idx: 1, total: p.checkpoints };
+  }
+
+  // v1.16: Simple, Addictive Bite-Sized Missions (keeps gameplay easy to grasp + rewarding progression!)
+  const MISSIONS = [
+    { kind: 'swipe',      goal: 3,  text: '🎯 ひっかき攻撃で敵を3体吹っ飛ばそう' },
+    { kind: 'guard',      goal: 1,  text: '🛡️ グーガードで攻撃を弾き返そう' },
+    { kind: 'checkpoint', goal: 1,  text: '🚩 目的地チェックポイントへ到達しよう' },
+    { kind: 'combo',      goal: 10, text: '🔥 10コンボ達成しよう' },
+    { kind: 'boss',       goal: 1,  text: '👑 番長ボス猫トラジロウを撃破しよう！' },
+    { kind: 'ko',         goal: 15, text: '⚔️ 無双チャレンジ：敵を15体撃破しよう' },
+  ];
+  function getCurMission() { return MISSIONS[state.missionIdx % MISSIONS.length]; }
+  function renderMissionHud() {
+    const el = document.getElementById('missionHud');
+    if (!el) return;
+    const active = state.started && !(typeof raisingRoom !== 'undefined' && raisingRoom && raisingRoom.room.active);
+    el.classList.toggle('show', active);
+    if (!active) return;
+    const m = getCurMission();
+    document.getElementById('missionText').textContent = m.text;
+    document.getElementById('missionProg').textContent = `${Math.min(m.goal, state.missionProg)}/${m.goal}`;
+  }
+  function advanceMission(kind, amount = 1, isAbsolute = false) {
+    if (!state.started || state.ended) return;
+    const m = getCurMission();
+    if (m.kind !== kind) return;
+    state.missionProg = isAbsolute ? Math.max(state.missionProg, amount) : (state.missionProg + amount);
+    if (state.missionProg >= m.goal) {
+      state.missionsDone++;
+      state.missionIdx = (state.missionIdx + 1) % MISSIONS.length;
+      state.missionProg = 0;
+      state.exp += 6;
+      if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 12);
+      if (typeof raisingRoom !== 'undefined' && raisingRoom && raisingRoom.addBondXp) raisingRoom.addBondXp(25);
+      audio.playFanfare(false);
+      showToast('🏆 ミッション達成！ +EXP & 絆UP!!', '#ffcf48');
+      addPopup(state.cat.x, state.cat.y + 0.8, state.cat.z, 'MISSION CLEAR!', '#ffcf48');
+    }
+    renderMissionHud();
   }
 
   // S01-B: Zero-GC Fixed-Size Ground Dust Puff Ring Buffer (36 pre-allocated slots, zero array churn!)
@@ -1893,7 +2004,8 @@
     vibrate(14);
     state.slashes.push({ x: hitX, y: c.y + 0.44, z: hitZ, ang: c.yaw, life: 0.24, maxLife: 0.24, big: tier.stage > 0 });
     if (tier.stage > 0) state.slashes.push({ x: hitX - d * 0.45, y: c.y + 0.28, z: hitZ + 0.25, ang: c.yaw + d * 0.28, life: 0.20, maxLife: 0.20, big: false });
-    hitIn3DSphere(hitX, c.y, hitZ, 3.6 * state.clawRange * tier.range, d, 0.25, 24 * tier.knock, false);
+    const swipeHits = hitIn3DSphere(hitX, c.y, hitZ, 3.6 * state.clawRange * tier.range, d, 0.25, 24 * tier.knock, false);
+    if (swipeHits > 0) advanceMission('swipe', swipeHits);
   }
 
   function trigger3DLunge(tx, tz, preferAir = false) {
@@ -1965,6 +2077,7 @@
         addPopup(c.x, c.y, c.z, 'JUST GUARD!!', '#46b2ff');
         audio.playGuard(true); vibrate([16, 20, 26]);
         state.rings.push({ x: c.x, y: c.y, z: c.z, r: 0.5, maxR: 6.4, life: 0.38, maxLife: 0.38, col: '#46b2ff' });
+        advanceMission('guard', 1);
       }
     } else if (!active && c.guarding) { c.guarding = false; }
   }
@@ -2003,6 +2116,7 @@
     if (state.cat.guarding) {
       if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 6);
       audio.playGuard(true); addPopup(state.cat.x, state.cat.y, state.cat.z, 'GUARD!', '#46b2ff');
+      advanceMission('guard', 1);
       state.invuln = 0.35; return;
     }
     state.hp = Math.max(0, state.hp - 1);
@@ -2024,6 +2138,7 @@
       for (let i = 0; i < 8; i++) spawnOrb(b.x + (Math.random()-0.5)*2, b.y + 0.5, b.z + (Math.random()-0.5)*2);
       state.ko += 5; state.boss = null; audio.bossMode = false;
       document.getElementById('bossHud').classList.remove('show');
+      advanceMission('boss', 1);
       if (!state.endless) showResult(true);
       else { showToast('👑 ボス猫撃破!! 無双続行！', '#ffcf48'); audio.playFanfare(true); }
     }
@@ -2057,11 +2172,14 @@
       }
     }
     if (hits > 0) { if (hits >= 3) state.hitstop = Math.max(state.hitstop, 0.014); state.shake = Math.max(state.shake, Math.min(0.38, 0.10 + hits*0.035)); vibrate(10); }
+    return hits;
   }
 
   function addHit(isKo) {
     state.combo++; state.maxCombo = Math.max(state.maxCombo, state.combo); state.comboTimer = 3.2;
     if (isKo && state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 2.5);
+    advanceMission('combo', state.combo, true);
+    if (isKo) advanceMission('ko', 1);
   }
   function spawnOrb(x, y, z) { state.orbs.push({ x, y, z, vx: (Math.random()-0.5)*5, vy: 3+Math.random()*3, vz: (Math.random()-0.5)*5, life: 6.0 }); }
   function spawnSparks(x, y, z, col, n) {
@@ -2444,6 +2562,13 @@
       const stateMap = { IDLE: '待機中', CHASE_FINGER: '指を追跡中', POUNCE: 'じゃれ飛びつき！', PET_PURR: 'ゴロゴロ♪', EAT_TREAT: 'もぐもぐ中', BALL_CHASE: '🧶玉を追いかけ中！', BALL_CATCH: '🧶玉キャッチ！', GROOM: '毛づくろい中', STRETCH: 'うーんと伸び', FACE_SNIFF: rm.lickTimer > 0 ? '👅カメラ舐め中！' : '👀カメラのぞき込み！', SLOW_BLINK: 'ゆっくり瞬き返し😊' };
       document.getElementById('raiseState').textContent = `🐱 ${stateMap[rm.behavior] || rm.behavior}`;
       document.getElementById('raiseStatusMsg').textContent = rm.statusText;
+      const lvlProg = clamp(((pr.bondLevel - 1) + (pr.bondXp / Math.max(1, pr.bondNext))) / 3.0, 0, 1);
+      const growthPct = pr.growthStage >= 2 ? 100 : Math.round(lvlProg * 100);
+      const stageLabels = ['🍼 子猫 → つぎは 🐾 若猫！', '🐾 若猫 → つぎは ⚔️ 成猫（最終系）！', '⚔️ 成猫（最終系・無双MAX！）'];
+      document.getElementById('raiseGrowthStage').textContent = stageLabels[pr.growthStage] || stageLabels[0];
+      document.getElementById('raiseGrowthPct').textContent = `${growthPct}%`;
+      document.getElementById('raiseGrowthFill').style.width = `${growthPct}%`;
+      document.getElementById('btnRaiseGrowth').textContent = gp.badge;
       // Cozy closer portrait camera framing in Raising Room (even closer when peeking/licking lens!)
       const peekZ = (rm.behavior === 'FACE_SNIFF' || rm.lickTimer > 0) ? 4.35 : 6.1;
       const peekY = (rm.behavior === 'FACE_SNIFF' || rm.lickTimer > 0) ? 1.85 : 2.75;
@@ -2533,6 +2658,7 @@
         if (state.started && state.checkpoint && Math.hypot(c.x - state.checkpoint.x, c.z - state.checkpoint.z) < 3.4) {
           state.rings.push({ x: state.checkpoint.x, y: 0.2, z: state.checkpoint.z, r: 0.6, maxR: 8.0, life: 0.5, maxLife: 0.5, col: '#ffcf48' });
           audio.playFanfare(false);
+          advanceMission('checkpoint', 1);
           if (!state.endless && state.checkpoint.idx >= state.checkpoint.total) {
             showToast('🚩 最終目的地 到達！ボス猫トラジロウ出現！', '#ffcf48');
             summonBossNearCat();
@@ -2847,11 +2973,12 @@
 
     const hiDetail = (!state.started || state.zoomCat || raisingRoom.room.active) && !isClone;
 
-    // Realistic Feline Anatomy: Chubby Plush Torso + Sculpted Haunches/Chest Ruff + Volumetric Shell Fur!
+    // Realistic Feline Anatomy: Chubby Plush Torso + Seamless Neck Scruff + Sculpted Haunches/Chest Ruff + Volumetric Shell Fur!
     drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.04 + stretchArc * 0.22, baseCol, furOpts);
     if (!isClone) {
-      // Soft feline chest bib & muscular rear haunches (eliminates stiff cylinder-toy silhouette!)
+      // Soft feline chest bib, seamless neck scruff & muscular rear haunches (eliminates stiff cylinder-toy silhouette!)
       drawLocal(MESH.sphereLo, 0, 0.04, 0.52, 0.15, 0, 0, 0.34, 0.29, 0.25, muzzleCol, softFurOpts);
+      drawLocal(MESH.sphereLo, 0, 0.25 - stretchArc*0.08, 0.48 + stretchArc*0.08, 0.18, 0, 0, 0.33, 0.28, 0.30, baseCol, furOpts);
       drawLocal(MESH.sphereLo, -0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
       drawLocal(MESH.sphereLo,  0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
 
@@ -2912,7 +3039,7 @@
     drawLocal(MESH.sphereLo, -0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0, -0.18,  0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
     drawLocal(MESH.sphereLo,  0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0,  0.18, -0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
 
-    // Articulated Feline Limbs: Grooming Face-Wipe, Front-Bow Stretch, 3-Hit Combo Punches + Pink Paw Pads!
+    // Articulated Feline Limbs: Curved Forelegs + S-Curved Hind Hocks + Grooming/Stretch/3-Hit Punches + Pink Paw Pads!
     const legSwing = Math.sin(c.stride) * (1.22 * runAmp + 0.10);
     const pL = isFinisher ? punchSnap : (c.punchSide < 0 ? punchSnap : 0);
     const pR = isFinisher ? punchSnap : (c.punchSide > 0 ? punchSnap : 0);
@@ -2924,11 +3051,11 @@
     drawLocal(MESH.catLimb,  0.25, 0.02 + fExtR*0.38, 0.42 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, fAngR, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
     if (hiDetail) {
       // Soft pink paw pads visible on front paws during grooming, pounce & idle stretch
-      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.48 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
-      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.48 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.50 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.50 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
     }
-    drawLocal(MESH.catLimb, -0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin(-legSwing)*0.16, -0.18 - legSwing*0.88, 0, 0, 1.16, 0.84*lSc, 1.16, baseCol, furOpts);
-    drawLocal(MESH.catLimb,  0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin( legSwing)*0.16, -0.18 + legSwing*0.88, 0, 0, 1.16, 0.84*lSc, 1.16, baseCol, furOpts);
+    drawLocal(MESH.catHindLimb, -0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin(-legSwing)*0.16, -0.14 - legSwing*0.88, 0, 0, 1.18, 0.86*lSc, 1.18, baseCol, furOpts);
+    drawLocal(MESH.catHindLimb,  0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin( legSwing)*0.16, -0.14 + legSwing*0.88, 0, 0, 1.18, 0.86*lSc, 1.18, baseCol, furOpts);
 
     // Expressive Whipping Bottle-Brush Exotic Tail (+ 2-layer plush fluff in Raising/Close-up/Title!)
     const tailWag = c.guarding ? 0.08 : Math.sin(c.tailPhase) * (0.48 + runAmp * 0.28);
@@ -3445,6 +3572,7 @@
       state.speedBoost = Math.max(state.speedBoost, b.speedMult);
       if (b.bondLevel > 1) showToast(`⚔️ 絆LV.${b.bondLevel}ボーナス発動！`, '#ffcf48');
     }
+    renderMissionHud();
   }
   function updateModeUI() {
     document.getElementById('btnTouch').classList.toggle('active', state.mode === 'touch');
@@ -3526,9 +3654,8 @@
     e.stopPropagation(); audio.unlock();
     raisingRoom.room.behavior = 'PET_PURR'; raisingRoom.room.behaviorTimer = 1.2;
     raisingRoom.profile.petCount++;
-    raisingRoom.profile.bondXp += 15;
+    raisingRoom.addBondXp(15, '💕 なでなで！ゴロゴロうれしそう！');
     raisingRoom.room.hearts.push({ x: state.cat.x, y: state.cat.y + 1.5, z: state.cat.z, life: 1.0 });
-    raisingRoom.room.statusText = '💕 なでなで！ゴロゴロうれしそう！';
     audio.playPurr();
     audio.playMeow(1.06);
   };
