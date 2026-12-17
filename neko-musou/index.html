@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.17 — 3D奥行き操作・大群60fps・リアル演出</title>
+<title>猫無双（仮）v1.18 — Facewing Azure融合（Bloom・雲影・水たまり・時刻切替）</title>
 <style>
   :root {
     --bg: #160c14;
@@ -310,6 +310,7 @@
     <button class="btn" id="btnFace">顔</button>
     <button class="btn" id="btnRaising">🐾 育成</button>
     <button class="btn" id="btnCoat">もちまる</button>
+    <button class="btn" id="btnSky">🌅夕焼け</button>
     <button class="btn" id="btnBgm">BGM:ON</button>
     <button class="btn" id="btnSe">SE:ON</button>
     <button class="btn" id="btnZoom">📷アップ</button>
@@ -319,7 +320,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.17 3D奥行き操作・大群60fps・リアル演出</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.18 Azure融合・Bloom＆雲影＆水たまり</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -925,10 +926,47 @@
   uniform float uAlpha;
   uniform float uTime;
   uniform highp float uShell;
+  uniform float uSkyMode; // 0:1981 Sunset, 1:Facewing Azure Blue Sky, 2:Sakura Dawn, 3:Starry Night
+  uniform vec3 uSunDir;
   out vec4 outColor;
 
   vec3 acesTone(vec3 x) {
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+
+  // Facewing Azure style organic multi-octave wave cloud & puddle field (zero texture fetch, zero AI-grid artifacts!)
+  float azureField(vec2 p) {
+    float v = sin(p.x * 1.1 + sin(p.y * 0.85)) * 0.50;
+    v += sin(p.y * 1.65 - p.x * 0.72 + 1.3) * 0.30;
+    v += sin((p.x + p.y) * 2.4 + cos(p.x * 1.9 - p.y * 1.4)) * 0.20;
+    return v * 0.5 + 0.5;
+  }
+
+  vec3 skyPalette(vec3 dir, vec3 sunD, out vec3 sunCol, out vec3 fogCol) {
+    float h = max(dir.y, 0.0);
+    vec3 hor, mid, zen;
+    if (uSkyMode < 0.5) {
+      // 0: 1981 Golden-Hour Sunset
+      hor = vec3(1.06, 0.64, 0.28); mid = vec3(0.80, 0.28, 0.22); zen = vec3(0.11, 0.10, 0.28);
+      sunCol = vec3(1.18, 0.84, 0.52); fogCol = vec3(0.76, 0.36, 0.20);
+    } else if (uSkyMode < 1.5) {
+      // 1: Facewing Azure Clear Blue Sky
+      hor = vec3(0.72, 0.90, 1.08); mid = vec3(0.24, 0.58, 0.96); zen = vec3(0.06, 0.22, 0.62);
+      sunCol = vec3(1.16, 1.12, 1.02); fogCol = vec3(0.64, 0.84, 1.02);
+    } else if (uSkyMode < 2.5) {
+      // 2: Sakura Dawn
+      hor = vec3(1.04, 0.72, 0.66); mid = vec3(0.64, 0.46, 0.72); zen = vec3(0.14, 0.18, 0.44);
+      sunCol = vec3(1.12, 0.88, 0.78); fogCol = vec3(0.76, 0.58, 0.66);
+    } else {
+      // 3: Starry Moonlit Night
+      hor = vec3(0.10, 0.16, 0.30); mid = vec3(0.05, 0.08, 0.19); zen = vec3(0.02, 0.03, 0.09);
+      sunCol = vec3(0.58, 0.74, 1.05); fogCol = vec3(0.09, 0.14, 0.26);
+    }
+    vec3 sky = mix(hor, mid, smoothstep(0.0, 0.26, h));
+    sky = mix(sky, mix(zen, vec3(0.24, 0.05, 0.20), uOverdrive), smoothstep(0.18, 0.82, h));
+    float sunAmt = max(dot(dir, sunD), 0.0);
+    sky += sunCol * (pow(sunAmt, 7.0) * 0.48 + pow(sunAmt, 140.0) * 1.85);
+    return sky;
   }
 
   vec3 perturbN(vec3 nrm, vec2 nmXY, float strength) {
@@ -944,17 +982,31 @@
       outColor = vec4(0.08, 0.03, 0.05, smoothstep(1.0, 0.14, sr) * 0.52 * uAlpha);
       return;
     }
+    vec3 sunD = normalize(uSunDir);
+    vec3 sunLightCol, fogBaseCol;
+
     if (uMatMode > 6.5 && uMatMode < 7.5) {
-      // Fast 1981 Golden-Hour Sunset Sky Dome
+      // Facewing Azure Atmosphere + Flowing Clouds + Twinkling Stars (Night) + Distant Town Silhouette
       vec3 dir = normalize(vLocalPos);
-      float h = max(dir.y, 0.0);
-      vec3 sky = mix(vec3(1.05, 0.66, 0.28), vec3(0.78, 0.26, 0.22), smoothstep(0.0, 0.25, h));
-      sky = mix(sky, mix(vec3(0.10, 0.09, 0.26), vec3(0.24, 0.05, 0.20), uOverdrive), smoothstep(0.18, 0.82, h));
-      float sunAmt = max(dot(dir, vec3(0.26, 0.15, -0.95)), 0.0);
-      sky += vec3(1.0, 0.84, 0.42) * (pow(sunAmt, 8.0) * 0.55 + pow(sunAmt, 160.0) * 1.9);
+      vec3 sky = skyPalette(dir, sunD, sunLightCol, fogBaseCol);
+      if (dir.y > 0.04) {
+        vec2 cUv = (dir.xz / (dir.y + 0.24)) * 1.45 + vec2(uTime * 0.035, uTime * 0.015);
+        float cMask = smoothstep(0.52, 0.86, azureField(cUv)) * smoothstep(0.04, 0.22, dir.y);
+        float sunGlow = pow(max(dot(dir, sunD), 0.0), 3.0);
+        vec3 cloudCol = mix(fogBaseCol * 0.85 + vec3(0.18), sunLightCol * 1.15, 0.45 + sunGlow * 0.55);
+        sky = mix(sky, cloudCol, cMask * (uSkyMode > 2.5 ? 0.35 : 0.72));
+        if (uSkyMode > 2.5) {
+          // Crisp twinkling stars in starry night mode
+          vec2 stCell = floor(dir.xz / max(dir.y, 0.08) * 38.0);
+          float stHash = fract(sin(dot(stCell, vec2(127.1, 311.7))) * 43758.5453);
+          float twinkle = 0.65 + 0.35 * sin(uTime * 3.2 + stHash * 62.8);
+          sky += vec3(0.86, 0.92, 1.0) * step(0.991, stHash) * twinkle * smoothstep(0.08, 0.35, dir.y) * 1.4;
+        }
+      }
       float ang = atan(dir.z, dir.x);
       float ridge = 0.02 + 0.032 * sin(ang * 4.0 + 0.5) + step(0.36, fract(ang * 14.0)) * 0.024 + step(0.66, fract(ang * 23.0)) * 0.016;
-      sky = mix(sky, vec3(0.13, 0.06, 0.12), smoothstep(ridge + 0.006, ridge - 0.003, dir.y) * 0.94);
+      vec3 ridgeCol = uSkyMode > 2.5 ? vec3(0.03, 0.04, 0.09) : (uSkyMode > 0.5 && uSkyMode < 1.5 ? vec3(0.18, 0.28, 0.38) : vec3(0.13, 0.06, 0.12));
+      sky = mix(sky, ridgeCol, smoothstep(ridge + 0.006, ridge - 0.003, dir.y) * 0.94);
       outColor = vec4(acesTone(sky), 1.0);
       return;
     }
@@ -962,16 +1014,29 @@
     highp vec3 camDelta = uCamPos - vWorldPos;
     float camDist = length(camDelta);
     vec3 V = vec3(camDelta / max(camDist, 0.001));
+    vec3 _unusedSky = skyPalette(vec3(0.0, 0.35, 0.0), sunD, sunLightCol, fogBaseCol);
 
-    // Fast-path Lit 1981 Sunlit Terracotta Ground (1 single texture fetch + wall/pipe contact AO + ACES!)
+    // Facewing Azure Multi-Scale Ground + Moving Cloud Shadows + Rain-Puddle Sky Reflections!
     if (uMatMode > 2.5 && uMatMode < 3.5) {
       vec3 gTex = texture(uTex, vWorldPos.xz * 0.17).rgb;
-      float wallAO = smoothstep(10.8, 8.6, abs(vWorldPos.z + 0.8)) * smoothstep(12.2, 10.2, abs(vWorldPos.x));
+      float macroVar = azureField(vWorldPos.xz * 0.09);
+      float grassPatch = smoothstep(0.60, 0.85, macroVar);
+      vec3 groundTint = mix(gTex, gTex * vec3(0.74, 0.92, 0.58), grassPatch * 0.45);
+      // Moving cloud shadows drifting across the open-world ground!
+      float cSh = mix(1.0, 0.72, smoothstep(0.56, 0.86, azureField(vWorldPos.xz * 0.055 + vec2(uTime * 0.045, uTime * 0.020))));
       float pipeAO = smoothstep(0.55, 1.35, length((vWorldPos.xz - vec2(0.0, -7.8)) * vec2(0.32, 0.65)));
-      float ao = mix(0.54, 1.0, wallAO * pipeAO);
-      vec3 col = gTex * vec3(1.18, 0.86, 0.64) * ao + vec3(0.16, 0.06, 0.03) * uOverdrive;
-      float fogT = smoothstep(16.0, 44.0, camDist);
-      col = mix(col, mix(vec3(0.66, 0.31, 0.18), vec3(0.46, 0.14, 0.22), uOverdrive * 0.6), fogT * 0.72);
+      float ao = mix(0.62, 1.0, pipeAO) * cSh;
+      vec3 col = groundTint * sunLightCol * ao + vec3(0.16, 0.06, 0.03) * uOverdrive;
+      // Subtle after-rain puddle Fresnel sky & sun reflections!
+      float puddle = smoothstep(0.76, 0.88, azureField(vWorldPos.xz * 0.16 + vec2(3.1, -1.7))) * smoothstep(2.5, 6.0, length(vWorldPos.xz));
+      if (puddle > 0.01) {
+        vec3 R = reflect(-V, vec3(0.0, 1.0, 0.0));
+        vec3 reflCol = skyPalette(R, sunD, sunLightCol, fogBaseCol);
+        float fres = 0.25 + 0.75 * pow(1.0 - max(V.y, 0.05), 3.0);
+        col = mix(col, reflCol * 0.95, puddle * fres * 0.68);
+      }
+      float fogT = smoothstep(18.0, 68.0, camDist);
+      col = mix(col, mix(fogBaseCol, vec3(0.46, 0.14, 0.22), uOverdrive * 0.6), fogT * 0.74);
       outColor = vec4(acesTone(col * 0.96), 1.0);
       return;
     }
@@ -984,7 +1049,7 @@
       return;
     }
 
-    vec3 L1 = vec3(0.44, 0.66, 0.60);
+    vec3 L1 = normalize(vec3(sunD.x * 0.8 + 0.25, max(0.35, sunD.y + 0.35), -sunD.z * 0.6 + 0.35));
     vec3 L2 = vec3(-0.66, 0.45, -0.60);
     vec3 albedo = uColor;
     float rough = uRoughness, metal = uMetallic, emis = uEmissive, ao = 1.0;
@@ -1093,18 +1158,18 @@
     float backSun = pow(clamp(dot(-V, L1) * 0.5 + 0.5, 0.0, 1.0), 2.1);
     float furSSS = isFur ? backSun * rimPow * (0.48 + uShell * 0.24) : 0.0;
 
-    vec3 hemi = mix(vec3(0.09, 0.06, 0.12), vec3(0.42, 0.30, 0.26), N.y * 0.5 + 0.5);
-    vec3 diff = albedo * (hemi * ao + ndl1 * vec3(1.18, 0.84, 0.56) * (0.28 + 0.72 * ao) + ndl2 * vec3(0.26, 0.38, 0.66) * ao);
-    vec3 specCol = mix(vec3(1.0, 0.90, 0.74), albedo, metal) * spec;
+    vec3 hemi = mix(fogBaseCol * 0.16, fogBaseCol * 0.45 + vec3(0.14, 0.14, 0.16), N.y * 0.5 + 0.5);
+    vec3 diff = albedo * (hemi * ao + ndl1 * sunLightCol * (0.28 + 0.72 * ao) + ndl2 * vec3(0.26, 0.38, 0.66) * ao);
+    vec3 specCol = mix(sunLightCol * 0.92, albedo, metal) * spec;
     vec3 sheenCol = isFur
-      ? mix(albedo * 1.22 + vec3(0.32, 0.17, 0.08), vec3(1.0, 0.42, 0.24), uOverdrive)
-      : mix(vec3(0.95, 0.58, 0.28), vec3(1.0, 0.34, 0.22), uOverdrive);
+      ? mix(albedo * 1.18 + sunLightCol * 0.24, vec3(1.0, 0.42, 0.24), uOverdrive)
+      : mix(sunLightCol * 0.80, vec3(1.0, 0.34, 0.22), uOverdrive);
     float odRim = pow(1.0 - ndv, 3.4) * uOverdrive * 0.42;
-    vec3 rimCol = sheenCol * (rimPow * (isFur ? (0.54 + uShell * 0.36) : 0.28) + odRim) + vec3(1.0, 0.62, 0.30) * furSSS;
+    vec3 rimCol = sheenCol * (rimPow * (isFur ? (0.54 + uShell * 0.36) : 0.28) + odRim) + sunLightCol * 0.85 * furSSS;
 
     vec3 col = diff * (1.0 - metal * 0.70) + specCol + rimCol + albedo * emis;
     float fogT = smoothstep(18.0, 68.0, camDist);
-    vec3 twilightFog = mix(vec3(0.76, 0.36, 0.20), vec3(0.46, 0.16, 0.26), clamp(uOverdrive * 0.6 + fogT * 0.35, 0.0, 1.0));
+    vec3 twilightFog = mix(fogBaseCol, vec3(0.46, 0.16, 0.26), clamp(uOverdrive * 0.6, 0.0, 1.0));
     col = mix(col, twilightFog, fogT * 0.56);
     outColor = vec4(acesTone(col * 0.95), uAlpha);
   }`;
@@ -1122,12 +1187,14 @@
   gl.useProgram(prog);
 
   const U = {};
-  ['uProj','uView','uModel','uTex','uNormalTex','uShellTex','uCamPos','uColor','uAccent','uRoughness','uMetallic','uEmissive','uMatMode','uPupil','uExpr','uOverdrive','uAlpha','uTime','uShell','uInstanced']
+  ['uProj','uView','uModel','uTex','uNormalTex','uShellTex','uCamPos','uColor','uAccent','uRoughness','uMetallic','uEmissive','uMatMode','uPupil','uExpr','uOverdrive','uAlpha','uTime','uShell','uInstanced','uSkyMode','uSunDir']
     .forEach(k => U[k] = gl.getUniformLocation(prog, k));
   gl.uniform1i(U.uTex, 0);
   gl.uniform1i(U.uNormalTex, 1);
   gl.uniform1i(U.uShellTex, 2);
   gl.uniform1f(U.uInstanced, 0.0);
+  gl.uniform1f(U.uSkyMode, 0.0);
+  gl.uniform3f(U.uSunDir, 0.26, 0.15, -0.95);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, TEX_FUR_NRM);
   gl.activeTexture(gl.TEXTURE2);
@@ -3722,8 +3789,144 @@
   }
 
   // =========================================================================
-  // 8. Ultra-Fast Adaptive DPR Scaling (60fps Locked Mobile Budget: 1.0 -> 0.80 -> 0.62)
+  // 8. Facewing Azure Post-Process (Offscreen FBO + 1/4-Res Bloom + CAS Sharpen + Vignette + Dither)
+  //    + Adaptive DPR Scaling (60fps Locked Mobile Budget: 1.0 -> 0.80 -> 0.62)
   // =========================================================================
+  const azurePost = (() => {
+    const VS_QUAD = `#version 300 es
+    precision highp float;
+    out vec2 vUv;
+    void main() {
+      vec2 p = vec2((gl_VertexID & 1) << 2, (gl_VertexID & 2) << 1) - 1.0;
+      vUv = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.0, 1.0);
+    }`;
+    const FS_BRIGHT = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 o;
+    uniform sampler2D uSrc;
+    void main() {
+      vec2 ts = 1.0 / vec2(textureSize(uSrc, 0));
+      vec3 c = (texture(uSrc, vUv + ts * vec2(-1.0, -1.0)).rgb + texture(uSrc, vUv + ts * vec2(1.0, -1.0)).rgb
+              + texture(uSrc, vUv + ts * vec2(-1.0,  1.0)).rgb + texture(uSrc, vUv + ts * vec2(1.0,  1.0)).rgb) * 0.25;
+      float l = max(c.r, max(c.g, c.b));
+      o = vec4(c * smoothstep(0.68, 1.02, l), 1.0);
+    }`;
+    const FS_BLUR = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 o;
+    uniform sampler2D uSrc; uniform vec2 uDir;
+    void main() {
+      vec2 ts = uDir / vec2(textureSize(uSrc, 0));
+      vec3 c = texture(uSrc, vUv).rgb * 0.227;
+      c += (texture(uSrc, vUv + ts * 1.385).rgb + texture(uSrc, vUv - ts * 1.385).rgb) * 0.316;
+      c += (texture(uSrc, vUv + ts * 3.231).rgb + texture(uSrc, vUv - ts * 3.231).rgb) * 0.070;
+      o = vec4(c, 1.0);
+    }`;
+    const FS_FINAL = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 o;
+    uniform sampler2D uSrc; uniform sampler2D uBloom;
+    uniform float uBloomK; uniform float uSharp;
+    float dh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    vec3 sharpen(vec2 uv) {
+      vec2 px = 1.0 / vec2(textureSize(uSrc, 0));
+      vec3 a = texture(uSrc, uv + vec2(0.0, -px.y)).rgb, b = texture(uSrc, uv + vec2(-px.x, 0.0)).rgb;
+      vec3 c = texture(uSrc, uv).rgb;
+      vec3 d = texture(uSrc, uv + vec2(px.x, 0.0)).rgb, e = texture(uSrc, uv + vec2(0.0, px.y)).rgb;
+      vec3 mn = min(c, min(min(a, b), min(d, e))), mx = max(c, max(max(a, b), max(d, e)));
+      vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+      vec3 w = -amp / mix(9.0, 5.2, uSharp);
+      return clamp((c + (a + b + d + e) * w) / (1.0 + 4.0 * w), 0.0, 1.0);
+    }
+    void main() {
+      vec3 c = (uSharp > 0.01 ? sharpen(vUv) : texture(uSrc, vUv).rgb) + texture(uBloom, vUv).rgb * uBloomK;
+      vec2 d = vUv - 0.5;
+      c *= 1.0 - 0.16 * dot(d, d) * 2.0;
+      c = clamp(c + (dh(gl_FragCoord.xy) - 0.5) / 255.0, 0.0, 1.0);
+      o = vec4(c, 1.0);
+    }`;
+    const mkProg = (fs) => {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, VS_QUAD));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    };
+    const pBright = mkProg(FS_BRIGHT), pBlur = mkProg(FS_BLUR), pFinal = mkProg(FS_FINAL);
+    const uBrSrc = gl.getUniformLocation(pBright, 'uSrc');
+    const uBlSrc = gl.getUniformLocation(pBlur, 'uSrc'), uBlDir = gl.getUniformLocation(pBlur, 'uDir');
+    const uFiSrc = gl.getUniformLocation(pFinal, 'uSrc'), uFiBloom = gl.getUniformLocation(pFinal, 'uBloom');
+    const uFiK = gl.getUniformLocation(pFinal, 'uBloomK'), uFiSh = gl.getUniformLocation(pFinal, 'uSharp');
+    const emptyVao = gl.createVertexArray();
+    const mkTarget = (withDepth) => {
+      const fbo = gl.createFramebuffer(), tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      let rb = null;
+      if (withDepth) {
+        rb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+      }
+      return { fbo, tex, rb, w: 0, h: 0 };
+    };
+    const sceneT = mkTarget(true), bloomA = mkTarget(false), bloomB = mkTarget(false);
+    let ready = false;
+    function resizeTarget(t, w, h) {
+      t.w = Math.max(2, w | 0); t.h = Math.max(2, h | 0);
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, t.w, t.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      if (t.rb) { gl.bindRenderbuffer(gl.RENDERBUFFER, t.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, t.w, t.h); }
+    }
+    function resize(w, h) {
+      resizeTarget(sceneT, w, h);
+      resizeTarget(bloomA, Math.max(2, w >> 2), Math.max(2, h >> 2));
+      resizeTarget(bloomB, Math.max(2, w >> 2), Math.max(2, h >> 2));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fbo);
+      ready = (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      activeTex = null;
+    }
+    function beginScene() {
+      if (!ready) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCanvas.width, glCanvas.height); return; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fbo);
+      gl.viewport(0, 0, sceneT.w, sceneT.h);
+    }
+    function endAndComposite(bloomK, sharp) {
+      if (!ready) return;
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      gl.bindVertexArray(emptyVao);
+      // 1. Bright extract (1/4 res)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fbo); gl.viewport(0, 0, bloomA.w, bloomA.h);
+      gl.useProgram(pBright); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneT.tex); gl.uniform1i(uBrSrc, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 2. Separable 5-tap Gaussian blur H -> V
+      gl.useProgram(pBlur); gl.uniform1i(uBlSrc, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomB.fbo); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform2f(uBlDir, 1.0, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fbo); gl.bindTexture(gl.TEXTURE_2D, bloomB.tex); gl.uniform2f(uBlDir, 0.0, 1.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 3. Final composite (CAS Sharpen + Bloom + Vignette + Dither) to screen
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.useProgram(pFinal);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneT.tex); gl.uniform1i(uFiSrc, 0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(uFiBloom, 3);
+      gl.uniform1f(uFiK, bloomK); gl.uniform1f(uFiSh, sharp);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // Restore state for next frame
+      gl.activeTexture(gl.TEXTURE0); activeTex = null;
+      gl.enable(gl.DEPTH_TEST);
+    }
+    return { resize, beginScene, endAndComposite };
+  })();
+
   let dprScale = Math.min(window.devicePixelRatio || 1, 1.0);
   let qualTier = 'HI';
   function applyResize() {
@@ -3731,12 +3934,19 @@
     glCanvas.height = Math.max(1, Math.floor(window.innerHeight * dprScale));
     fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight;
     gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    azurePost.resize(glCanvas.width, glCanvas.height);
     document.getElementById('qualVal').textContent = `${qualTier} ${lastDrawCalls||0}dc`;
   }
   window.addEventListener('resize', applyResize); applyResize();
   gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0.24, 0.12, 0.16, 1.0);
 
+  const SKY_PRESETS = [
+    { mode: 0.0, label: '🌅夕焼け',   sun: [0.26, 0.15, -0.95] },
+    { mode: 1.0, label: '☀️アズール', sun: [0.22, 0.62, -0.75] },
+    { mode: 2.0, label: '🌸朝焼け',   sun: [-0.34, 0.22, -0.91] },
+    { mode: 3.0, label: '🌙星空夜',   sun: [-0.18, 0.42, -0.89] },
+  ];
   let lastT = performance.now(), frames = 0, fpsAcc = 0, warmup = 1;
   function frame(now) {
     const dt = (now - lastT) / 1000; lastT = now;
@@ -3756,6 +3966,7 @@
 
     update(dt);
     frameDrawCalls = 0;
+    azurePost.beginScene();
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(prog);
     M4.perspective(projM, (state.fov * Math.PI)/180, glCanvas.width / Math.max(1, glCanvas.height), 0.1, 160);
@@ -3769,6 +3980,9 @@
     gl.uniform1f(U.uPupil, state.cat.pupil);
     gl.uniform1f(U.uOverdrive, state.ultActive > 0 ? 1.0 : 0.0);
     gl.uniform1f(U.uTime, state.time);
+    const skyP = SKY_PRESETS[state.skyIdx || 0];
+    gl.uniform1f(U.uSkyMode, skyP.mode);
+    gl.uniform3fv(U.uSunDir, skyP.sun);
 
     // === PASS 1: OPAQUE PASS (BLEND OFF -> Full Mobile Hardware HSR / Early-Z!) ===
     gl.disable(gl.BLEND);
@@ -3825,6 +4039,7 @@
       }
     }
     gl.depthMask(true);
+    azurePost.endAndComposite(state.ultActive > 0 ? 0.58 : 0.34, qualTier === 'ECO' ? 0.35 : 0.68);
     lastDrawCalls = frameDrawCalls;
 
     render2DFX();
@@ -3955,6 +4170,13 @@
     raisingRoom.profile.coatId = state.coatIdx;
     document.getElementById('btnCoat').textContent = COATS[state.coatIdx].name;
     audio.playMeow(1.0 + state.coatIdx*0.08);
+  };
+  document.getElementById('btnSky').onclick = (e) => {
+    audio.unlock();
+    state.skyIdx = ((state.skyIdx || 0) + 1) % SKY_PRESETS.length;
+    const p = SKY_PRESETS[state.skyIdx];
+    e.target.textContent = p.label;
+    showToast(`空を「${p.label}」に切替！`, '#72d4ff');
   };
   document.getElementById('btnBgm').onclick = (e) => { audio.bgmOn = !audio.bgmOn; e.target.textContent = `BGM:${audio.bgmOn?'ON':'OFF'}`; if (audio.bgmOn) audio.unlock(); };
   document.getElementById('btnSe').onclick  = (e) => { audio.seOn = !audio.seOn; e.target.textContent = `SE:${audio.seOn?'ON':'OFF'}`; if (audio.seOn) audio.unlock(); };
