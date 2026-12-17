@@ -286,7 +286,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.14 オープンマップ＆育成玉取り</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.15 リアル猫＆Flutter MediaPipe対応</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -753,11 +753,13 @@
   function bakeExoticFaceTex(faceIdx) {
     return createBakedTexture(1024, (ctx, S) => {
       const cfg = [
-        { bg: '#e8bc88', mark: '#b06d30', muzzle: '#fdf3e2', tear: '#8a522c', strands: ['#fae0b8','#d89c5e','#b87638','#fff6e6'] }, // 0: Cream Tabby Exotic
-        { bg: '#6e7688', mark: '#434a5b', muzzle: '#d2d8e2', tear: '#393f4f', strands: ['#8f98aa','#525a6c','#9ea7b8','#dce2ec'] }, // 1: Blue-Grey Exotic
-        { bg: '#f5efe6', mark: '#d4621e', muzzle: '#fffcf6', tear: '#9a684a', strands: ['#fffaf0','#e07834','#242028','#f0d4b0'] }, // 2: Calico Exotic
-        { bg: '#edf1f7', mark: '#cbd3e2', muzzle: '#ffffff', tear: '#b09690', strands: ['#ffffff','#d8e0ee','#f8faff','#c4cede'] }, // 3: White Persian-Exotic
-      ][faceIdx];
+        { bg: '#e8bc88', mark: '#b06d30', muzzle: '#fdf3e2', tear: '#8a522c', strands: ['#fae0b8','#d89c5e','#b87638','#fff6e6'] }, // 0: もちまる (Cream Exotic)
+        { bg: '#6e7688', mark: '#434a5b', muzzle: '#d2d8e2', tear: '#393f4f', strands: ['#8f98aa','#525a6c','#9ea7b8','#dce2ec'] }, // 1: ごま (Blue-Grey Exotic)
+        { bg: '#f5efe6', mark: '#d4621e', muzzle: '#fffcf6', tear: '#9a684a', strands: ['#fffaf0','#e07834','#242028','#f0d4b0'] }, // 2: みけ (Calico)
+        { bg: '#222028', mark: '#121018', muzzle: '#322f3c', tear: '#0d0c12', strands: ['#363242','#181620','#4a4458','#282532'] }, // 3: くろすけ (Black Cat)
+        { bg: '#df8c42', mark: '#964714', muzzle: '#faebd4', tear: '#6e3410', strands: ['#f4a85e','#c46e26','#8c4212','#ffe8c6'] }, // 4: ちゃとら (Orange Tabby)
+        { bg: '#edf1f7', mark: '#cbd3e2', muzzle: '#ffffff', tear: '#b09690', strands: ['#ffffff','#d8e0ee','#f8faff','#c4cede'] }, // 5: しろ (White Persian)
+      ][faceIdx] || { bg: '#e8bc88', mark: '#b06d30', muzzle: '#fdf3e2', tear: '#8a522c', strands: ['#fae0b8','#d89c5e','#b87638','#fff6e6'] };
       ctx.fillStyle = cfg.bg; ctx.fillRect(0, 0, S, S);
       // Soft top-of-head crown shading & plush cheek glow for 3D sculptural depth
       const crown = ctx.createRadialGradient(S*0.5, S*0.36, S*0.04, S*0.5, S*0.44, S*0.46);
@@ -773,9 +775,9 @@
         ctx.beginPath(); ctx.ellipse(S*0.64, S*0.32, S*0.13, S*0.11, 0.3, 0, 6.28); ctx.fill();
       }
       // Classic Exotic Shorthair Forehead Tabby M-Mark & soft cheek stripes
-      if (faceIdx === 0 || faceIdx === 1) {
+      if (faceIdx === 0 || faceIdx === 1 || faceIdx === 4) {
         ctx.strokeStyle = cfg.mark; ctx.lineCap = 'round';
-        ctx.globalAlpha = faceIdx === 0 ? 0.44 : 0.24;
+        ctx.globalAlpha = faceIdx === 4 ? 0.62 : (faceIdx === 0 ? 0.44 : 0.24);
         ctx.lineWidth = S * 0.013;
         for (const dx of [-48, -20, 20, 48]) {
           ctx.beginPath(); ctx.moveTo(S*0.5 + dx*0.7, S*0.42); ctx.quadraticCurveTo(S*0.5 + dx*1.1, S*0.33, S*0.5 + dx*1.4, S*0.25); ctx.stroke();
@@ -828,7 +830,7 @@
       ctx.globalAlpha = 1;
     });
   }
-  const TEX_EXOTIC_FACES = [0, 1, 2, 3].map(bakeExoticFaceTex);
+  const TEX_EXOTIC_FACES = [0, 1, 2, 3, 4, 5].map(bakeExoticFaceTex);
 
   const VS_SRC = `#version 300 es
   precision highp float;
@@ -2809,9 +2811,19 @@
     const sx = sc * (1.0 - squash * 0.65 - lungeStretch * 0.24 + landCurve * 0.26 - burstCurve * 0.20);
     const sy = sc * (1.0 + squash + breathe + guardCurve - landCurve * 0.28 + burstCurve);
     const sz = sc * (1.0 + runAmp * 0.18 + lungeStretch + victoryStretch + landCurve * 0.18 - guardCurve * 0.38);
-    const pitch = -c.vy * 0.052 - Math.cos(c.stride) * 0.24 * runAmp + (c.animState === 'VICTORY' ? 0.22 : 0) - c.hurtTimer * 0.35;
+    const isGroom = raisingRoom.room.active && raisingRoom.room.behavior === 'GROOM';
+    const isStretch = raisingRoom.room.active && raisingRoom.room.behavior === 'STRETCH';
+    const isLick = raisingRoom.room.active && raisingRoom.room.lickTimer > 0;
+    const stretchArc = isStretch ? Math.sin(clamp(raisingRoom.room.behaviorTimer / 1.5, 0, 1) * Math.PI) : 0;
+    const groomWave = isGroom ? Math.sin(state.time * 8.5) : 0;
+    const pitch = -c.vy * 0.052 - Math.cos(c.stride) * 0.24 * runAmp
+      + (c.animState === 'VICTORY' ? 0.22 : 0)
+      + (isStretch ? 0.34 * stretchArc : 0)
+      + (isGroom ? -0.22 : 0)
+      + (isLick ? -0.16 + Math.sin(state.time * 16) * 0.08 : 0)
+      - c.hurtTimer * 0.35;
 
-    M4.trs(_rootM, x, y + hopY + guardCurve*0.34 - landCurve*0.12, z, pitch, yaw + bodyTwist, roll, sx, sy, sz);
+    M4.trs(_rootM, x, y + hopY + guardCurve*0.34 - landCurve*0.12 - stretchArc*0.14, z, pitch, yaw + bodyTwist, roll, sx, sy, sz);
     const drawLocal = (mesh, tx, ty, tz, rx, ry, rz, lsx, lsy, lsz, col, opts) => {
       M4.trs(_lm, tx, ty, tz, rx, ry, rz, lsx, lsy, lsz);
       M4.mul(tmpM, _rootM, _lm); drawPart(mesh, tmpM, col, opts);
@@ -2820,67 +2832,76 @@
     const furTex = TEX_FURS[coat.id];
     const furOpts = isClone
       ? { mode: 0.0, rough: 0.25, emis: 0.78, alpha: 0.52 }
-      : { mode: 1.0, tex: furTex, rough: 0.58, metal: 0.01, emis: od*0.14 };
+      : { mode: 1.0, tex: furTex, rough: 0.62, metal: 0.01, emis: od*0.14 };
     const faceOpts = isClone
       ? furOpts
-      : { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.60, metal: 0.01, emis: od*0.14 };
+      : { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.64, metal: 0.01, emis: od*0.14 };
     const softFurOpts = isClone
       ? furOpts
-      : { mode: 9.0, rough: 0.62, metal: 0.01, emis: od*0.10 };
+      : { mode: 9.0, rough: 0.66, metal: 0.01, emis: od*0.10 };
     const baseCol = isClone ? [0.24, 0.88, 1.0] : [1.0, 1.0, 1.0];
     const pink = [0.92, 0.58, 0.64];
-    const noseCol = coat.id === 5 ? [0.46, 0.40, 0.44] : [0.92, 0.54, 0.60];
+    const noseCol = coat.id === 5 || coat.id === 1 ? [0.42, 0.36, 0.40] : [0.92, 0.54, 0.60];
     const muzzleCol = coat.muzzle || [0.98, 0.94, 0.88];
     const lidCol = coat.lidCol || [0.90, 0.72, 0.52];
 
-    const hiDetail = (state.zoomCat || raisingRoom.room.active) && !isClone;
+    const hiDetail = (!state.started || state.zoomCat || raisingRoom.room.active) && !isClone;
 
-    // Chubby plush Exotic torso + dynamic whipping Hero Scarf + Multi-Layer Volumetric Shell Fur!
-    drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.02, baseCol, furOpts);
+    // Realistic Feline Anatomy: Chubby Plush Torso + Sculpted Haunches/Chest Ruff + Volumetric Shell Fur!
+    drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.04 + stretchArc * 0.22, baseCol, furOpts);
     if (!isClone) {
-      const bodyShells = hiDetail ? [0.22, 0.44, 0.66, 0.88, 1.08] : [0.48, 0.92];
-      const shellBodyOpts = { mode: 10.0, tex: furTex, rough: 0.68, metal: 0.01, emis: od*0.12 };
+      // Soft feline chest bib & muscular rear haunches (eliminates stiff cylinder-toy silhouette!)
+      drawLocal(MESH.sphereLo, 0, 0.04, 0.52, 0.15, 0, 0, 0.34, 0.29, 0.25, muzzleCol, softFurOpts);
+      drawLocal(MESH.sphereLo, -0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
+      drawLocal(MESH.sphereLo,  0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
+
+      const bodyShells = hiDetail ? [0.22, 0.44, 0.66, 0.88, 1.08] : [0.46, 0.92];
+      const shellBodyOpts = { mode: 10.0, tex: furTex, rough: 0.70, metal: 0.01, emis: od*0.12 };
       for (let i = 0; i < bodyShells.length; i++) {
         shellBodyOpts.shell = bodyShells[i];
-        drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.02, baseCol, shellBodyOpts);
+        drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.04 + stretchArc * 0.22, baseCol, shellBodyOpts);
       }
       const scarfLen = 0.96 + runAmp * 0.52 + (c.lungeTimer > 0 ? 0.55 : 0);
       drawLocal(MESH.scarf, 0.05, 0.26, 0.38, 0.06 + runAmp*0.14, Math.sin(c.scarfPhase)*(0.26 + runAmp*0.20), Math.cos(c.scarfPhase*0.8)*0.14, 1.08, 1.0, scarfLen, coat.scarf, { rough: 0.40, emis: 0.28 + od*0.30 });
     }
 
-    // Big Round Flat-Faced Exotic Shorthair Head (scaled by hSc: adorable oversized kitten head -> sleek adult!)
-    const headTilt = c.animState === 'IDLE' ? Math.sin(state.time * 1.4) * 0.12 : (-c.vx * 0.018);
-    const headY = 0.42 - victoryStretch*0.28, headZ = 0.67;
+    // Expressive Feline Head (Oversized adorable Kitten -> Sleek Adult, with natural head tilt & ear twitch!)
+    const earTwitch = (Math.sin(state.time * 2.1) > 0.94) ? Math.sin(state.time * 42) * 0.16 : 0;
+    const headTilt = isGroom ? (0.24 + groomWave * 0.08)
+      : (c.animState === 'IDLE' || !state.started ? Math.sin(state.time * 1.4) * 0.13 : (-c.vx * 0.016));
+    const headY = 0.42 - victoryStretch*0.28 - stretchArc*0.18, headZ = 0.67 + stretchArc*0.14;
     if (hiDetail) {
-      drawLocal(MESH.sphereLo, 0, 0.02, 0.62, 0.2, 0, 0, 0.34, 0.27, 0.24, muzzleCol, softFurOpts);
       drawLocal(MESH.exoticHead, 0, headY, headZ, 0.04, 0, headTilt, 1.06*hSc, 1.03*hSc, 1.02*hSc, baseCol, faceOpts);
-      const headShellOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.66, metal: 0.01, emis: od*0.12 };
+      const headShellOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.68, metal: 0.01, emis: od*0.12 };
       for (const sh of [0.22, 0.44, 0.66, 0.88, 1.08]) {
         headShellOpts.shell = sh;
         drawLocal(MESH.exoticHead, 0, headY, headZ, 0.04, 0, headTilt, 1.06*hSc, 1.03*hSc, 1.02*hSc, baseCol, headShellOpts);
       }
       const earBack = -0.10 - c.earFold*0.85, earTilt = 0.56 + c.earFold*0.45;
-      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ, earBack, -0.18,  earTilt, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ, earBack, -0.18,  earTilt + earTwitch, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
       drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ, earBack,  0.18, -earTilt, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
-      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack, -0.18,  earTilt, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack, -0.18,  earTilt + earTwitch, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
       drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack,  0.18, -earTilt, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
-      for (const s of [-1, 1]) for (let k = -1; k <= 1; k++)
-        drawLocal(MESH.box, s*0.26*hSc, headY - 0.080*hSc + k*0.022*hSc, headZ + 0.32*hSc, 0, s*-0.32, s*k*0.14 - s*0.04, 0.16*hSc, 0.0028, 0.0028, [0.97,0.98,1.0], { rough: 0.22 });
     } else {
       drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, faceOpts);
       if (!isClone) {
-        const headLodOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.66, metal: 0.01, emis: od*0.12 };
+        const headLodOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.68, metal: 0.01, emis: od*0.12 };
         for (const sh of [0.46, 0.90]) {
           headLodOpts.shell = sh;
           drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, headLodOpts);
         }
       }
     }
+    // Delicate feline whiskers (always visible on hero cat!)
+    if (!isClone) {
+      for (const s of [-1, 1]) for (let k = -1; k <= 1; k++)
+        drawLocal(MESH.box, s*0.26*hSc, headY - 0.080*hSc + k*0.022*hSc, headZ + 0.32*hSc, 0, s*-0.32, s*k*0.14 - s*0.04, 0.16*hSc, 0.0028, 0.0028, [0.97,0.98,1.0], { rough: 0.22 });
+    }
     drawLocal(MESH.catNose, 0, headY + 0.008*hSc, headZ + 0.348*hSc, -0.18, 0, 0, 1.08*hSc, 0.64*hSc, 0.62*hSc, noseCol, { rough: 0.14, metal: 0.04 });
 
     // Dynamic Facial Expression + Deep-Set Wet Cornea Saucer Eyes (happy ^ ^ squint on Petting & Slow-Blink!)
-    const isBlink = ((c.animState === 'IDLE' || raisingRoom.room.active) && (state.time % 3.6) > 3.45);
-    const isHappySquint = raisingRoom.room.active && (raisingRoom.room.squint > 0.38 || raisingRoom.room.behavior === 'PET_PURR' || raisingRoom.room.behavior === 'SLOW_BLINK');
+    const isBlink = ((c.animState === 'IDLE' || !state.started || raisingRoom.room.active) && (state.time % 3.6) > 3.45);
+    const isHappySquint = raisingRoom.room.active && (raisingRoom.room.squint > 0.38 || raisingRoom.room.behavior === 'PET_PURR' || raisingRoom.room.behavior === 'SLOW_BLINK' || isGroom);
     const exprId = (c.animState === 'VICTORY' || isHappySquint) ? 3.0
       : (c.animState === 'GUARD' ? 2.0
       : ((c.punchTimer > 0 || c.lungeTimer > 0 || state.ultActive > 0) ? 1.0
@@ -2891,30 +2912,31 @@
     drawLocal(MESH.sphereLo, -0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0, -0.18,  0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
     drawLocal(MESH.sphereLo,  0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0,  0.18, -0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
 
-    // S01-A: Crisp 3-Phase Kicking & 3-Hit Combo Punching Plush Legs + Cute Pink Paw Pads!
+    // Articulated Feline Limbs: Grooming Face-Wipe, Front-Bow Stretch, 3-Hit Combo Punches + Pink Paw Pads!
     const legSwing = Math.sin(c.stride) * (1.22 * runAmp + 0.10);
     const pL = isFinisher ? punchSnap : (c.punchSide < 0 ? punchSnap : 0);
     const pR = isFinisher ? punchSnap : (c.punchSide > 0 ? punchSnap : 0);
-    const fAngL =  legSwing - pL * 1.95;
-    const fAngR = -legSwing - pR * 1.95;
-    const fExtL = Math.max(0, pL) * 0.82, fExtR = Math.max(0, pR) * 0.82;
-    drawLocal(MESH.catLimb, -0.25, 0.02 + fExtL*0.38, 0.42 + Math.sin(fAngL)*0.22 + fExtL*0.72, fAngL, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
-    drawLocal(MESH.catLimb,  0.25, 0.02 + fExtR*0.38, 0.42 + Math.sin(fAngR)*0.22 + fExtR*0.72, fAngR, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
+    const fAngL = isGroom ? (-1.55 + groomWave * 0.35) : (isStretch ? (-0.75 * stretchArc) : (legSwing - pL * 1.95));
+    const fAngR = isStretch ? (-0.75 * stretchArc) : (-legSwing - pR * 1.95);
+    const fExtL = isGroom ? 0.32 : Math.max(0, pL) * 0.82;
+    const fExtR = Math.max(0, pR) * 0.82;
+    drawLocal(MESH.catLimb, -0.25, 0.02 + fExtL*0.38, 0.42 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, fAngL, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
+    drawLocal(MESH.catLimb,  0.25, 0.02 + fExtR*0.38, 0.42 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, fAngR, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
     if (hiDetail) {
-      // Soft pink paw pads visible on front paws during pounce & idle stretch
-      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.48 + Math.sin(fAngL)*0.22 + fExtL*0.72, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
-      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.48 + Math.sin(fAngR)*0.22 + fExtR*0.72, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+      // Soft pink paw pads visible on front paws during grooming, pounce & idle stretch
+      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.48 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.48 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
     }
-    drawLocal(MESH.catLimb, -0.25, -0.02, -0.46 - Math.sin(-legSwing)*0.16, -0.18 - legSwing*0.88, 0, 0, 1.16, 0.84, 1.16, baseCol, furOpts);
-    drawLocal(MESH.catLimb,  0.25, -0.02, -0.46 - Math.sin( legSwing)*0.16, -0.18 + legSwing*0.88, 0, 0, 1.16, 0.84, 1.16, baseCol, furOpts);
+    drawLocal(MESH.catLimb, -0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin(-legSwing)*0.16, -0.18 - legSwing*0.88, 0, 0, 1.16, 0.84*lSc, 1.16, baseCol, furOpts);
+    drawLocal(MESH.catLimb,  0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin( legSwing)*0.16, -0.18 + legSwing*0.88, 0, 0, 1.16, 0.84*lSc, 1.16, baseCol, furOpts);
 
-    // Expressive Whipping Bottle-Brush Exotic Tail (+ 2-layer plush fluff in Raising/Close-up!)
+    // Expressive Whipping Bottle-Brush Exotic Tail (+ 2-layer plush fluff in Raising/Close-up/Title!)
     const tailWag = c.guarding ? 0.08 : Math.sin(c.tailPhase) * (0.48 + runAmp * 0.28);
-    const tailLift = c.guarding ? 0.65 : (-0.08 + runAmp * 0.34);
-    drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, furOpts);
+    const tailLift = c.guarding ? 0.65 : (isStretch ? 0.52 * stretchArc : (-0.08 + runAmp * 0.34));
+    drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, furOpts);
     if (hiDetail) {
-      drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 0.55, rough: 0.68, metal: 0.01 });
-      drawLocal(MESH.exoticTail, 0, 0.20, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 1.00, rough: 0.68, metal: 0.01 });
+      drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 0.55, rough: 0.70, metal: 0.01 });
+      drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 1.00, rough: 0.70, metal: 0.01 });
     }
   }
 
