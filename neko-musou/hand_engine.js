@@ -364,11 +364,13 @@
         state.openHoldTime = (state.pose === 'open') ? (state.openHoldTime + cDt) : 0;
         state.petSpeed = (state.pose === 'open') ? Math.hypot(state.vx, state.vy) : 0;
       } else {
-        // Face mode: smooth, calm head tracking with micro-jitter suppression
-        let fx = euroX.filter(clamp((cx - state.originX) / 0.19, -1, 1), cDt);
-        let fy = euroY.filter(clamp((cy - state.originY) / 0.19, -1, 1), cDt);
-        if (Math.hypot(fx, fy) < 0.04) { fx = 0; fy = 0; }
-        if (Math.hypot(fx - state.prevX, fy - state.prevY) < 0.020) {
+        // Face mode: subtle handheld phone/head tilt micro-movement with smooth jitter suppression
+        const rawFx = clamp((cx - state.originX) / 0.13, -1, 1);
+        const rawFy = clamp((cy - state.originY) / 0.13, -1, 1);
+        let fx = euroX.filter(Math.sign(rawFx) * Math.pow(Math.abs(rawFx), 1.15), cDt);
+        let fy = euroY.filter(Math.sign(rawFy) * Math.pow(Math.abs(rawFy), 1.15), cDt);
+        if (Math.hypot(fx, fy) < 0.032) { fx = 0; fy = 0; }
+        if (Math.hypot(fx - state.prevX, fy - state.prevY) < 0.018) {
           fx = lerp(state.prevX, fx, 0.14);
           fy = lerp(state.prevY, fy, 0.14);
         }
