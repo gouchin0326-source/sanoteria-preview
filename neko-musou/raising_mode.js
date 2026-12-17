@@ -54,21 +54,25 @@
       treatsFed: 0,
       petCount: 0,
       pounceCount: 0,
+      ballCatchCount: 0,
       faceSniffCount: 0,
       slowBlinkCount: 0
     };
 
     const room = {
       active: false,
-      behavior: 'IDLE', // 'IDLE' | 'CHASE_FINGER' | 'POUNCE' | 'PET_PURR' | 'EAT_TREAT' | 'GROOM' | 'STRETCH' | 'FACE_SNIFF' | 'SLOW_BLINK'
+      behavior: 'IDLE', // 'IDLE' | 'CHASE_FINGER' | 'POUNCE' | 'PET_PURR' | 'EAT_TREAT' | 'BALL_CHASE' | 'BALL_CATCH' | 'GROOM' | 'STRETCH' | 'FACE_SNIFF' | 'SLOW_BLINK'
       behaviorTimer: 0,
       idleCycleTimer: 4.0,
       purrPulse: 0,
       squint: 0,       // 0..1 happy eye squint when petted or slow-blinking
+      lickTimer: 0,    // >0 when cat leans up to camera lens & licks playfully!
+      tongueOut: 0,    // 0..1 rhythmic pink tongue extension
       treat: { held: false, dropped: false, x: 0, y: 1.8, z: 1.5, vy: 0 },
+      ball: { active: false, x: 0, y: 0.35, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, caughtTimer: 0 },
       finger: { active: false, x: 0, y: 1.6, z: 1.8, vx: 0, vz: 0, prevX: 0, prevZ: 0, pinch: false, petSpeed: 0 },
       face: { active: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, blink: 0, smile: 0, ttl: 0, cool: 0 },
-      statusText: '👆 指でじゃれ・なでなで・おやつ！顔を近づけるとくんくん寄ってくるよ',
+      statusText: '👆 なでなで・🧶玉投げ・🐟おやつ！顔を近づけるとカメラをのぞいて舐めるよ',
       hearts: [] // lightweight 2D/3D floating heart feedback queue
     };
 
@@ -136,9 +140,22 @@
     }
 
     function triggerFaceApproachDemo() {
-      setFaceState({ x: 0, y: 0, z: 0.72, yaw: 0, pitch: 0, blink: 0.82, smile: 0.75 });
-      room.face.ttl = 1.6;
+      setFaceState({ x: 0, y: 0, z: 0.72, yaw: 0, pitch: 0, blink: 0, smile: 0 });
+      room.face.ttl = 2.4;
       room.face.cool = 0;
+    }
+
+    function throwBall(tx, tz) {
+      const b = room.ball;
+      b.active = true;
+      b.x = 0; b.y = 1.65; b.z = 2.6;
+      const destX = clamp(tx !== undefined ? tx : ((Math.random() - 0.5) * 7.6), -4.8, 4.8);
+      const destZ = clamp(tz !== undefined ? tz : (-2.8 + Math.random() * 2.4), -3.8, 1.5);
+      b.vx = (destX - b.x) * 1.45;
+      b.vz = (destZ - b.z) * 1.45;
+      b.vy = 4.8 + Math.random() * 1.6;
+      b.caughtTimer = 0;
+      room.statusText = '🧶 玉をポーン！猫が追いかけてキャッチするよ！';
     }
 
     function spawnTreat(x, z) {
@@ -167,8 +184,33 @@
         if (room.face.ttl <= 0) room.face.active = false;
       }
       if (room.face.cool > 0) room.face.cool -= sDt;
+      if (room.lickTimer > 0) {
+        room.lickTimer = Math.max(0, room.lickTimer - sDt);
+        room.tongueOut = Math.max(0, Math.sin(performance.now() * 0.019));
+      } else {
+        room.tongueOut = lerp(room.tongueOut, 0, sDt * 12);
+      }
       const happyEyes = (room.behavior === 'PET_PURR' || room.behavior === 'SLOW_BLINK');
       room.squint = lerp(room.squint, happyEyes ? 0.94 : 0.0, sDt * 8);
+
+      // Yarn ball physics (bounces around sunlit room until cat catches it!)
+      if (room.ball.active) {
+        const b = room.ball;
+        if (b.caughtTimer > 0) {
+          b.caughtTimer -= sDt;
+          // Cat holds ball proudly in front of paws
+          const fxB = Math.sin(cat.yaw), fzB = Math.cos(cat.yaw);
+          b.x = cat.x + fxB * 0.65; b.y = 0.32; b.z = cat.z + fzB * 0.65;
+          if (b.caughtTimer <= 0) b.active = false;
+        } else {
+          b.vy -= 18 * sDt;
+          b.x += b.vx * sDt; b.y += b.vy * sDt; b.z += b.vz * sDt;
+          b.rot += Math.hypot(b.vx, b.vz) * sDt * 2.5;
+          if (b.y < 0.32) { b.y = 0.32; b.vy = Math.abs(b.vy) > 1.2 ? -b.vy * 0.62 : 0; b.vx *= 0.88; b.vz *= 0.88; }
+          if (b.x < -5.2 || b.x > 5.2) { b.x = clamp(b.x, -5.2, 5.2); b.vx *= -0.72; }
+          if (b.z < -3.8 || b.z > 3.2) { b.z = clamp(b.z, -3.8, 3.2); b.vz *= -0.72; }
+        }
+      }
 
       // Update finger world target from hand/pointer state
       const fx = clamp((hand.tipX !== undefined ? hand.tipX : hand.nx) * 6.0, -6.2, 6.2);
@@ -218,6 +260,25 @@
         cat.tx = clamp(room.treat.x * 0.88, -5.2, 5.2);
         cat.tz = clamp(room.treat.z * 0.88, -4.0, 4.0);
         room.behavior = 'CHASE_FINGER';
+      } else if (room.ball.active && room.ball.caughtTimer <= 0) {
+        // Priority 1B: Chase & Catch Yarn Ball!
+        const b = room.ball;
+        const dxB = b.x - cat.x, dzB = b.z - cat.z, dB = Math.hypot(dxB, dzB);
+        if (dB > 1.05) {
+          room.behavior = 'BALL_CHASE';
+          cat.tx = b.x; cat.tz = b.z;
+          if (dB < 2.6 && cat.y <= 0.82 && Math.random() < sDt * 4) cat.vy = 5.4;
+        } else {
+          b.caughtTimer = 1.35;
+          b.vx = 0; b.vy = 0; b.vz = 0;
+          room.behavior = 'BALL_CATCH';
+          room.behaviorTimer = 1.35;
+          cat.tx = 0; cat.tz = 1.6; // proudly bring ball back toward player!
+          profile.ballCatchCount++;
+          addBond(20, '🧶 玉をキャッチ！得意げに持ってきたよ！');
+          room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.1 });
+          if (hooks && hooks.onHappy) hooks.onHappy('pounce');
+        }
       } else if (room.face.active && (room.face.blink > 0.65 || room.face.smile > 0.60) && room.face.cool <= 0) {
         // Priority 2A: Multimodal Face Slow-Blink / Smile -> Cat returns affectionate slow-blink (^ ^) & purrs!
         room.behavior = 'SLOW_BLINK';
@@ -230,19 +291,20 @@
         room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.1 });
         if (hooks && hooks.onHappy) hooks.onHappy('purr');
       } else if (room.face.active && room.face.z > 0.35 && room.face.cool <= 0) {
-        // Priority 2B: Face Approach -> Cat trots right up to camera & sniffs nose curiously!
+        // Priority 2B: Face Approach -> Cat trots right up to camera lens, peeks in & licks the camera!
         room.behavior = 'FACE_SNIFF';
-        room.behaviorTimer = 1.35;
-        room.face.cool = 1.8;
+        room.behaviorTimer = 1.85;
+        room.face.cool = 2.2;
+        room.lickTimer = room.face.z > 0.52 ? 1.45 : 0.75;
         profile.faceSniffCount++;
-        cat.tx = clamp(room.face.x * 2.0, -2.6, 2.6);
-        cat.tz = 2.45;
-        addBond(15, '👃 クンクン…顔を近づけてくれてうれしい！');
-        room.hearts.push({ x: cat.x, y: cat.y + 1.4, z: cat.z, life: 1.0 });
+        cat.tx = clamp(room.face.x * 1.6, -2.0, 2.0);
+        cat.tz = 2.75; // right up to the camera lens!
+        addBond(18, room.face.z > 0.52 ? '👅 カメラをのぞき込んでぺろぺろ舐めてる！' : '👀 カメラをのぞき込んでクンクンしてる！');
+        room.hearts.push({ x: cat.x, y: cat.y + 1.4, z: cat.z, life: 1.1 });
         if (hooks && hooks.onHappy) hooks.onHappy('meow');
       } else if (room.behaviorTimer > 0) {
         room.behaviorTimer -= sDt;
-        if (room.behavior !== 'FACE_SNIFF' && room.behavior !== 'SLOW_BLINK') {
+        if (room.behavior !== 'FACE_SNIFF' && room.behavior !== 'SLOW_BLINK' && room.behavior !== 'BALL_CATCH') {
           cat.vx *= 0.85; cat.vz *= 0.85;
         }
         if (room.behaviorTimer <= 0) room.behavior = 'IDLE';
@@ -350,6 +412,7 @@
       cycleCollar,
       setFaceState,
       triggerFaceApproachDemo,
+      throwBall,
       spawnTreat,
       dropTreat,
       getMusouBonus,
