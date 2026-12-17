@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.16 — リアル猫骨格・夕焼け表現＆ミッション</title>
+<title>猫無双（仮）v1.17 — 3D奥行き操作・大群60fps・リアル演出</title>
 <style>
   :root {
     --bg: #160c14;
@@ -319,7 +319,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.16 リアル猫骨格・夕焼け表現＆ミッション</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.17 3D奥行き操作・大群60fps・リアル演出</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -351,7 +351,7 @@
       <button class="cta-sub" id="startTouch">⚔️ 無双バトルへ出撃（子猫のままぺちぺち出撃もOK）</button>
     </div>
 
-    <div class="mini-foot">🔒 外部通信ゼロ・カメラ映像は即時破棄｜横払い＝ひっかき / グー＝防御 / グー→パー＝必殺</div>
+    <div class="mini-foot">🔒 外部通信ゼロ｜手＝ぶらぶら慣性移動・奥へ突き出し3Dダイブ・引き回避・横払いひっかき / 顔＝微動＋オートガード</div>
   </div>
 </div>
 
@@ -603,6 +603,9 @@
     }
     playNibble() {
       const v = this._voice(); if (v) v.playNibble();
+    }
+    playLick() {
+      const v = this._voice(); if (v && v.playLick) v.playLick();
     }
     playChirp(pitch = 1.0) {
       const v = this._voice(); if (v) v.playChirp(pitch);
@@ -870,22 +873,31 @@
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNorm;
   layout(location=2) in vec2 aUv;
+  layout(location=3) in vec4 aInstM0;
+  layout(location=4) in vec4 aInstM1;
+  layout(location=5) in vec4 aInstM2;
+  layout(location=6) in vec4 aInstM3;
+  layout(location=7) in vec4 aInstTint;
   uniform mat4 uProj;
   uniform mat4 uView;
   uniform mat4 uModel;
   uniform float uShell;
+  uniform float uInstanced;
   out vec3 vWorldPos;
   out vec3 vLocalPos;
   out vec3 vNormal;
   out vec2 vUv;
+  out vec4 vInstTint;
   void main() {
     vec3 p = aPos + aNorm * (uShell * 0.062);
     p.y -= uShell * uShell * 0.014;
-    vec4 wp = uModel * vec4(p, 1.0);
+    mat4 M = uInstanced > 0.5 ? mat4(aInstM0, aInstM1, aInstM2, aInstM3) : uModel;
+    vec4 wp = M * vec4(p, 1.0);
     vWorldPos = wp.xyz;
     vLocalPos = aPos;
-    vNormal = normalize(mat3(uModel) * aNorm);
+    vNormal = normalize(mat3(M) * aNorm);
     vUv = aUv;
+    vInstTint = uInstanced > 0.5 ? aInstTint : vec4(1.0, 1.0, 1.0, 0.0);
     gl_Position = uProj * uView * wp;
   }`;
 
@@ -896,6 +908,7 @@
   in vec3 vLocalPos;
   in vec3 vNormal;
   in vec2 vUv;
+  in vec4 vInstTint;
   uniform sampler2D uTex;
   uniform sampler2D uNormalTex;
   uniform sampler2D uShellTex;
@@ -1065,6 +1078,10 @@
       ao = mix(0.48, 1.0, smoothstep(0.0, 0.72, vWorldPos.y));
     }
 
+    // Apply per-instance tint & emissive flash (identity when uInstanced == 0)
+    albedo *= vInstTint.rgb;
+    emis += vInstTint.a;
+
     // Ultra-Fast Mobile PBR Lighting (Blinn-GGX + Golden-Hour Velvet Fur SSS + Schlick Fresnel + Twilight Bounce + ACES)
     float ndv = max(dot(N, V), 0.001);
     float ndl1 = isFur ? max((dot(N, L1) + 0.28) / 1.28, 0.0) : max(dot(N, L1), 0.0);
@@ -1105,16 +1122,48 @@
   gl.useProgram(prog);
 
   const U = {};
-  ['uProj','uView','uModel','uTex','uNormalTex','uShellTex','uCamPos','uColor','uAccent','uRoughness','uMetallic','uEmissive','uMatMode','uPupil','uExpr','uOverdrive','uAlpha','uTime','uShell']
+  ['uProj','uView','uModel','uTex','uNormalTex','uShellTex','uCamPos','uColor','uAccent','uRoughness','uMetallic','uEmissive','uMatMode','uPupil','uExpr','uOverdrive','uAlpha','uTime','uShell','uInstanced']
     .forEach(k => U[k] = gl.getUniformLocation(prog, k));
   gl.uniform1i(U.uTex, 0);
   gl.uniform1i(U.uNormalTex, 1);
   gl.uniform1i(U.uShellTex, 2);
+  gl.uniform1f(U.uInstanced, 0.0);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, TEX_FUR_NRM);
   gl.activeTexture(gl.TEXTURE2);
   gl.bindTexture(gl.TEXTURE_2D, TEX_FUR_SHELL);
   gl.activeTexture(gl.TEXTURE0);
+
+  // Zero-GC WebGL2 Hardware GPU Instancing Buffer (up to 64 stray cats in 1 single draw call!)
+  const MAX_INST = 64, INST_STRIDE = 20; // 16 mat4 + 4 vec4 tint/flash
+  const INST_BUF = gl.createBuffer();
+  const INST_SCRATCH = new Float32Array(MAX_INST * INST_STRIDE);
+  const STRAY_BUCKETS = {
+    0: { buf: new Float32Array(MAX_INST * INST_STRIDE), n: 0 },
+    1: { buf: new Float32Array(MAX_INST * INST_STRIDE), n: 0 },
+    2: { buf: new Float32Array(MAX_INST * INST_STRIDE), n: 0 },
+    5: { buf: new Float32Array(MAX_INST * INST_STRIDE), n: 0 },
+  };
+  const STRAY_SNOUT_BUF = new Float32Array(MAX_INST * INST_STRIDE);
+  const STRAY_PINK_BUF  = new Float32Array(MAX_INST * INST_STRIDE);
+  const STRAY_EYES_BUF  = new Float32Array(MAX_INST * INST_STRIDE);
+  gl.bindBuffer(gl.ARRAY_BUFFER, INST_BUF);
+  gl.bufferData(gl.ARRAY_BUFFER, INST_SCRATCH.byteLength, gl.DYNAMIC_DRAW);
+  function attachInstancing(mesh) {
+    gl.bindVertexArray(mesh.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, INST_BUF);
+    const bytes = INST_STRIDE * 4;
+    for (let c = 0; c < 4; c++) {
+      gl.enableVertexAttribArray(3 + c);
+      gl.vertexAttribPointer(3 + c, 4, gl.FLOAT, false, bytes, c * 16);
+      gl.vertexAttribDivisor(3 + c, 1);
+    }
+    gl.enableVertexAttribArray(7);
+    gl.vertexAttribPointer(7, 4, gl.FLOAT, false, bytes, 64);
+    gl.vertexAttribDivisor(7, 1);
+    gl.bindVertexArray(null);
+    return mesh;
+  }
 
   function createMesh(pos, norm, uv, idx) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -1611,6 +1660,10 @@
     { mesh: MESH.catEar,   tx: -0.22, ty: 0.67, tz: 0.81, rx: -0.18, rz:  0.30, sx: 0.55, sy: 0.62, sz: 0.45 },
     { mesh: MESH.catEar,   tx:  0.22, ty: 0.67, tz: 0.81, rx: -0.18, rz: -0.30, sx: 0.55, sy: 0.62, sz: 0.45 },
   ]);
+  attachInstancing(MESH.strayMerged);
+  attachInstancing(MESH.straySnout);
+  attachInstancing(MESH.strayPink);
+  attachInstancing(MESH.strayEyes);
   // Merged Hero Exotic Head + Rounded Ears (1 draw call instead of 5 in normal play!)
   MESH.exoticHeadMerged = batchMeshes([
     { mesh: MESH.exoticHead, tx: 0, ty: 0, tz: 0, sx: 1.06, sy: 1.03, sz: 1.02 },
@@ -1697,6 +1750,25 @@
     gl.uniform1f(U.uShell, opts.shell ?? 0.0);
     gl.bindVertexArray(mesh.vao);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+  function drawInstanced(mesh, count, data, col, opts = {}) {
+    if (count <= 0) return;
+    frameDrawCalls++;
+    if (opts.tex) bindTex(opts.tex);
+    gl.uniform1f(U.uInstanced, 1.0);
+    gl.uniform3fv(U.uColor, col);
+    gl.uniform3fv(U.uAccent, opts.accent || [0.30, 0.90, 0.48]);
+    gl.uniform1f(U.uRoughness, opts.rough ?? 0.52);
+    gl.uniform1f(U.uMetallic, opts.metal ?? 0.04);
+    gl.uniform1f(U.uEmissive, opts.emis ?? 0.0);
+    gl.uniform1f(U.uMatMode, opts.mode ?? 0.0);
+    gl.uniform1f(U.uAlpha, opts.alpha ?? 1.0);
+    gl.uniform1f(U.uShell, opts.shell ?? 0.0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, INST_BUF);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, count * INST_STRIDE));
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, count);
+    gl.uniform1f(U.uInstanced, 0.0);
   }
 
   // =========================================================================
@@ -1878,11 +1950,12 @@
   function maintainEnemyHorde() {
     if (state.ended) return;
     const R = state.worldRadius;
-    const targetCount = Math.min(6 + state.lv * 2, state.endless ? 16 : 12); // Continuously streaming enemies around player!
+    // v1.17 Phase 2: True Musou Horde (up to 36-48 cats rendered in only 7 GPU-instanced draw calls!)
+    const targetCount = Math.min(20 + state.lv * 4, state.endless ? 48 : 36);
     while (state.enemies.length < targetCount) {
-      const ang = Math.random() * Math.PI * 2, rad = 7.5 + Math.random() * 5.5;
+      const ang = Math.random() * Math.PI * 2, rad = 8.5 + Math.random() * 12.0;
       const roll = Math.random();
-      const kind = roll < 0.22 ? 'crow' : (roll < 0.42 ? 'shield' : 'soldier');
+      const kind = roll < 0.14 ? 'crow' : (roll < 0.34 ? 'shield' : 'soldier');
       const strayCoats = [0, 1, 2, 5]; // 茶トラ, 黒猫, 三毛, グレーハチワレ
       const coatId = kind === 'shield' ? 1 : strayCoats[Math.floor(Math.random() * strayCoats.length)];
       state.enemies.push({
@@ -1890,13 +1963,13 @@
         x: clamp(state.cat.x + Math.cos(ang)*rad, -R, R),
         y: kind === 'crow' ? (2.8 + Math.random()*1.2) : 0.68,
         z: clamp(state.cat.z + Math.sin(ang)*rad, -R, R),
-        vx: 0, vy: 0, vz: 0,
+        vx: 0, vy: 0, vz: 0, spinX: 0, spinZ: 0, bounces: 0,
         hp: kind === 'shield' ? 2 : 1, r: kind === 'shield' ? 0.85 : 0.64,
-        knocked: 0, phase: Math.random()*6.28, atkCool: 1.8 + Math.random()*2.2, tele: 0, alive: true,
+        knocked: 0, phase: Math.random()*6.28, atkCool: 1.8 + Math.random()*2.6, tele: 0, alive: true,
       });
     }
     if (!state.boss && state.ko >= state.nextBossKo) {
-      state.nextBossKo += 25;
+      state.nextBossKo += 28;
       summonBossNearCat();
     }
   }
@@ -2006,6 +2079,43 @@
     if (tier.stage > 0) state.slashes.push({ x: hitX - d * 0.45, y: c.y + 0.28, z: hitZ + 0.25, ang: c.yaw + d * 0.28, life: 0.20, maxLife: 0.20, big: false });
     const swipeHits = hitIn3DSphere(hitX, c.y, hitZ, 3.6 * state.clawRange * tier.range, d, 0.25, 24 * tier.knock, false);
     if (swipeHits > 0) advanceMission('swipe', swipeHits);
+  }
+
+  // v1.17 Phase 1: 3D Depth (Z-Axis) Thrust Dive — pushing hand toward camera dives deep into 3D arena!
+  function trigger3DDepthDive() {
+    if (state.ended) return;
+    const c = state.cat, tier = getCombatTier();
+    c.guarding = false; c.strikePending = false;
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const sp = (26 + state.speedBoost * 6) * tier.speed;
+    c.vx = fx * sp; c.vz = fz * sp; c.vy = 6.2;
+    c.lungeTimer = 0.26; c.flipSpin = 0.9; c.burstSnap = 0.85;
+    c.animState = 'LUNGE';
+    state.actionLabel = '⚡ 3D奥行きダイブ突進！';
+    input.lungeCool = 0.26;
+    state.fovKick = Math.max(state.fovKick, 6.2);
+    spawnDust(c.x, 0.05, c.z, 6, 3.2);
+    audio.playPyun(1.32); audio.playSlash(true); vibrate(18);
+    const hx = c.x + fx * 2.2, hz = c.z + fz * 2.2;
+    state.rings.push({ x: hx, y: 0.25, z: hz, r: 0.4, maxR: 5.4 * tier.range, life: 0.34, maxLife: 0.34, col: '#ff9e44' });
+    state.slashes.push({ x: hx, y: c.y + 0.35, z: hz, ang: c.yaw, life: 0.24, maxLife: 0.24, big: true });
+    hitIn3DSphere(hx, c.y, hz, 3.8 * state.clawRange * tier.range, fx, fz, 28 * tier.knock, false);
+  }
+
+  // v1.17 Phase 1: 3D Depth (Z-Axis) Pull-Back Evade — pulling hand back triggers agile backstep with i-frames!
+  function triggerBackstepEvade() {
+    if (state.ended) return;
+    const c = state.cat, tier = getCombatTier();
+    c.guarding = false; c.strikePending = false; c.lungeTimer = 0;
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    c.vx = -fx * 18 * tier.speed; c.vz = -fz * 18 * tier.speed; c.vy = 4.6;
+    c.landSquash = 0.65; c.animState = 'GALLOP';
+    state.invuln = Math.max(state.invuln, 0.36);
+    state.actionLabel = '💨 3Dバックステップ回避！';
+    input.lungeCool = 0.24;
+    spawnDust(c.x, 0.05, c.z, 5, 2.4);
+    audio.playPyun(0.86); vibrate(10);
+    state.rings.push({ x: c.x, y: 0.2, z: c.z, r: 0.3, maxR: 3.2, life: 0.24, maxLife: 0.24, col: '#46b2ff' });
   }
 
   function trigger3DLunge(tx, tz, preferAir = false) {
@@ -2480,12 +2590,26 @@
           } else {
             setGuard(false);
             const isClawSweep = Math.abs(hs.vx) > 4.2 && Math.abs(hs.vx) > Math.abs(hs.vy) * 1.25;
-            const isFingerAttack = (hs.vz > 1.5 && hs.nz > 0.18) || (Math.abs(hs.vy) > 4.6) || (hs.pose === 'point' && Math.hypot(hs.vx, hs.vy) > 3.2);
+            const isDepthThrust = hs.vz > 1.35 && hs.nz > 0.16;
+            const isDepthPull = hs.vz < -1.35 && hs.nz < -0.14;
+            const isFingerAttack = (Math.abs(hs.vy) > 4.6) || (hs.pose === 'point' && Math.hypot(hs.vx, hs.vy) > 3.2);
+            // Effortless Inertia Glide: casual hand sway imparts smooth glide momentum so arm never has to freeze!
+            const handSpeed = Math.hypot(hs.vx, hs.vy);
+            if (handSpeed > 0.65 && handSpeed < 4.4) {
+              state.cat.glideVx = clamp((state.cat.glideVx || 0) + hs.vx * 1.55, -15, 15);
+              state.cat.glideVz = clamp((state.cat.glideVz || 0) + hs.vy * 1.25, -13, 13);
+            }
             if (isClawSweep && input.lungeCool <= 0) {
               triggerClawSwipe(Math.sign(hs.vx));
               document.getElementById('camPose').textContent = '🐾ひっかき攻撃!';
+            } else if (isDepthThrust && input.lungeCool <= 0) {
+              trigger3DDepthDive();
+              document.getElementById('camPose').textContent = '⚡3D奥行きダイブ!';
+            } else if (isDepthPull && input.lungeCool <= 0) {
+              triggerBackstepEvade();
+              document.getElementById('camPose').textContent = '💨3Dバックステップ!';
             } else if (isFingerAttack && input.lungeCool <= 0) {
-              requestLunge(hs.nx * 9.4, hs.ny * 7.0, hs.ny < -0.22 || hs.vz > 1.5);
+              requestLunge(state.cat.x + hs.nx * 9.4, state.cat.z + hs.ny * 7.0, hs.ny < -0.22);
               document.getElementById('camPose').textContent = '👆指アタック!';
             } else {
               document.getElementById('camPose').textContent = state.ultGauge >= 100 ? '⚡グー→パーで必殺!' : '🖐手シンクロ移動';
@@ -2504,14 +2628,32 @@
       camOvCtx.beginPath(); camOvCtx.arc(b.tipPxX, b.tipPxY, 3.2, 0, 6.283); camOvCtx.fill();
     } else if (state.mode === 'face') {
       if (!raisingRoom.room.active) {
-        if (state.boss && state.boss.state === 'telegraph' && Math.abs(hs.vx) > 1.7) { setGuard(true); setTimeout(() => triggerPaaBurst(), 160); }
-        else if (state.ultActive <= 0 && hs.nz > 0.62 && state.ultGauge >= 100) triggerUltimate();
-        else if (Math.hypot(hs.vx, hs.vy) > 2.6 && input.lungeCool <= 0) { requestLunge(hs.nx * 9.5, hs.ny * 7.0, hs.ny < -0.2); }
+        // Face Mode Auto-Guard: automatically counters red-telegraph enemy & boss attacks so neck never strains!
+        const c = state.cat;
+        let threatNear = !!(state.boss && (state.boss.state === 'telegraph' || state.boss.state === 'charge') && Math.hypot(state.boss.x - c.x, state.boss.z - c.z) < 6.5);
+        if (!threatNear) {
+          for (const e of state.enemies) {
+            if (e.alive && e.tele > 0 && Math.hypot(e.x - c.x, e.z - c.z) < 4.8) { threatNear = true; break; }
+          }
+        }
+        if (threatNear && !c.guarding) {
+          setGuard(true);
+          c.autoGuardTimer = 0.42;
+          document.getElementById('camPose').textContent = '🛡️顔オートガード!';
+        } else if (state.ultActive <= 0 && hs.nz > 0.56 && state.ultGauge >= 100) {
+          triggerUltimate();
+        } else if (hs.vz > 1.35 && hs.nz > 0.30 && input.lungeCool <= 0) {
+          trigger3DDepthDive();
+        } else if (Math.hypot(hs.vx, hs.vy) > 2.6 && input.lungeCool <= 0) {
+          requestLunge(c.x + hs.nx * 8.5, c.z + hs.ny * 6.5, hs.ny < -0.2);
+        }
       } else {
         // Feed Web face-camera proximity (nz) directly into Raising Room Face Approach!
         raisingRoom.setFaceState({ x: hs.nx, y: hs.ny, z: hs.nz, yaw: hs.nx, pitch: hs.ny, blink: 0, smile: 0 });
       }
-      document.getElementById('camPose').textContent = raisingRoom.room.active ? '😊顔接近検知' : '😼顔オート';
+      if (!state.cat.autoGuardTimer || state.cat.autoGuardTimer <= 0) {
+        document.getElementById('camPose').textContent = raisingRoom.room.active ? '😊顔接近検知' : '😼顔オート';
+      }
       const b = hs.bbox;
       camOvCtx.strokeStyle = '#ffcf48'; camOvCtx.lineWidth = 2;
       camOvCtx.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
@@ -2590,6 +2732,11 @@
     if (state.comboTimer > 0) { state.comboTimer -= dt; if (state.comboTimer <= 0) state.combo = 0; }
 
     const c = state.cat, R = state.worldRadius, tier = getCombatTier();
+    if (c.autoGuardTimer > 0) {
+      c.autoGuardTimer -= dt;
+      if (c.autoGuardTimer <= 0 && c.guarding && state.mode === 'face') setGuard(false);
+    }
+    if (c.autoAtkCool > 0) c.autoAtkCool -= dt;
     if (!state.ended) {
       if (state.ultActive > 0) {
         state.ultActive -= dt; state.ultJumpTimer -= dt;
@@ -2624,20 +2771,49 @@
           c.guardTime += dt; c.guardEnergy = Math.min(1.0, c.guardEnergy + dt*0.9);
           c.vx *= 0.82; c.vz *= 0.82;
         } else {
-          // Open-World Relative Steering: moving hand/face glides cat smoothly across the entire open map!
-          const rawTx = clamp(c.x + input.nx * 10.5, -R, R), rawTz = clamp(c.z + input.ny * 8.5, -R, R);
-          const aimLerp = state.mode === 'touch' ? 1.0 : Math.min(1, sDt * 11);
-          c.tx = lerp(c.tx, rawTx, aimLerp);
-          c.tz = lerp(c.tz, rawTz, aimLerp);
-          const dAim = Math.hypot(c.tx - c.x, c.tz - c.z);
-          if (dAim < 0.35 && c.lungeTimer <= 0) {
-            const settle = Math.exp(-16.0 * sDt);
+          // v1.17 Phase 1: Fatigue-Free Steering (Rest Deadzone + Inertia Glide + 3D Depth Offset!)
+          const dead = state.mode === 'touch' ? 0.04 : (state.mode === 'face' ? 0.14 : 0.16);
+          const mag = Math.hypot(input.nx, input.ny);
+          const effScale = mag > dead ? ((mag - dead) / (1.0 - dead)) / (mag || 1) : 0;
+          const steerX = input.nx * effScale;
+          const steerY = input.ny * effScale;
+          const depthBiasZ = (state.mode === 'hand' && Math.abs(input.nz) > 0.18) ? (-input.nz * 3.2) : 0;
+
+          // Decay casual hand-sway inertia glide smoothly
+          const glideDecay = Math.exp(-2.8 * sDt);
+          c.glideVx = (c.glideVx || 0) * glideDecay;
+          c.glideVz = (c.glideVz || 0) * glideDecay;
+
+          if (mag <= dead && Math.hypot(c.glideVx, c.glideVz) < 0.6 && c.lungeTimer <= 0) {
+            // Calm neutral rest — cat stops cleanly instead of drifting forever!
+            const settle = Math.exp(-12.0 * sDt);
             c.vx *= settle; c.vz *= settle;
+            c.tx = c.x; c.tz = c.z;
           } else {
-            const pull = (c.lungeTimer > 0 ? 14.0 : 32.0) * state.speedBoost * tier.speed;
+            const rawTx = clamp(c.x + steerX * 10.5 + c.glideVx * 0.45, -R, R);
+            const rawTz = clamp(c.z + steerY * 8.5 + c.glideVz * 0.45 + depthBiasZ, -R, R);
+            const aimLerp = state.mode === 'touch' ? 1.0 : Math.min(1, sDt * 11);
+            c.tx = lerp(c.tx, rawTx, aimLerp);
+            c.tz = lerp(c.tz, rawTz, aimLerp);
+            const pull = (c.lungeTimer > 0 ? 14.0 : 30.0) * state.speedBoost * tier.speed;
             c.vx += (c.tx - c.x)*pull*sDt; c.vz += (c.tz - c.z)*pull*sDt;
-            const drag = Math.exp(-(c.lungeTimer > 0 ? 4.8 : 10.5)*sDt);
+            const drag = Math.exp(-(c.lungeTimer > 0 ? 4.8 : 9.8)*sDt);
             c.vx *= drag; c.vz *= drag;
+          }
+
+          // Face Mode Auto-Engage Assist: automatically strikes enemies in close paw range while player steers gently!
+          if (state.mode === 'face' && state.started && (!c.autoAtkCool || c.autoAtkCool <= 0) && c.lungeTimer <= 0) {
+            let nearE = null, nearD = 3.6;
+            for (const e of state.enemies) {
+              if (!e.alive || e.knocked > 0) continue;
+              const d = Math.hypot(e.x - c.x, e.z - c.z);
+              if (d < nearD) { nearD = d; nearE = e; }
+            }
+            if (nearE) {
+              c.yaw = Math.atan2(nearE.x - c.x, nearE.z - c.z);
+              executeContactStrike(c, false);
+              c.autoAtkCool = 0.42;
+            }
           }
         }
         c.x = clamp(c.x + c.vx*sDt, -R, R); c.z = clamp(c.z + c.vz*sDt, -R, R);
@@ -2806,28 +2982,64 @@
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i]; e.phase += sDt*4.8;
       if (e.knocked > 0) {
-        e.knocked -= sDt; e.x = clamp(e.x + e.vx*sDt, -11.2, 11.2); e.y += e.vy*sDt; e.z = clamp(e.z + e.vz*sDt, -9.8, 9.2); e.vy -= 24*sDt;
-        if (e.y < 0.72 && e.vy < 0) {
-          e.y = 0.72; e.vy = -e.vy * 0.36; e.vx *= 0.62; e.vz *= 0.62;
-          spawnDust(e.x, 0.04, e.z, 3, 2.0);
+        e.knocked -= sDt;
+        e.x = clamp(e.x + e.vx*sDt, -R, R);
+        e.y += e.vy*sDt;
+        e.z = clamp(e.z + e.vz*sDt, -R, R);
+        e.vy -= 26*sDt;
+        e.spinX = (e.spinX || 0) + sDt * 18.0;
+        e.spinZ = (e.spinZ || 0) + sDt * 12.5;
+        // Phase 3: Musou Domino Knockback — flying enemy cats bowl over other stray cats behind them!
+        const flySp = Math.hypot(e.vx, e.vz);
+        if (flySp > 9.0 && e.y < 2.8) {
+          for (let j = 0; j < state.enemies.length; j++) {
+            const o = state.enemies[j];
+            if (i === j || !o.alive || o.knocked > 0) continue;
+            const ddx = o.x - e.x, ddz = o.z - e.z;
+            if (ddx * ddx + ddz * ddz < 2.2) {
+              o.hp = 0; o.knocked = 0.72; o.bounces = 0;
+              o.vx = e.vx * 0.82 + (Math.random() - 0.5) * 5;
+              o.vz = e.vz * 0.82 + (Math.random() - 0.5) * 5;
+              o.vy = 5.4 + Math.random() * 2.2;
+              addHit(true);
+              spawnSparks(o.x, o.y + 0.3, o.z, '#ffcf48', 4);
+              spawnDust(o.x, 0.05, o.z, 2, 1.8);
+            }
+          }
+        }
+        // Elastic 2-stage ground bounce with dust puffs & impact sparks!
+        if (e.y < 0.70 && e.vy < 0) {
+          e.y = 0.70;
+          e.bounces = (e.bounces || 0) + 1;
+          e.vy = -e.vy * (e.bounces === 1 ? 0.48 : 0.28);
+          e.vx *= 0.68; e.vz *= 0.68;
+          spawnDust(e.x, 0.04, e.z, 4, 2.4);
+          if (e.bounces === 1) spawnSparks(e.x, 0.2, e.z, '#ff9e44', 3);
         }
         if (e.knocked <= 0) { state.ko++; spawnOrb(e.x, Math.max(0.5, e.y), e.z); state.enemies.splice(i, 1); }
       } else if (state.started && !state.ended) {
         const dx = c.x - e.x, dz = c.z - e.z, d = Math.hypot(dx, dz) || 1;
-        // Separation steering so enemies NEVER clump into an unreadable dogpile!
-        let sepX = 0, sepZ = 0;
-        for (let j = 0; j < state.enemies.length; j++) {
-          if (i === j || !state.enemies[j].alive) continue;
-          const ox = e.x - state.enemies[j].x, oz = e.z - state.enemies[j].z;
+        // Recycle distant stragglers so the 36-48 horde stays dense around the player!
+        if (d > 34) { state.enemies.splice(i, 1); continue; }
+        // Fast capped separation steering (O(N) bounded cost even at 48 cats!)
+        let sepX = 0, sepZ = 0, sepChecks = 0;
+        for (let j = i - 1; j >= 0 && sepChecks < 10; j--) {
+          const o = state.enemies[j];
+          if (!o.alive || o.knocked > 0) continue;
+          const ox = e.x - o.x, oz = e.z - o.z;
           const od2 = ox*ox + oz*oz;
-          if (od2 < 5.8 && od2 > 0.001) { const f = (2.4 - Math.sqrt(od2)) * 2.4; sepX += (ox/Math.sqrt(od2))*f; sepZ += (oz/Math.sqrt(od2))*f; }
+          if (od2 < 4.8 && od2 > 0.001) {
+            const od = Math.sqrt(od2), f = (2.2 - od) * 2.3;
+            sepX += (ox / od) * f; sepZ += (oz / od) * f;
+            sepChecks++;
+          }
         }
-        const spd = e.kind === 'crow' ? 2.8 : (e.kind === 'shield' ? 1.5 : 2.2);
+        const spd = e.kind === 'crow' ? 2.8 : (e.kind === 'shield' ? 1.55 : 2.35);
         if (e.tele > 0) {
           e.tele -= sDt;
           e.vx *= 0.85; e.vz *= 0.85;
           if (e.tele <= 0) {
-            e.vx = (dx/d)*9.5; e.vz = (dz/d)*9.5; e.atkCool = 2.6 + Math.random()*1.2;
+            e.vx = (dx/d)*9.8; e.vz = (dz/d)*9.8; e.atkCool = 2.6 + Math.random()*1.4;
             if (d < 2.4 && Math.abs(e.y - c.y) < 1.3) hurtCat();
           }
         } else {
@@ -3113,32 +3325,53 @@
       }
     }
 
-    // Realistic Multi-Coat Neighborhood Stray Cats (real fur textures, white muzzles/socks, glowing cat eyes, pink ears/nose!)
+    // v1.17 Phase 2: WebGL2 Hardware GPU Instancing — renders up to 48 realistic stray cats in ONLY 7 draw calls!
+    const b0 = STRAY_BUCKETS[0], b1 = STRAY_BUCKETS[1], b2 = STRAY_BUCKETS[2], b5 = STRAY_BUCKETS[5];
+    b0.n = 0; b1.n = 0; b2.n = 0; b5.n = 0;
+    let snoutN = 0, pinkN = 0, eyesN = 0;
+    const packInst = (buf, idx, mat, r, g, b, eFlash) => {
+      const o = idx * INST_STRIDE;
+      buf.set(mat, o);
+      buf[o + 16] = r; buf[o + 17] = g; buf[o + 18] = b; buf[o + 19] = eFlash;
+    };
     for (const e of state.enemies) {
       if (!e.alive) continue;
       const yaw = Math.atan2(e.vx || (state.cat.x - e.x), e.vz || (state.cat.z - e.z));
       if (e.kind === 'crow') {
         const flap = Math.sin(e.phase*4.8)*0.65;
-        M4.trs(tmpM, e.x, e.y, e.z, e.knocked > 0 ? e.knocked*14 : 0, yaw, 0, 0.38, 0.28, 0.65); drawPart(MESH.sphereLo, tmpM, [0.10, 0.10, 0.15], { metal: 0.2, rough: 0.4 });
+        M4.trs(tmpM, e.x, e.y, e.z, e.knocked > 0 ? (e.spinX || e.knocked*14) : 0, yaw, e.knocked > 0 ? (e.spinZ || 0) : 0, 0.38, 0.28, 0.65); drawPart(MESH.sphereLo, tmpM, [0.10, 0.10, 0.15], { metal: 0.2, rough: 0.4 });
         M4.trs(tmpM, e.x, e.y + 0.08, e.z, 0, yaw, flap*0.48, 1.18, 0.05, 0.24); drawPart(MESH.box, tmpM, [0.12, 0.11, 0.16], { rough: 0.42 });
       } else {
         const isHeavy = e.kind === 'shield', sc = isHeavy ? 1.06 : 0.82;
         const flash = e.tele > 0 ? 0.45 : (e.knocked > 0 ? 0.55 : 0.0);
-        const furCol = e.tele > 0 ? [1.28, 0.50, 0.42] : [0.98, 0.96, 0.94];
         const hop = (e.knocked > 0 || e.tele > 0) ? 0 : Math.pow(Math.abs(Math.sin(e.phase * 2.4)), 0.7) * 0.22;
-        const rx = e.knocked > 0 ? e.knocked * 16.0 : (e.tele > 0 ? 0.22 : Math.cos(e.phase * 2.4) * 0.16);
-        const rz = e.knocked > 0 ? e.knocked * 10.0 : 0;
+        const rx = e.knocked > 0 ? (e.spinX || e.knocked * 16.0) : (e.tele > 0 ? 0.22 : Math.cos(e.phase * 2.4) * 0.16);
+        const rz = e.knocked > 0 ? (e.spinZ || e.knocked * 10.0) : 0;
         const sy = e.tele > 0 ? 0.74 : (1.0 + Math.sin(e.phase * 4.8) * 0.09);
         const sz = e.tele > 0 ? 1.22 : 1.0;
         const coatIdx = e.coatId !== undefined ? e.coatId : (isHeavy ? 1 : 0);
         M4.trs(tmpM, e.x, e.y + hop - (e.tele > 0 ? 0.10 : 0), e.z, rx, yaw, rz, sc * (e.tele > 0 ? 1.12 : 1.0), sc * sy, sc * sz);
-        drawPart(MESH.strayMerged, tmpM, furCol, { mode: 1.0, tex: TEX_FURS[coatIdx], rough: 0.66, emis: flash });
-        drawPart(MESH.straySnout,  tmpM, e.tele > 0 ? [1.2, 0.75, 0.70] : [0.97, 0.95, 0.90], { rough: 0.74, emis: flash * 0.4 });
-        drawPart(MESH.strayPink,   tmpM, [0.94, 0.58, 0.62], { rough: 0.55 });
-        const eyeCol = e.tele > 0 ? [1.0, 0.22, 0.18] : (coatIdx === 1 ? [0.98, 0.82, 0.18] : [0.46, 0.92, 0.34]);
-        drawPart(MESH.strayEyes,   tmpM, eyeCol, { emis: 0.85, rough: 0.10 });
+        const bk = STRAY_BUCKETS[coatIdx] || b0;
+        if (bk.n < MAX_INST) {
+          packInst(bk.buf, bk.n++, tmpM, e.tele > 0 ? 1.28 : 0.98, e.tele > 0 ? 0.50 : 0.96, e.tele > 0 ? 0.42 : 0.94, flash);
+        }
+        if (snoutN < MAX_INST) {
+          packInst(STRAY_SNOUT_BUF, snoutN++, tmpM, e.tele > 0 ? 1.20 : 0.97, e.tele > 0 ? 0.75 : 0.95, e.tele > 0 ? 0.70 : 0.90, flash * 0.4);
+          packInst(STRAY_PINK_BUF, pinkN++, tmpM, 0.94, 0.58, 0.62, 0.0);
+          const er = e.tele > 0 ? 1.0 : (coatIdx === 1 ? 0.98 : 0.46);
+          const eg = e.tele > 0 ? 0.22 : (coatIdx === 1 ? 0.82 : 0.92);
+          const eb = e.tele > 0 ? 0.18 : (coatIdx === 1 ? 0.18 : 0.34);
+          packInst(STRAY_EYES_BUF, eyesN++, tmpM, er, eg, eb, 0.85);
+        }
       }
     }
+    drawInstanced(MESH.strayMerged, b0.n, b0.buf, [1, 1, 1], { mode: 1.0, tex: TEX_FURS[0], rough: 0.66 });
+    drawInstanced(MESH.strayMerged, b1.n, b1.buf, [1, 1, 1], { mode: 1.0, tex: TEX_FURS[1], rough: 0.66 });
+    drawInstanced(MESH.strayMerged, b2.n, b2.buf, [1, 1, 1], { mode: 1.0, tex: TEX_FURS[2], rough: 0.66 });
+    drawInstanced(MESH.strayMerged, b5.n, b5.buf, [1, 1, 1], { mode: 1.0, tex: TEX_FURS[5], rough: 0.66 });
+    drawInstanced(MESH.straySnout,  snoutN, STRAY_SNOUT_BUF, [1, 1, 1], { rough: 0.74 });
+    drawInstanced(MESH.strayPink,   pinkN,  STRAY_PINK_BUF,  [1, 1, 1], { rough: 0.55 });
+    drawInstanced(MESH.strayEyes,   eyesN,  STRAY_EYES_BUF,  [1, 1, 1], { rough: 0.10 });
 
     for (const o of state.orbs) {
       M4.trs(tmpM, o.x, o.y, o.z, 0, state.time*4, 0, 0.20, 0.20, 0.20);
@@ -3358,15 +3591,57 @@
         }
       }
       if (rm.lickTimer > 0) {
-        // Playful translucent camera lens lick shimmer droplets!
+        // v1.17 Phase 4: Realistic Lens Breath Condensation Fog + Glistening Wet Streaks + Sliding Droplets!
+        state.lensFog = Math.min(1.0, (state.lensFog || 0) + 0.06);
+        if (!state.lensDrops) state.lensDrops = [];
+        if (rm.tongueOut > 0.65 && state.lensDrops.length < 14 && Math.random() < 0.35) {
+          state.lensDrops.push({
+            x: fxCanvas.width * (0.40 + Math.random() * 0.20),
+            y: fxCanvas.height * (0.44 + Math.random() * 0.16),
+            r: 4 + Math.random() * 6,
+            vy: 8 + Math.random() * 14,
+            life: 2.6 + Math.random() * 1.2, maxLife: 3.8
+          });
+          if (!state.lickSndCool || state.lickSndCool <= 0) { audio.playLick(); state.lickSndCool = 0.48; }
+        }
+      } else if (state.lensFog > 0) {
+        state.lensFog = Math.max(0, state.lensFog - 0.008);
+      }
+      if (state.lickSndCool > 0) state.lickSndCool = Math.max(0, state.lickSndCool - 0.016);
+      if ((state.lensFog || 0) > 0.01) {
+        const cxL = fxCanvas.width * 0.5, cyL = fxCanvas.height * 0.52;
+        const rad = Math.min(fxCanvas.width, fxCanvas.height) * 0.34;
+        const grd = fxCtx.createRadialGradient(cxL, cyL, rad * 0.08, cxL, cyL, rad);
+        grd.addColorStop(0, `rgba(255,248,252,${0.30 * state.lensFog})`);
+        grd.addColorStop(0.55, `rgba(246,242,250,${0.16 * state.lensFog})`);
+        grd.addColorStop(1, 'rgba(246,242,250,0)');
         fxCtx.save();
-        const cxL = fxCanvas.width * 0.5, cyL = fxCanvas.height * 0.54;
-        const pulseL = 0.55 + 0.45 * Math.sin(state.time * 16);
-        fxCtx.fillStyle = `rgba(255,156,192,${0.18 * pulseL})`;
-        fxCtx.beginPath(); fxCtx.ellipse(cxL, cyL, 58, 34, -0.12, 0, 6.283); fxCtx.fill();
-        fxCtx.font = '900 22px -apple-system, sans-serif';
-        fxCtx.fillStyle = `rgba(255,240,248,${0.85 * pulseL})`;
-        fxCtx.fillText('👅 ぺろぺろ♪', cxL - 52, cyL + 64);
+        fxCtx.fillStyle = grd;
+        fxCtx.beginPath(); fxCtx.arc(cxL, cyL, rad, 0, 6.283); fxCtx.fill();
+        if (rm.tongueOut > 0.15) {
+          fxCtx.strokeStyle = `rgba(255,255,255,${0.22 * rm.tongueOut})`;
+          fxCtx.lineWidth = 22; fxCtx.lineCap = 'round';
+          fxCtx.beginPath();
+          fxCtx.moveTo(cxL - 10, cyL + 42);
+          fxCtx.quadraticCurveTo(cxL + 6, cyL + 8, cxL - 4, cyL - 48 * rm.tongueOut);
+          fxCtx.stroke();
+        }
+        fxCtx.restore();
+      }
+      if (state.lensDrops && state.lensDrops.length > 0) {
+        fxCtx.save();
+        for (let i = state.lensDrops.length - 1; i >= 0; i--) {
+          const d = state.lensDrops[i];
+          d.y += d.vy * 0.016; d.life -= 0.016;
+          if (d.life <= 0) { state.lensDrops.splice(i, 1); continue; }
+          const a = clamp(d.life / 1.2, 0, 1);
+          fxCtx.fillStyle = `rgba(255,252,255,${0.26 * a})`;
+          fxCtx.strokeStyle = `rgba(255,255,255,${0.48 * a})`;
+          fxCtx.lineWidth = 1.1;
+          fxCtx.beginPath(); fxCtx.ellipse(d.x, d.y, d.r * 0.85, d.r * 1.18, 0, 0, 6.283); fxCtx.fill(); fxCtx.stroke();
+          fxCtx.fillStyle = `rgba(255,255,255,${0.82 * a})`;
+          fxCtx.beginPath(); fxCtx.arc(d.x - d.r * 0.28, d.y - d.r * 0.34, d.r * 0.26, 0, 6.283); fxCtx.fill();
+        }
         fxCtx.restore();
       }
       for (const h of rm.hearts) {
@@ -3513,10 +3788,17 @@
         drawPart(MESH.sphereLo, tmpM, [0.96, 0.24, 0.36], { rough: 0.45, emis: 0.25 });
       }
       if (raisingRoom.room.tongueOut > 0.06) {
-        const tOut = raisingRoom.room.tongueOut;
+        // Multi-segment glossy curved 3D pink feline tongue extending upward to lick the lens!
+        const tOut = raisingRoom.room.tongueOut, gp = raisingRoom.getGrowthProps();
         const fx = Math.sin(state.cat.yaw), fz = Math.cos(state.cat.yaw);
-        M4.trs(tmpM, state.cat.x + fx * (0.95 + tOut * 0.16), state.cat.y + 0.32 - tOut * 0.06, state.cat.z + fz * (0.95 + tOut * 0.16), 0.35 + tOut * 0.35, state.cat.yaw, 0, 0.10, 0.04, 0.16 + tOut * 0.10);
-        drawPart(MESH.sphereLo, tmpM, [0.98, 0.46, 0.58], { rough: 0.25, emis: 0.18 });
+        const baseY = state.cat.y + 0.30 * gp.bodyScale, baseR = 0.86 * gp.bodyScale;
+        for (let s = 0; s < 3; s++) {
+          const frac = (s + 1) / 3;
+          const reach = baseR + frac * (0.14 + tOut * 0.22);
+          const curlY = baseY - 0.04 + Math.pow(frac, 1.6) * tOut * 0.14;
+          M4.trs(tmpM, state.cat.x + fx * reach, curlY, state.cat.z + fz * reach, 0.25 - frac * tOut * 0.55, state.cat.yaw, 0, 0.092 * (1 - frac * 0.22), 0.032, 0.105);
+          drawPart(MESH.sphereLo, tmpM, [0.99, 0.48, 0.60], { rough: 0.12, metal: 0.08, emis: 0.14 });
+        }
       }
     }
 
