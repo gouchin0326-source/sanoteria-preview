@@ -415,6 +415,7 @@
       throwBall,
       spawnTreat,
       dropTreat,
+      addBondXp: addBond,
       getMusouBonus,
       update
     };
