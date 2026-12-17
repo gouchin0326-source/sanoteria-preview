@@ -216,6 +216,30 @@
       setTimeout(() => playSweetMeow(1.16), 340);
     }
 
+    // 4b. Wet Feline Lens-Lick Sound ("ペロッ…ペロッ" — gentle upward resonant sweep + soft wet lip pop)
+    function playLick() {
+      if (!isSeOn()) return;
+      const ctx = getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const t = now + i * 0.24;
+        const src = ctx.createBufferSource();
+        src.buffer = ensureNoise(ctx);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(720, t);
+        bp.frequency.exponentialRampToValueAtTime(2200, t + 0.14);
+        bp.Q.value = 4.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start(t); src.stop(t + 0.18);
+      }
+    }
+
     // 5. Fierce Battle Cat-Punch Yowl ("ニャッ！/ シャッ！" — Crisp Musou Attack Voice)
     function playBattleYowl(combo = 1) {
       const p = 1.0 + Math.min(0.28, combo * 0.025);
@@ -317,6 +341,7 @@
       playChirp,
       playPurr,
       playNibble,
+      playLick,
       playBattleYowl,
       playHiss,
       playUltRoar,
