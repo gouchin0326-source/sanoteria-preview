@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.19 — Azure融合×超高精細猫（2.2万本毛並み・鈴・全猫ヒゲ）</title>
+<title>猫無双（仮）v1.20 — レーザー育成・マタタビ自販機・土管ダイブ＆リアルカラス</title>
 <style>
   :root {
     --bg: #160c14;
@@ -291,6 +291,7 @@
     <button class="btn" id="btnRaiseCoat">🎨 毛柄</button>
     <button class="btn" id="btnRaiseGrowth">🍼 子猫</button>
     <button class="btn" id="btnRaiseBall">🧶 玉投げ</button>
+    <button class="btn" id="btnRaiseLaser">🔴 レーザー</button>
     <button class="btn" id="btnRaiseTreat">🐟 おやつ</button>
     <button class="btn" id="btnRaisePet">💕 なでなで</button>
     <button class="btn" id="btnRaiseFace">👅 のぞき＆舐め</button>
@@ -320,7 +321,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.19 Azure融合×超高精細猫</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.20 レーザー育成・マタタビ自販機・リアルカラス</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -1763,6 +1764,20 @@
     { mesh: MESH.exoticEar,  tx: -0.30, ty: 0.20, tz: 0.00, rx: -0.10, ry: -0.18, rz:  0.56, sx: 0.96, sy: 0.94, sz: 0.96 },
     { mesh: MESH.exoticEar,  tx:  0.30, ty: 0.20, tz: 0.00, rx: -0.10, ry:  0.18, rz: -0.56, sx: 0.96, sy: 0.94, sz: 0.96 },
   ]);
+  // v1.20: Realistic 3D Crow Body (sleek torso + head + sharp beak + fanned tail) & Swept Wing!
+  MESH.crowBody = batchMeshes([
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.00, tz:  0.00, sx: 0.24, sy: 0.20, sz: 0.46 }, // sleek torso
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.14, tz:  0.42, sx: 0.15, sy: 0.14, sz: 0.17 }, // head
+    { mesh: MESH.claw,     tx: 0, ty: 0.13, tz:  0.56, rx: 1.52, sx: 0.50, sy: 0.36, sz: 0.50 }, // sharp beak
+    { mesh: MESH.box,      tx: 0, ty: 0.04, tz: -0.54, rx: -0.12, sx: 0.22, sy: 0.025, sz: 0.26 }, // fanned tail center
+    { mesh: MESH.box,      tx: -0.12, ty: 0.03, tz: -0.52, rx: -0.12, ry:  0.22, sx: 0.14, sy: 0.022, sz: 0.24 }, // tail L
+    { mesh: MESH.box,      tx:  0.12, ty: 0.03, tz: -0.52, rx: -0.12, ry: -0.22, sx: 0.14, sy: 0.022, sz: 0.24 }, // tail R
+  ]);
+  MESH.crowWing = batchMeshes([
+    { mesh: MESH.box, tx: 0.32, ty: 0.02, tz:  0.02, ry: -0.12, rz:  0.08, sx: 0.34, sy: 0.028, sz: 0.20 }, // inner wing
+    { mesh: MESH.box, tx: 0.72, ty: 0.04, tz: -0.06, ry: -0.28, rz: -0.06, sx: 0.28, sy: 0.020, sz: 0.14 }, // outer primary feathers
+    { mesh: MESH.box, tx: 0.96, ty: 0.02, tz: -0.15, ry: -0.40, rz: -0.12, sx: 0.16, sy: 0.014, sz: 0.08 }, // wingtip
+  ]);
 
   // Open-Field 1981 Sunset Vacant Lot & Neighborhood Landmarks (NO cramped wall cage!)
   const STAGE_BATCH = (() => {
@@ -1910,6 +1925,7 @@
     enemies: [], bottles: [], boss: null, nextBossKo: 20,
     orbs: [], slashes: [], rings: [], sparks: [], popups: [],
     missionIdx: 0, missionProg: 0, missionsDone: 0,
+    matatabi: { fever: 0, vendCool: 0, can: null },
     camPos: [0, 7.6, 12.2], fov: 52, fovKick: 0,
   };
 
@@ -2349,6 +2365,14 @@
 
   function hitIn3DSphere(hx, hy, hz, radius, dirX, dirZ, knockSp, radial) {
     let hits = 0;
+    // v1.20 Vacant Lot Gimmick 1: Retro Vending Machine -> Ejects Glowing Matatabi Fever Can!
+    if (state.matatabi.vendCool <= 0 && !state.matatabi.can && Math.hypot(hx - (-10.2), hz - (-8.8)) < radius + 2.0) {
+      state.matatabi.vendCool = 16.0;
+      state.matatabi.can = { x: -9.4, y: 1.4, z: -7.6, vx: 3.4, vy: 5.5, vz: 3.8, life: 14.0 };
+      audio.playGlass(); audio.playFanfare(false);
+      spawnSparks(-9.8, 1.5, -8.2, '#52ffa8', 16);
+      showToast('🥫 自販機からマタタビ缶が飛び出した!!', '#52ffa8');
+    }
     if (state.boss && Math.hypot(state.boss.x - hx, state.boss.z - hz) < radius + state.boss.r) { hits++; damageBoss(radial ? 4 : 2); }
     for (const bt of state.bottles) {
       if (!bt.alive) continue;
@@ -2719,6 +2743,12 @@
       camOvCtx.beginPath(); camOvCtx.moveTo(b.rawX, b.rawY); camOvCtx.lineTo(b.tipPxX, b.tipPxY); camOvCtx.stroke();
       camOvCtx.fillStyle = '#ffef78';
       camOvCtx.beginPath(); camOvCtx.arc(b.tipPxX, b.tipPxY, 3.2, 0, 6.283); camOvCtx.fill();
+      // v1.20: Live 3D Depth (Z-Axis) Bar on left edge of PiP (orange top = thrust dive, blue bottom = evade!)
+      const zY = clamp(48 - hs.nz * 30, 18, 78);
+      camOvCtx.fillStyle = 'rgba(0,0,0,0.45)'; camOvCtx.fillRect(4, 18, 5, 60);
+      camOvCtx.fillStyle = hs.nz > 0.16 ? '#ff9e44' : (hs.nz < -0.14 ? '#46b2ff' : '#38ef7d');
+      camOvCtx.fillRect(4, Math.min(48, zY), 5, Math.max(2, Math.abs(48 - zY)));
+      camOvCtx.fillStyle = '#fff'; camOvCtx.fillRect(3, zY - 1, 7, 2);
     } else if (state.mode === 'face') {
       if (!raisingRoom.room.active) {
         // Face Mode Auto-Guard: automatically counters red-telegraph enemy & boss attacks so neck never strains!
@@ -2918,8 +2948,40 @@
           else if (Math.abs(c.x) < 2.65 && c.y >= 2.0) floorY = 2.35;
         }
         if (c.y < floorY) {
-          if (c.prevY > floorY + 0.18) { c.landSquash = 1.0; spawnDust(c.x, floorY - 0.68, c.z, 6, 3.0); }
+          if (c.prevY > floorY + 1.4 && state.started) {
+            // v1.20 Vacant Lot Gimmick 2: Concrete Pipe High-Altitude Meteor Dive Shockwave!
+            c.landSquash = 1.25;
+            spawnDust(c.x, floorY - 0.68, c.z, 10, 4.8);
+            state.rings.push({ x: c.x, y: 0.25, z: c.z, r: 0.6, maxR: 8.8, life: 0.48, maxLife: 0.48, col: '#ffcf48' });
+            state.shake = Math.max(state.shake, 0.58);
+            audio.playBurst();
+            showToast('☄️ 土管メテオダイブ!! 周囲を一掃！', '#ffcf48');
+            hitIn3DSphere(c.x, c.y, c.z, 8.5, 0, 0, 34, true);
+          } else if (c.prevY > floorY + 0.18) {
+            c.landSquash = 1.0; spawnDust(c.x, floorY - 0.68, c.z, 6, 3.0);
+          }
           c.y = floorY; c.vy = 0; c.flipSpin = 0;
+        }
+        // Matatabi Fever timer & glowing can pickup physics
+        if (state.matatabi.vendCool > 0) state.matatabi.vendCool = Math.max(0, state.matatabi.vendCool - dt);
+        if (state.matatabi.fever > 0) {
+          state.matatabi.fever = Math.max(0, state.matatabi.fever - dt);
+          state.invuln = Math.max(state.invuln, 0.2);
+          c.vx *= 1.018; c.vz *= 1.018;
+        }
+        if (state.matatabi.can) {
+          const can = state.matatabi.can;
+          can.life -= dt; can.x += can.vx * dt; can.z += can.vz * dt; can.vy -= 18 * dt; can.y += can.vy * dt;
+          if (can.y < 0.32) { can.y = 0.32; can.vy = -can.vy * 0.35; can.vx *= 0.6; can.vz *= 0.6; }
+          if (Math.hypot(c.x - can.x, c.z - can.z) < 2.0) {
+            state.matatabi.can = null;
+            state.matatabi.fever = 10.0;
+            state.hp = Math.min(state.maxHp, state.hp + 1);
+            if (state.ultActive <= 0) state.ultGauge = Math.min(100, state.ultGauge + 30);
+            state.rings.push({ x: c.x, y: 0.25, z: c.z, r: 0.6, maxR: 7.5, life: 0.45, maxLife: 0.45, col: '#52ffa8' });
+            audio.playFanfare(true); audio.playMeow(1.38);
+            showToast('🌿 マタタビフィーバー発動!! 10秒間無敵＆超加速！', '#52ffa8');
+          } else if (can.life <= 0) { state.matatabi.can = null; }
         }
         if (c.y > 6.2) { c.y = 6.2; c.vy = 0; }
 
@@ -3296,7 +3358,7 @@
       // Hero Scarf + Shimmering Golden Cat Bell (catches Facewing Azure Bloom!)
       const scarfLen = 0.96 + runAmp * 0.52 + (c.lungeTimer > 0 ? 0.55 : 0);
       drawLocal(MESH.scarf, 0.05, 0.26, 0.38, 0.06 + runAmp*0.14, Math.sin(c.scarfPhase)*(0.26 + runAmp*0.20), Math.cos(c.scarfPhase*0.8)*0.14, 1.08, 1.0, scarfLen, coat.scarf, { rough: 0.40, emis: 0.28 + od*0.30 });
-      drawLocal(MESH.sphereLo, 0, 0.16 - stretchArc*0.06, 0.62 + stretchArc*0.08, 0, 0, 0, 0.092, 0.092, 0.092, [1.0, 0.82, 0.24], { rough: 0.08, metal: 0.92, emis: 0.38 + od*0.35 });
+      drawLocal(MESH.sphereLo, 0, 0.05 - stretchArc*0.04, 0.72 + stretchArc*0.08, 0, 0, 0, 0.098, 0.098, 0.098, [1.0, 0.84, 0.24], { rough: 0.06, metal: 0.94, emis: 0.44 + od*0.35 });
     }
 
     // Expressive Feline Head (Oversized adorable Kitten -> Sleek Adult, with natural head tilt & independent ear twitches!)
@@ -3390,6 +3452,11 @@
       M4.trs(tmpM, bt.x, bt.y, bt.z, 0, 0, 0, 0.16, 0.36, 0.16);
       drawPart(MESH.sphereLo, tmpM, bt.col, { rough: 0.08, metal: 0.2, emis: 0.35 });
     }
+    if (state.matatabi && state.matatabi.can) {
+      const can = state.matatabi.can;
+      M4.trs(tmpM, can.x, can.y + Math.sin(state.time * 8) * 0.08, can.z, 0.2, state.time * 4, 0, 0.24, 0.32, 0.24);
+      drawPart(MESH.sphereLo, tmpM, [0.32, 1.0, 0.66], { rough: 0.12, metal: 0.65, emis: 1.25 });
+    }
   }
 
   function renderArmedArmy() {
@@ -3437,9 +3504,17 @@
       if (!e.alive) continue;
       const yaw = Math.atan2(e.vx || (state.cat.x - e.x), e.vz || (state.cat.z - e.z));
       if (e.kind === 'crow') {
-        const flap = Math.sin(e.phase*4.8)*0.65;
-        M4.trs(tmpM, e.x, e.y, e.z, e.knocked > 0 ? (e.spinX || e.knocked*14) : 0, yaw, e.knocked > 0 ? (e.spinZ || 0) : 0, 0.38, 0.28, 0.65); drawPart(MESH.sphereLo, tmpM, [0.10, 0.10, 0.15], { metal: 0.2, rough: 0.4 });
-        M4.trs(tmpM, e.x, e.y + 0.08, e.z, 0, yaw, flap*0.48, 1.18, 0.05, 0.24); drawPart(MESH.box, tmpM, [0.12, 0.11, 0.16], { rough: 0.42 });
+        const flap = Math.sin(e.phase * 4.4) * 0.58;
+        const crowCol = e.tele > 0 ? [0.55, 0.14, 0.18] : [0.09, 0.10, 0.14];
+        const crowOpts = { metal: 0.28, rough: 0.34, emis: e.tele > 0 ? 0.38 : 0.02 };
+        const crx = e.knocked > 0 ? (e.spinX || e.knocked * 14) : (Math.sin(e.phase * 4.4) * 0.10);
+        const crz = e.knocked > 0 ? (e.spinZ || 0) : 0;
+        M4.trs(_eRoot, e.x, e.y, e.z, crx, yaw, crz, 1.05, 1.05, 1.05);
+        drawPart(MESH.crowBody, _eRoot, crowCol, crowOpts);
+        M4.trs(_lm, 0.08, 0.06, 0.04, 0, 0, flap, 1.0, 1.0, 1.0);
+        M4.mul(tmpM, _eRoot, _lm); drawPart(MESH.crowWing, tmpM, crowCol, crowOpts);
+        M4.trs(_lm, -0.08, 0.06, 0.04, 0, 0, -flap, -1.0, 1.0, 1.0);
+        M4.mul(tmpM, _eRoot, _lm); drawPart(MESH.crowWing, tmpM, crowCol, crowOpts);
       } else {
         const isHeavy = e.kind === 'shield', sc = isHeavy ? 1.06 : 0.82;
         const flash = e.tele > 0 ? 0.45 : (e.knocked > 0 ? 0.55 : 0.0);
@@ -4033,6 +4108,11 @@
         M4.trs(tmpM, b.x, b.y, b.z, b.rot, b.rot * 0.7, 0, 0.34, 0.34, 0.34);
         drawPart(MESH.sphereLo, tmpM, [0.96, 0.24, 0.36], { rough: 0.45, emis: 0.25 });
       }
+      if (raisingRoom.room.laser && raisingRoom.room.laser.active) {
+        const lz = raisingRoom.room.laser, lp = 0.92 + Math.sin(state.time * 24) * 0.14;
+        M4.trs(tmpM, lz.x, 0.04, lz.z, 0, 0, 0, 0.16 * lp, 0.03, 0.16 * lp);
+        drawPart(MESH.sphereLo, tmpM, [1.0, 0.08, 0.14], { rough: 0.05, emis: 1.85 });
+      }
       if (raisingRoom.room.tongueOut > 0.06) {
         // Multi-segment glossy curved 3D pink feline tongue extending upward to lick the lens!
         const tOut = raisingRoom.room.tongueOut, gp = raisingRoom.getGrowthProps();
@@ -4169,6 +4249,12 @@
     e.stopPropagation(); audio.unlock();
     raisingRoom.throwBall();
     audio.playPyun(1.22);
+  };
+  document.getElementById('btnRaiseLaser').onclick = (e) => {
+    e.stopPropagation(); audio.unlock();
+    const on = raisingRoom.toggleLaser();
+    e.target.classList.toggle('active', on);
+    audio.playPyun(on ? 1.45 : 0.90);
   };
   document.getElementById('btnRaiseFace').onclick = (e) => {
     e.stopPropagation(); audio.unlock();

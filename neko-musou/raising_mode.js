@@ -70,6 +70,7 @@
       tongueOut: 0,    // 0..1 rhythmic pink tongue extension
       treat: { held: false, dropped: false, x: 0, y: 1.8, z: 1.5, vy: 0 },
       ball: { active: false, x: 0, y: 0.35, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, caughtTimer: 0 },
+      laser: { active: false, x: 0, z: 1.6, cool: 0 },
       finger: { active: false, x: 0, y: 1.6, z: 1.8, vx: 0, vz: 0, prevX: 0, prevZ: 0, pinch: false, petSpeed: 0 },
       face: { active: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, blink: 0, smile: 0, ttl: 0, cool: 0 },
       statusText: '👆 なでなで・🧶玉投げ・🐟おやつ！顔を近づけるとカメラをのぞいて舐めるよ',
@@ -308,6 +309,32 @@
           cat.vx *= 0.85; cat.vz *= 0.85;
         }
         if (room.behaviorTimer <= 0) room.behavior = 'IDLE';
+      } else if (room.laser.active) {
+        // Priority 3: Interactive Red Laser Pointer Toy (follows finger/hand or darts playfully!)
+        const lz = room.laser;
+        if (lz.cool > 0) lz.cool = Math.max(0, lz.cool - sDt);
+        if (room.finger.active) {
+          lz.x = lerp(lz.x, fx, sDt * 18);
+          lz.z = lerp(lz.z, fz, sDt * 18);
+        } else {
+          const tL = performance.now() * 0.0022;
+          lz.x = clamp(Math.sin(tL * 1.7) * 3.4 + Math.cos(tL * 2.9) * 1.1, -4.5, 4.5);
+          lz.z = clamp(Math.cos(tL * 1.3) * 2.2 + 0.8, -2.6, 3.0);
+        }
+        const dxL = lz.x - cat.x, dzL = lz.z - cat.z, dL = Math.hypot(dxL, dzL);
+        cat.tx = lz.x; cat.tz = lz.z;
+        if (dL < 1.15 && lz.cool <= 0) {
+          lz.cool = 0.85;
+          cat.vy = 6.4;
+          room.behavior = 'POUNCE';
+          room.behaviorTimer = 0.48;
+          addBond(12, '🔴 レーザー光点に全力飛びつき!!（ごきげん＆なつきUP）');
+          room.hearts.push({ x: cat.x, y: cat.y + 1.5, z: cat.z, life: 1.0 });
+          if (hooks && hooks.onHappy) hooks.onHappy('pounce');
+        } else {
+          room.behavior = 'CHASE_FINGER';
+          room.statusText = '🔴 赤いレーザー光点を夢中で追いかけ中！';
+        }
       } else if (room.finger.active) {
         const dxF = fx - cat.x, dzF = fz - cat.z;
         const dF = Math.hypot(dxF, dzF);
@@ -413,6 +440,11 @@
       setFaceState,
       triggerFaceApproachDemo,
       throwBall,
+      toggleLaser() {
+        room.laser.active = !room.laser.active;
+        room.statusText = room.laser.active ? '🔴 レーザーポインターON！赤い光点を追いかけ中！' : '🔴 レーザーOFF（なでなで・玉投げOK）';
+        return room.laser.active;
+      },
       spawnTreat,
       dropTreat,
       addBondXp: addBond,
