@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob:; connect-src 'none'; img-src 'self' data:; media-src 'self' mediastream:;">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231a0d16'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='40'>🐱</text></svg>">
-<title>猫無双（仮）v1.18 — Facewing Azure融合（Bloom・雲影・水たまり・時刻切替）</title>
+<title>猫無双（仮）v1.19 — Azure融合×超高精細猫（2.2万本毛並み・鈴・全猫ヒゲ）</title>
 <style>
   :root {
     --bg: #160c14;
@@ -320,7 +320,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="modal">
-    <h1>猫無双（仮）<span class="badge">v1.18 Azure融合・Bloom＆雲影＆水たまり</span></h1>
+    <h1>猫無双（仮）<span class="badge">v1.19 Azure融合×超高精細猫</span></h1>
     <p>子猫を選んで育成で強くするもよし、子猫のままぺちぺち出撃するもよし！</p>
 
     <div class="cat-picker" id="catPicker">
@@ -653,41 +653,53 @@
       ];
       const p = palettes[coatId];
       ctx.fillStyle = p.bg; ctx.fillRect(0, 0, S, S);
+      // Natural dorsal spine shading & soft pale belly fur gradient (gives instant 3D feline volume!)
+      const bellyG = ctx.createLinearGradient(0, 0, S, 0);
+      bellyG.addColorStop(0.0, 'rgba(20,12,8,0.16)');
+      bellyG.addColorStop(0.25, 'rgba(255,255,255,0.0)');
+      bellyG.addColorStop(0.50, p.belly);
+      bellyG.addColorStop(0.75, 'rgba(255,255,255,0.0)');
+      bellyG.addColorStop(1.0, 'rgba(20,12,8,0.16)');
+      ctx.globalAlpha = coatId === 1 ? 0.14 : 0.34;
+      ctx.fillStyle = bellyG; ctx.fillRect(0, 0, S, S);
       if (coatId === 0 || coatId === 4) {
-        // Soft feathered tabby markings (organic, warm plush coat!)
-        for (let i = 0; i < 32; i++) {
+        // Soft feathered mackerel tabby markings + subtle dorsal stripe
+        ctx.fillStyle = p.stripe; ctx.globalAlpha = coatId === 4 ? 0.14 : 0.24;
+        ctx.fillRect(0, 0, S * 0.12, S); ctx.fillRect(S * 0.88, 0, S * 0.12, S);
+        for (let i = 0; i < 38; i++) {
           const cx = Math.random() * S, cy = Math.random() * S;
-          const rw = 18 + Math.random() * 28, rh = 30 + Math.random() * 54;
+          const rw = 16 + Math.random() * 26, rh = 28 + Math.random() * 52;
           ctx.fillStyle = p.stripe;
-          ctx.globalAlpha = coatId === 4 ? (0.18 + Math.random() * 0.14) : (0.26 + Math.random() * 0.18);
+          ctx.globalAlpha = coatId === 4 ? (0.16 + Math.random() * 0.14) : (0.26 + Math.random() * 0.18);
           ctx.beginPath();
           ctx.ellipse(cx, cy, rw, rh, (Math.random() - 0.5) * 0.5, 0, 6.28);
           ctx.fill();
         }
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 28; i++) {
           ctx.fillStyle = coatId === 4 ? '#fff3de' : '#efd8b4';
-          ctx.globalAlpha = 0.22;
+          ctx.globalAlpha = 0.24;
           ctx.beginPath();
           ctx.ellipse(Math.random() * S, Math.random() * S, 24 + Math.random() * 34, 24 + Math.random() * 34, 0, 0, 6.28);
           ctx.fill();
         }
       } else if (coatId === 2) {
-        for (let i = 0; i < 22; i++) {
+        for (let i = 0; i < 24; i++) {
           ctx.fillStyle = i % 2 === 0 ? '#d45e1c' : '#1b1820';
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = 0.86;
           ctx.beginPath();
-          ctx.ellipse(Math.random()*S, Math.random()*S, 42+Math.random()*64, 28+Math.random()*52, Math.random()*3, 0, 6.28);
+          ctx.ellipse(Math.random()*S, Math.random()*S, 40+Math.random()*62, 28+Math.random()*50, Math.random()*3, 0, 6.28);
           ctx.fill();
         }
       }
-      // 12,000 ultra-fine overlapping silky fur hairs (soft plush coat, no rough stripes)
-      for (let i = 0; i < 12000; i++) {
+      // 22,000 ultra-fine flowing silky fur hairs with subtle directional wave + specular guard hairs
+      for (let i = 0; i < 22000; i++) {
         ctx.strokeStyle = p.strands[i % 4];
-        ctx.globalAlpha = (i % 4 === 3) ? 0.28 : 0.42;
-        ctx.lineWidth = (i % 4 === 3) ? 0.65 : 0.95;
+        ctx.globalAlpha = (i % 4 === 3) ? 0.30 : 0.44;
+        ctx.lineWidth = (i % 4 === 3) ? 0.62 : 0.92;
         const x = Math.random() * S, y = Math.random() * S;
-        const len = 6 + Math.random() * 10;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random()-0.5)*2.2, y + len); ctx.stroke();
+        const flow = Math.sin(y * 0.024) * 2.2 + (Math.random() - 0.5) * 2.0;
+        const len = 6 + Math.random() * 11;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + flow, y + len); ctx.stroke();
       }
       ctx.globalAlpha = 1;
     });
@@ -837,22 +849,27 @@
         wp.addColorStop(1.0, 'rgba(255,252,246,0)');
         ctx.fillStyle = wp; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.044), S*0.578, S*0.056, 0, 6.28); ctx.fill();
       }
-      // Iconic Exotic Shorthair soft dark tear-track & flat-nose bridge crease shading
+      // Iconic Exotic Shorthair soft dark tear-track, eye-rim contour & warm rosy cheek glow
       for (const s of [-1, 1]) {
         const tg = ctx.createRadialGradient(S*(0.5 + s*0.048), S*0.50, 4, S*(0.5 + s*0.056), S*0.52, S*0.052);
         tg.addColorStop(0.0, cfg.tear);
         tg.addColorStop(1.0, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = 0.44; ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.054), S*0.51, S*0.052, 0, 6.28); ctx.fill();
+        ctx.globalAlpha = 0.46; ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.054), S*0.51, S*0.052, 0, 6.28); ctx.fill();
+        // Subtle warm cheek blush beneath the saucer eyes
+        const blush = ctx.createRadialGradient(S*(0.5 + s*0.115), S*0.56, 4, S*(0.5 + s*0.115), S*0.56, S*0.068);
+        blush.addColorStop(0.0, 'rgba(255,152,148,0.20)');
+        blush.addColorStop(1.0, 'rgba(255,152,148,0.0)');
+        ctx.globalAlpha = 1.0; ctx.fillStyle = blush; ctx.beginPath(); ctx.arc(S*(0.5 + s*0.115), S*0.56, S*0.068, 0, 6.28); ctx.fill();
       }
-      // 28,000 ultra-fine radial plush fur strands across 1024px head canvas
-      for (let i = 0; i < 28000; i++) {
+      // 32,000 ultra-fine radial plush fur strands across 1024px head canvas
+      for (let i = 0; i < 32000; i++) {
         const x = Math.random() * S, y = Math.random() * S;
         const dx = x - S*0.5, dy = y - S*0.48;
         const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.16;
         const len = 8 + Math.random() * 14;
         ctx.strokeStyle = cfg.strands[i % 4];
-        ctx.globalAlpha = (i % 4 === 3) ? 0.24 : 0.36;
-        ctx.lineWidth = 1.05;
+        ctx.globalAlpha = (i % 4 === 3) ? 0.25 : 0.37;
+        ctx.lineWidth = 1.0;
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang)*len, y + Math.sin(ang)*len); ctx.stroke();
       }
       // Delicate dark philtrum + soft curved grumpy-cute "ω / へ" Exotic mouth
@@ -1692,31 +1709,40 @@
     floor: makePlane(180),
   };
 
-  // Realistic Feline Stray Cat Meshes (sculpted cheeks, chest ruff, haunches, S-curved hind hocks, white socks/muzzle, glowing cat eyes!)
+  // Realistic Feline Stray Cat Meshes (sculpted cheeks, shoulders, chest ruff, haunches, plush tail, 3D whiskers, white socks!)
   MESH.strayMerged = batchMeshes([
-    { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0, sx: 1.02, sy: 1.04, sz: 1.06 },
-    { mesh: MESH.sphereLo, tx: 0, ty: 0.14, tz: 0.44, sx: 0.34, sy: 0.32, sz: 0.30 }, // fluffy chest ruff
-    { mesh: MESH.sphereLo, tx: 0, ty: 0.24, tz: 0.54, sx: 0.26, sy: 0.24, sz: 0.26 }, // seamless neck scruff
-    { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: -0.44, sx: 0.36, sy: 0.32, sz: 0.34 }, // feline haunches
-    { mesh: MESH.catHead,  tx: 0, ty: 0.44, tz: 0.78, sx: 1.08, sy: 1.02, sz: 1.02 },
-    { mesh: MESH.sphereLo, tx: -0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // left cheek fluff
-    { mesh: MESH.sphereLo, tx:  0.15, ty: 0.38, tz: 0.90, sx: 0.17, sy: 0.15, sz: 0.15 }, // right cheek fluff
-    { mesh: MESH.catEar,   tx: -0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz:  0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
-    { mesh: MESH.catEar,   tx:  0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz: -0.30, sx: 0.96, sy: 1.04, sz: 0.92 },
-    { mesh: MESH.catLimb,     tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catLimb,     tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.92, sy: 0.92, sz: 0.92 },
-    { mesh: MESH.catHindLimb, tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.22, sx: 0.94, sy: 0.94, sz: 0.96 },
-    { mesh: MESH.catHindLimb, tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.22, sx: 0.94, sy: 0.94, sz: 0.96 },
-    { mesh: MESH.catTail,  tx: 0, ty: 0.24, tz: -0.68, rx: -0.14, sx: 0.95, sy: 0.95, sz: 1.05 },
+    { mesh: MESH.catTorso, tx: 0, ty: 0.05, tz: 0, sx: 1.05, sy: 1.06, sz: 1.08 },
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.14, tz: 0.44, sx: 0.36, sy: 0.34, sz: 0.32 }, // fluffy chest ruff
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.25, tz: 0.56, sx: 0.28, sy: 0.26, sz: 0.28 }, // seamless neck scruff
+    { mesh: MESH.sphereLo, tx: -0.18, ty: 0.12, tz:  0.34, sx: 0.20, sy: 0.22, sz: 0.24 }, // left shoulder
+    { mesh: MESH.sphereLo, tx:  0.18, ty: 0.12, tz:  0.34, sx: 0.20, sy: 0.22, sz: 0.24 }, // right shoulder
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.11, tz: -0.44, sx: 0.38, sy: 0.34, sz: 0.36 }, // feline haunches
+    { mesh: MESH.catHead,  tx: 0, ty: 0.44, tz: 0.78, sx: 1.10, sy: 1.04, sz: 1.04 },
+    { mesh: MESH.sphereLo, tx: -0.16, ty: 0.38, tz: 0.90, sx: 0.18, sy: 0.16, sz: 0.16 }, // left cheek fluff
+    { mesh: MESH.sphereLo, tx:  0.16, ty: 0.38, tz: 0.90, sx: 0.18, sy: 0.16, sz: 0.16 }, // right cheek fluff
+    { mesh: MESH.catEar,   tx: -0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz:  0.30, sx: 0.98, sy: 1.06, sz: 0.94 },
+    { mesh: MESH.catEar,   tx:  0.22, ty: 0.68, tz: 0.78, rx: -0.18, rz: -0.30, sx: 0.98, sy: 1.06, sz: 0.94 },
+    { mesh: MESH.catLimb,     tx: -0.22, ty: 0.0, tz:  0.42, rx:  0.25, sx: 0.96, sy: 0.92, sz: 0.96 },
+    { mesh: MESH.catLimb,     tx:  0.22, ty: 0.0, tz:  0.42, rx: -0.25, sx: 0.96, sy: 0.92, sz: 0.96 },
+    { mesh: MESH.catHindLimb, tx: -0.22, ty: 0.0, tz: -0.46, rx: -0.22, sx: 0.98, sy: 0.94, sz: 1.00 },
+    { mesh: MESH.catHindLimb, tx:  0.22, ty: 0.0, tz: -0.46, rx:  0.22, sx: 0.98, sy: 0.94, sz: 1.00 },
+    { mesh: MESH.catTail,  tx: 0, ty: 0.24, tz: -0.66, rx: -0.14, sx: 1.24, sy: 1.24, sz: 1.08 },
   ]);
   MESH.straySnout = batchMeshes([
-    { mesh: MESH.sphereLo, tx: -0.07, ty: 0.36, tz: 1.03, sx: 0.10, sy: 0.085, sz: 0.09 }, // whisker pad L
-    { mesh: MESH.sphereLo, tx:  0.07, ty: 0.36, tz: 1.03, sx: 0.10, sy: 0.085, sz: 0.09 }, // whisker pad R
-    { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: 0.56, sx: 0.24, sy: 0.22, sz: 0.18 },      // white chest bib
-    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: 0.50, sx: 0.11, sy: 0.08, sz: 0.13 }, // paw sock FL
-    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: 0.34, sx: 0.11, sy: 0.08, sz: 0.13 }, // paw sock FR
-    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: -0.54, sx: 0.11, sy: 0.08, sz: 0.13 },// paw sock BL
-    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: -0.38, sx: 0.11, sy: 0.08, sz: 0.13 },// paw sock BR
+    { mesh: MESH.sphereLo, tx: -0.07, ty: 0.36, tz: 1.03, sx: 0.105, sy: 0.088, sz: 0.095 }, // whisker pad L
+    { mesh: MESH.sphereLo, tx:  0.07, ty: 0.36, tz: 1.03, sx: 0.105, sy: 0.088, sz: 0.095 }, // whisker pad R
+    { mesh: MESH.sphereLo, tx: 0, ty: 0.10, tz: 0.56, sx: 0.25, sy: 0.23, sz: 0.19 },        // white chest bib
+    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: 0.50, sx: 0.115, sy: 0.085, sz: 0.135 },// paw sock FL
+    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: 0.34, sx: 0.115, sy: 0.085, sz: 0.135 },// paw sock FR
+    { mesh: MESH.sphereLo, tx: -0.22, ty: -0.56, tz: -0.54, sx: 0.115, sy: 0.085, sz: 0.135 },// paw sock BL
+    { mesh: MESH.sphereLo, tx:  0.22, ty: -0.56, tz: -0.38, sx: 0.115, sy: 0.085, sz: 0.135 },// paw sock BR
+    // Batched 3D feline whiskers on all 48 instanced stray cats (0 extra draw calls!)
+    { mesh: MESH.box, tx: -0.24, ty: 0.38, tz: 1.04, ry:  0.26, rz: -0.10, sx: 0.14, sy: 0.004, sz: 0.004 },
+    { mesh: MESH.box, tx: -0.24, ty: 0.36, tz: 1.04, ry:  0.26, rz:  0.02, sx: 0.15, sy: 0.004, sz: 0.004 },
+    { mesh: MESH.box, tx: -0.24, ty: 0.34, tz: 1.04, ry:  0.26, rz:  0.14, sx: 0.14, sy: 0.004, sz: 0.004 },
+    { mesh: MESH.box, tx:  0.24, ty: 0.38, tz: 1.04, ry: -0.26, rz:  0.10, sx: 0.14, sy: 0.004, sz: 0.004 },
+    { mesh: MESH.box, tx:  0.24, ty: 0.36, tz: 1.04, ry: -0.26, rz: -0.02, sx: 0.15, sy: 0.004, sz: 0.004 },
+    { mesh: MESH.box, tx:  0.24, ty: 0.34, tz: 1.04, ry: -0.26, rz: -0.14, sx: 0.14, sy: 0.004, sz: 0.004 },
   ]);
   MESH.strayEyes = batchMeshes([
     { mesh: MESH.sphereLo, tx: -0.13, ty: 0.47, tz: 1.02, sx: 0.072, sy: 0.068, sz: 0.045 }, // eye L
@@ -3252,27 +3278,30 @@
 
     const hiDetail = (!state.started || state.zoomCat || raisingRoom.room.active) && !isClone;
 
-    // Realistic Feline Anatomy: Chubby Plush Torso + Seamless Neck Scruff + Sculpted Haunches/Chest Ruff + Volumetric Shell Fur!
+    // Realistic Feline Anatomy: Chubby Plush Torso + Seamless Neck Scruff + Collar & Golden Bell + Volumetric Shell Fur!
     drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.04 + stretchArc * 0.22, baseCol, furOpts);
     if (!isClone) {
-      // Soft feline chest bib, seamless neck scruff & muscular rear haunches (eliminates stiff cylinder-toy silhouette!)
+      // Soft feline chest bib, seamless neck scruff & muscular rear haunches
       drawLocal(MESH.sphereLo, 0, 0.04, 0.52, 0.15, 0, 0, 0.34, 0.29, 0.25, muzzleCol, softFurOpts);
       drawLocal(MESH.sphereLo, 0, 0.25 - stretchArc*0.08, 0.48 + stretchArc*0.08, 0.18, 0, 0, 0.33, 0.28, 0.30, baseCol, furOpts);
       drawLocal(MESH.sphereLo, -0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
       drawLocal(MESH.sphereLo,  0.20, 0.04, -0.40, 0, 0, 0, 0.24, 0.26, 0.28, baseCol, furOpts);
 
-      const bodyShells = hiDetail ? [0.22, 0.44, 0.66, 0.88, 1.08] : [0.46, 0.92];
+      const bodyShells = hiDetail ? [0.22, 0.44, 0.66, 0.88, 1.08] : [0.34, 0.68, 1.02];
       const shellBodyOpts = { mode: 10.0, tex: furTex, rough: 0.70, metal: 0.01, emis: od*0.12 };
       for (let i = 0; i < bodyShells.length; i++) {
         shellBodyOpts.shell = bodyShells[i];
         drawLocal(MESH.exoticTorso, 0, 0.06, -0.02, 0, 0, 0, 1.05, 1.05, 1.04 + stretchArc * 0.22, baseCol, shellBodyOpts);
       }
+      // Hero Scarf + Shimmering Golden Cat Bell (catches Facewing Azure Bloom!)
       const scarfLen = 0.96 + runAmp * 0.52 + (c.lungeTimer > 0 ? 0.55 : 0);
       drawLocal(MESH.scarf, 0.05, 0.26, 0.38, 0.06 + runAmp*0.14, Math.sin(c.scarfPhase)*(0.26 + runAmp*0.20), Math.cos(c.scarfPhase*0.8)*0.14, 1.08, 1.0, scarfLen, coat.scarf, { rough: 0.40, emis: 0.28 + od*0.30 });
+      drawLocal(MESH.sphereLo, 0, 0.16 - stretchArc*0.06, 0.62 + stretchArc*0.08, 0, 0, 0, 0.092, 0.092, 0.092, [1.0, 0.82, 0.24], { rough: 0.08, metal: 0.92, emis: 0.38 + od*0.35 });
     }
 
-    // Expressive Feline Head (Oversized adorable Kitten -> Sleek Adult, with natural head tilt & ear twitch!)
-    const earTwitch = (Math.sin(state.time * 2.1) > 0.94) ? Math.sin(state.time * 42) * 0.16 : 0;
+    // Expressive Feline Head (Oversized adorable Kitten -> Sleek Adult, with natural head tilt & independent ear twitches!)
+    const earTwitchL = (Math.sin(state.time * 2.1) > 0.94) ? Math.sin(state.time * 42) * 0.16 : 0;
+    const earTwitchR = (Math.sin(state.time * 1.65 + 1.8) > 0.95) ? Math.sin(state.time * 38) * 0.15 : 0;
     const headTilt = isGroom ? (0.24 + groomWave * 0.08)
       : (c.animState === 'IDLE' || !state.started ? Math.sin(state.time * 1.4) * 0.13 : (-c.vx * 0.016));
     const headY = 0.42 - victoryStretch*0.28 - stretchArc*0.18, headZ = 0.67 + stretchArc*0.14;
@@ -3284,15 +3313,15 @@
         drawLocal(MESH.exoticHead, 0, headY, headZ, 0.04, 0, headTilt, 1.06*hSc, 1.03*hSc, 1.02*hSc, baseCol, headShellOpts);
       }
       const earBack = -0.10 - c.earFold*0.85, earTilt = 0.56 + c.earFold*0.45;
-      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ, earBack, -0.18,  earTilt + earTwitch, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
-      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ, earBack,  0.18, -earTilt, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
-      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack, -0.18,  earTilt + earTwitch, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
-      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack,  0.18, -earTilt, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ, earBack, -0.18,  earTilt + earTwitchL, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
+      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ, earBack,  0.18, -earTilt - earTwitchR, 0.96*hSc, 0.94*hSc, 0.96*hSc, baseCol, furOpts);
+      drawLocal(MESH.exoticEar, -0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack, -0.18,  earTilt + earTwitchL, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
+      drawLocal(MESH.exoticEar,  0.30*hSc, headY + 0.20*hSc, headZ + 0.034*hSc, earBack,  0.18, -earTilt - earTwitchR, 0.56*hSc, 0.60*hSc, 0.42*hSc, pink, { rough: 0.72 });
     } else {
       drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, faceOpts);
       if (!isClone) {
         const headLodOpts = { mode: 11.0, tex: TEX_EXOTIC_FACES[state.coatIdx], rough: 0.68, metal: 0.01, emis: od*0.12 };
-        for (const sh of [0.46, 0.90]) {
+        for (const sh of [0.34, 0.68, 1.00]) {
           headLodOpts.shell = sh;
           drawLocal(MESH.exoticHeadMerged, 0, headY, headZ, 0.04, 0, headTilt, hSc, hSc, hSc, baseCol, headLodOpts);
         }
@@ -3305,7 +3334,7 @@
     }
     drawLocal(MESH.catNose, 0, headY + 0.008*hSc, headZ + 0.348*hSc, -0.18, 0, 0, 1.08*hSc, 0.64*hSc, 0.62*hSc, noseCol, { rough: 0.14, metal: 0.04 });
 
-    // Dynamic Facial Expression + Deep-Set Wet Cornea Saucer Eyes (happy ^ ^ squint on Petting & Slow-Blink!)
+    // Dynamic Facial Expression + Real Feline Pupil Light Reflex (narrow slit in bright Azure sky, wide dilated eyes at Sunset/Night!)
     const isBlink = ((c.animState === 'IDLE' || !state.started || raisingRoom.room.active) && (state.time % 3.6) > 3.45);
     const isHappySquint = raisingRoom.room.active && (raisingRoom.room.squint > 0.38 || raisingRoom.room.behavior === 'PET_PURR' || raisingRoom.room.behavior === 'SLOW_BLINK' || isGroom);
     const exprId = (c.animState === 'VICTORY' || isHappySquint) ? 3.0
@@ -3313,6 +3342,8 @@
       : ((c.punchTimer > 0 || c.lungeTimer > 0 || state.ultActive > 0) ? 1.0
       : (isBlink ? 4.0 : 0.0)));
     gl.uniform1f(U.uExpr, exprId);
+    const skyPupilMult = state.skyIdx === 1 ? 0.62 : (state.skyIdx === 3 ? 1.28 : 1.04);
+    gl.uniform1f(U.uPupil, clamp(c.pupil * skyPupilMult, 0.14, 0.44));
     const lidDroop = (exprId === 1.0 || exprId === 2.0) ? 0.44 : 0.30;
     const eyeOpts = { mode: 2.0, accent: coat.iris, rough: 0.03, metal: lidDroop };
     drawLocal(MESH.sphereLo, -0.162*hSc, headY + 0.034*hSc, headZ + 0.254*hSc, 0, -0.18,  0.04, 0.116*hSc, 0.112*hSc, 0.064*hSc, lidCol, eyeOpts);
@@ -3328,21 +3359,21 @@
     const fExtR = Math.max(0, pR) * 0.82;
     drawLocal(MESH.catLimb, -0.25, 0.02 + fExtL*0.38, 0.42 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, fAngL, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
     drawLocal(MESH.catLimb,  0.25, 0.02 + fExtR*0.38, 0.42 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, fAngR, 0, 0, 1.22, 0.88*lSc, 1.22, baseCol, furOpts);
-    if (hiDetail) {
-      // Soft pink paw pads visible on front paws during grooming, pounce & idle stretch
-      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.50 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
-      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.50 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, 0, 0, 0, 0.08, 0.04, 0.08, pink, { rough: 0.35 });
+    if (!isClone) {
+      // Soft plush paw socks + pink paw pads visible on front paws!
+      drawLocal(MESH.sphereLo, -0.25, -0.44 + fExtL*0.38, 0.50 + Math.sin(fAngL)*0.22 + fExtL*0.72 + stretchArc*0.26, 0, 0, 0, 0.11, 0.06, 0.13, hiDetail ? pink : muzzleCol, { rough: 0.45 });
+      drawLocal(MESH.sphereLo,  0.25, -0.44 + fExtR*0.38, 0.50 + Math.sin(fAngR)*0.22 + fExtR*0.72 + stretchArc*0.26, 0, 0, 0, 0.11, 0.06, 0.13, hiDetail ? pink : muzzleCol, { rough: 0.45 });
     }
     drawLocal(MESH.catHindLimb, -0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin(-legSwing)*0.16, -0.14 - legSwing*0.88, 0, 0, 1.18, 0.86*lSc, 1.18, baseCol, furOpts);
     drawLocal(MESH.catHindLimb,  0.25, -0.02 + stretchArc*0.14, -0.46 - Math.sin( legSwing)*0.16, -0.14 + legSwing*0.88, 0, 0, 1.18, 0.86*lSc, 1.18, baseCol, furOpts);
 
-    // Expressive Whipping Bottle-Brush Exotic Tail (+ 2-layer plush fluff in Raising/Close-up/Title!)
+    // Expressive Whipping Bottle-Brush Exotic Tail (+ plush fluff shell in BOTH Raising & Battle!)
     const tailWag = c.guarding ? 0.08 : Math.sin(c.tailPhase) * (0.48 + runAmp * 0.28);
     const tailLift = c.guarding ? 0.65 : (isStretch ? 0.52 * stretchArc : (-0.08 + runAmp * 0.34));
     drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, furOpts);
-    if (hiDetail) {
-      drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 0.55, rough: 0.70, metal: 0.01 });
-      drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 1.00, rough: 0.70, metal: 0.01 });
+    if (!isClone) {
+      drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 0.60, rough: 0.70, metal: 0.01 });
+      if (hiDetail) drawLocal(MESH.exoticTail, 0, 0.20 + stretchArc*0.16, -0.58, tailLift, tailWag, Math.sin(c.tailPhase*0.7)*0.22, 1.0, 1.0, 1.0, baseCol, { mode: 10.0, tex: furTex, shell: 1.05, rough: 0.70, metal: 0.01 });
     }
   }
 
@@ -3382,6 +3413,7 @@
       drawB(MESH.straySnout,  0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, [0.97, 0.93, 0.86], { rough: 0.72 });
       drawB(MESH.strayPink,   0, 0, 0, 0, 0, 0, 1.12, 1.10, 1.10, [0.92, 0.52, 0.56], { rough: 0.55 });
       drawB(MESH.sphereLo, 0, 0.26, 0.58, 0.25, 0, 0, 0.40, 0.18, 0.38, [0.92, 0.10, 0.16], { emis: 0.35, rough: 0.4 });
+      drawB(MESH.sphereLo, 0, 0.14, 0.74, 0, 0, 0, 0.11, 0.11, 0.11, [1.0, 0.84, 0.24], { rough: 0.08, metal: 0.94, emis: 0.48 });
       drawB(MESH.strayEyes,   0, 0, 0, 0, 0, 0, 1.16, 1.14, 1.14, isTel ? [1.0, 0.22, 0.18] : [1.0, 0.86, 0.16], { emis: 0.95, rough: 0.08 });
     }
     if (state.bossWaves) {
